@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sendepause</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/" } }</script>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<canvas id="view" aria-label="3D-Ansicht des Fernsehstudios"></canvas>
+
+<div id="hud" hidden>
+  <div id="status" class="glass">
+    <div class="rating"><small>Quote</small><strong id="rating"></strong><div class="bar"><i id="ratingBar"></i></div></div>
+    <div class="plan"><small id="segment"></small><ol id="rundown"></ol></div>
+    <div class="time"><small>Noch</small><strong id="clock"></strong></div>
+    <ul id="trouble">
+      <li data-key="picture">Bild</li><li data-key="sound">Ton</li><li data-key="crowd">Publikum</li>
+    </ul>
+  </div>
+  <p id="toast" class="glass" role="status"></p>
+  <ul id="hints"></ul>
+  <div id="corner">
+    <p id="boost" class="glass" hidden>Schneller unterwegs</p>
+    <div id="emotes" class="glass"><p><kbd>Q</kbd>Emotes</p><ul id="emoteList"></ul></div>
+  </div>
+  <p id="said" aria-hidden="true"></p>
+  <i id="crosshair"></i>
+  <div id="prompt" class="glass"><kbd>E</kbd><span id="promptText"></span><kbd id="pushKey" hidden>F</kbd><span id="pushLabel" hidden>Schubsen</span></div>
+</div>
+
+<main id="sheets">
+  <section id="home" class="sheet glass">
+    <h1>Sendepause</h1>
+    <p>Ihr seid die Crew eines miesen Lokalsenders. Haltet die Live-Sendung am Leben und redet dabei miteinander.</p>
+    <form id="startForm">
+      <label for="name">Dein Name</label>
+      <input id="name" maxlength="20" required autocomplete="nickname">
+      <button id="go" class="primary">Raum erstellen</button>
+    </form>
+    <p id="message" role="status"></p>
+  </section>
+
+  <section id="lobby" class="sheet glass" hidden>
+    <h2>Eure Crew</h2>
+    <ul id="crew"></ul>
+    <div id="lobbyEmotes" role="group" aria-label="Emotes"></div>
+    <div id="invite">
+      <label for="link">Link für die anderen</label>
+      <div class="row"><input id="link" readonly><button id="copy" type="button">Kopieren</button></div>
+      <p class="note">Du hostest, also lass diesen Tab offen.</p>
+    </div>
+    <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p></div>
+    <button id="start" class="primary">Auf Sendung gehen</button>
+    <p id="hint" class="note"></p>
+  </section>
+
+  <section id="pause" class="sheet glass" hidden>
+    <h2 id="post"></h2>
+    <p id="postText"></p>
+    <button id="resume" class="primary">Ins Studio</button>
+    <dl class="keys">
+      <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Laufen</dd>
+      <dt>Maus</dt><dd>Umschauen</dd>
+      <dt><kbd>E</kbd> oder Klick</dt><dd>Benutzen, bei manchem gedrückt halten</dd>
+      <dt><kbd>1</kbd> bis <kbd>6</kbd></dt><dd>Emotes, Liste mit <kbd>Q</kbd></dd>
+      <dt><kbd>F</kbd></dt><dd>Kollegen schubsen</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Einstellungen</dd>
+    </dl>
+    <div class="settings">
+      <label for="volume">Lautstärke</label><input id="volume" type="range" min="0" max="100">
+      <label for="music">Studiomusik</label><input id="music" type="range" min="0" max="100">
+      <label for="fov">Sichtfeld</label><input id="fov" type="range" min="50" max="90">
+      <label for="sensitivity">Mausgeschwindigkeit</label><input id="sensitivity" type="range" min="20" max="250">
+      <label for="quality">Schatten und Leuchten</label><input id="quality" type="checkbox" role="switch">
+    </div>
+  </section>
+
+  <section id="over" class="sheet paper" hidden>
+    <small>Kreisblatt, Fernsehkritik</small>
+    <h2 id="headline"></h2>
+    <p id="finalRating"></p>
+    <div id="moments"></div>
+    <p id="praise"></p>
+    <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p></div>
+    <button id="again" class="primary">Noch eine Sendung</button>
+    <p id="wait" class="note">Der Host kann die nächste Sendung starten.</p>
+  </section>
+</main>
+</body>
+</html>
