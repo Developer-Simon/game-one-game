@@ -2,6 +2,35 @@
 // [Klang, Titel, Anleitung, Sekunden, lohnende Varianten, Filter]
 // Filter: Figur aus disguise.js (je nach Stimmfilter oben auf der Seite), 'applause' = vervielfachen, null = unverändert, nur für Geräusche ohne Stimme
 export const WISHES = [
+  { group: 'Neu: Kochen, Umbau, Wetter, Quiz und Kamera', items: [
+    ['hiss', 'Topf zu heiß', 'Wasser auf eine heiße Pfanne tropfen lassen.', 0.8, 3, null],
+    ['stir', 'Rühren', 'Mit dem Holzlöffel zweimal durch einen vollen Topf rühren.', 0.7, 3, null],
+    ['plop', 'Zutat fällt in den Topf', 'Etwas Kleines in einen vollen Topf fallen lassen.', 0.5, 3, null],
+    ['roll', 'Kulisse wird geschoben', 'Bürostuhl gleichmäßig über Holzboden rollen.', 0.5, 3, null],
+    ['curtain', 'Vorhang', 'Duschvorhang an der Stange zügig auf- oder zuziehen.', 0.8, 2, null],
+    ['lock', 'Einrasten und Anpacken', 'Eine Feststellbremse oder einen Riegel einrasten lassen.', 0.25, 3, null],
+    ['thunder', 'Donnerblech', 'Ein Backblech an einer Ecke halten und kräftig schütteln.', 2.2, 2, null],
+    ['wind', 'Windmaschine', 'Nah am Mikro lang und wechselnd pusten.', 1.6, 3, null],
+    ['rain', 'Studioregen', 'Reis gleichmäßig auf ein Brett rieseln lassen.', 1.1, 3, null],
+    ['servo', 'Kamera schwenkt', 'Elektrische Zahnbürste oder Milchschäumer kurz laufen lassen, Mikro etwas entfernt.', 0.3, 2, null],
+    ['flakes', 'Papierschnee', 'Sehr leise mit Papierschnipseln rascheln.', 0.5, 2, null],
+  ] },
+  { group: 'Neu beim Außenreporter', items: [
+    ['street', 'Straße bei Nacht', 'Leise durch die Zähne rauschen, wie ferner Verkehr, ganz gleichmäßig.', 2.6, 1, null],
+    ['bus', 'Bus fährt vorbei', 'Tief brummen, lauter und wieder leiser werden, am Ende zischen wie eine Druckluftbremse.', 5, 1, null],
+    ['rustle', 'Mikro wird weitergereicht', 'Einmal kurz mit dem Ärmel oder an der Jacke entlangstreichen, nur Stoff.', 0.4, 1, null],
+    ['hallway', 'Flur', 'Leise summen wie eine Neonröhre, ganz gleichmäßig.', 5, 1, null],
+    ['doorbrown', 'Braune Tür', 'Klinke drücken und die Tür ins Schloss fallen lassen.', 0.8, 2, null],
+    ['crowdin', 'Publikum kommt herein', 'Auf der Stelle gehen, mit Jacken rascheln, ohne Worte murmeln, ab und zu einen Stuhl klappen.', 6, 1, null],
+    ['toss', 'Requisite werfen', 'Mit einem Stock oder dem Ärmel einmal kurz durch die Luft wischen.', 0.4, 2, null],
+  ] },
+  { group: 'Neu in Etappe 1: Teleshopping, Einspieler, Springen und Sitzen', items: [
+    ['kasse', 'Teleshopping: verkauft', 'Kassenschublade: etwas klappern lassen und ein Glöckchen oder Glas anschlagen.', 0.9, 2, null],
+    ['filmstart', 'Film ab', 'Filmprojektor anlaufen lassen: ein Klick, dann schneller werdendes Rattern.', 1.2, 1, null],
+    ['static', 'Schwarzbild', 'Rauschen wie ein Fernseher ohne Sender.', 1.1, 1, null],
+    ['land', 'Landung nach dem Sprung', 'Mit beiden Füßen auf den Boden hüpfen, Mikro nah am Boden.', 0.3, 2, null],
+    ['seat', 'Hinsetzen im Publikum', 'Auf einen knarrenden Stuhl setzen.', 0.6, 2, null],
+  ] },
   { group: 'Zuerst: hört man ständig', items: [
     ['goat', 'Ziege meckert', '„Määääh“ auf einem langen Ton. Das Zittern macht der Filter.', 1, 4, 'goat'],
     ['step', 'Schritt', 'Mit dem Schuh einmal auf harten Boden treten, Mikro nah am Boden.', 0.2, 4, null],

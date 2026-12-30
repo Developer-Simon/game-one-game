@@ -1,6 +1,6 @@
 # Spielekiste
 
-**[Kiste öffnen](https://developer-simon.github.io/sendepause/)**
+**[Kiste öffnen](https://developer-simon.github.io/game-one-game/)**
 
 Kleine Koop-Spiele für den Browser. Ohne Installation und ohne Build-Schritt.
 

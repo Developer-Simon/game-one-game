@@ -238,8 +238,10 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
     const pad = mat('#15151c', { tex: 'leather', roughness: 0.5 }), shell = mat(headset, { emissive: headset, emissiveIntensity: 0.25, roughness: 0.35 });
     mesh(geo('band2', () => metres(new THREE.TorusGeometry(0.232, 0.02, 8, 28, Math.PI))), pad, 0, 0.14, -0.01, extras);
     for (const s of [-1, 1]) { const c = mesh(geo('cup', () => new THREE.CylinderGeometry(0.062, 0.062, 0.04, 24)), shell, s * 0.222, 0.115, -0.005, extras); c.rotation.z = Math.PI / 2; mesh(ball(0.06), pad, s * 0.2, 0.115, -0.005, extras).scale.x = 0.45; }
-    const boom = mesh(ring(0.15, 0.006, Math.PI * 0.42), pad, 0.21, 0.13, 0.03, extras); boom.rotation.set(0, Math.PI / 2, Math.PI * 1.02);
-    mesh(ball(0.02), pad, 0.15, 0.005, 0.155, extras);
+    // Der Bügel fängt in der Ohrmuschel an und hört im Puschel auf
+    const bow = [[0.226, 0.09, 0.02], [0.222, 0.045, 0.09], [0.185, 0.008, 0.165], [0.115, -0.008, 0.215]].map((p) => new THREE.Vector3(...p)), tip = bow.at(-1);
+    mesh(geo('boom', () => metres(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bow), 20, 0.0065, 8))), pad, 0, 0, 0, extras);
+    mesh(ball(0.024), pad, tip.x, tip.y, tip.z, extras);
   }
   bake(extras); bake(head, [face, nose, smile, ...brows]);
   if (shadow) g.traverse((o) => { if (o.isMesh) o.castShadow = !o.material.transparent; });
@@ -281,6 +283,22 @@ export function walk(p, speed, dt) {
   u.rig.position.set(0, Math.abs(c) * size * 0.05, 0);
   u.rig.rotation.set(size * 0.1, s * size * 0.12, 0);
   u.waist.rotation.set(0, 0, 0);
+}
+
+// Wer steht, steht nicht still: Gewicht von einem Bein aufs andere, kleine Drehungen, ab und zu ein Blick zur Seite.
+// Nach walk() und pose() aufrufen. k: 1 im Stand, 0 beim Laufen
+const GLANCES = [0, 0.3, 0, -0.26, 0, 0, 0.14, -0.12];
+export function idle(p, time, k) {
+  const u = p.userData, t = time + u.seed, shift = Math.tanh(Math.sin(t * 0.6) * 2.2) * k, way = shift * 0.032;
+  u.rig.position.x = way;
+  u.legs.forEach((l, i) => { // die Füße bleiben, wo sie sind, das freie Knie gibt nach
+    const loose = Math.max(0, i ? -shift : shift) * 0.13;
+    l.rotation.z -= way / 0.8; l.rotation.x -= loose; u.knees[i].rotation.x += loose * 2; u.feet[i].rotation.x -= loose;
+  });
+  u.waist.rotation.set(Math.sin(t * 0.9) * 0.014 * k, Math.sin(t * 0.37) * 0.07 * k, shift * 0.035);
+  [0, 1].forEach((i) => { const side = i ? 1 : -1; u.arms[i].rotation.x += Math.sin(t * 0.83 + i * 1.9) * 0.05 * k; u.arms[i].rotation.z += side * (0.02 + Math.sin(t * 0.7 + i) * 0.02) * k; u.elbows[i].rotation.x -= (0.07 + Math.sin(t * 0.53 + i * 2.4) * 0.07) * k; });
+  u.head.rotation.y = GLANCES[Math.floor(t / 2.6) % GLANCES.length] * k;
+  u.head.rotation.x += Math.sin(t * 0.47) * 0.03 * k;
 }
 
 // Führt die Hand zu einem Punkt (im Maß der Figur). Rechnet Schulter und Ellbogen aus.
@@ -349,6 +367,11 @@ export function pose(p, kind, k) {
   }
   if (kind === 'offer') { reach(p, 1, 0.3 + Math.sin(k * 5) * 0.03, 1.74, 0.28, { shape: 'open', out: 1.2, fingers: UPWARD, palm: FRONT }); u.mood = 1; }
   if (kind === 'five') { const q = Math.min(1, k * 5); reach(p, 1, 0.22, 1.7 - q * 0.12, 0.2 + q * 0.27, { shape: 'open', out: 1.2, fingers: UPWARD, palm: FRONT }); u.mood = 1; }
+  if (kind === 'toss') { // von unten geworfen, der Oberkörper geht mit
+    const q = Math.min(1, k / 0.28), b = Math.sin(Math.min(1, k / 0.6) * Math.PI);
+    reach(p, 1, 0.22 - q * 0.04, 0.82 + q * 0.75, 0.05 + q * 0.42, { shape: 'open', fingers: [0, -0.4 + q * 1.4, 1], palm: [0, 1, 0.3] });
+    rig.rotation.y = 0.25 - b * 0.45; head.rotation.x = -b * 0.12; u.mood = 1;
+  }
   if (kind === 'push') for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.16, 1.36, 0.46, { shape: 'open', fingers: UPWARD, palm: FRONT });
   if (kind === 'stumble') { p.rotation.x = -Math.sin(k / 0.6 * Math.PI) * 0.35; for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.5, 1.6 + Math.sin(k * 25 + i * 3) * 0.12, 0.25, { shape: 'open' }); u.mood = -1; }
 }
@@ -373,13 +396,53 @@ export function sit(p) {
 }
 
 // Dinge, die man tragen kann. Ursprung ist der Griff.
+// Aufdruck, einmal rundherum doppelt, damit ihn auch der Träger lesen kann
+function extinguisherPrint() {
+  const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 384 }), x = c.getContext('2d');
+  x.fillStyle = '#fbf7ec'; x.fillRect(0, 0, 1024, 384); x.textAlign = 'center'; x.textBaseline = 'middle';
+  for (const m of [256, 768]) {
+    x.fillStyle = '#e0262e'; x.fillRect(m - 256, 0, 512, 96); x.fillStyle = '#ffffff'; x.font = '900 56px system-ui, sans-serif'; x.fillText('LÖSCHT ALLES', m, 52, 300);
+    x.fillStyle = '#15161d'; x.font = '800 48px system-ui, sans-serif'; x.fillText('außer Durst', m, 150, 300);
+    x.font = '600 34px system-ui, sans-serif'; ['Nicht auf den', 'Moderator richten.', '(Nur im Notfall.)'].forEach((l, i) => x.fillText(l, m, 222 + i * 50, 300));
+  }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.6 });
+}
 export function item(kind) {
   const g = new THREE.Group(), dark = mat('#151722', { roughness: 0.5 });
   if (kind === 'extinguisher') {
     mesh(capsule(0.1, 0.32), mat('#e0262e', { roughness: 0.25 }), 0, 0, 0, g);
     mesh(geo('neck', () => new THREE.CylinderGeometry(0.035, 0.035, 0.1)), dark, 0, 0.3, 0, g);
     mesh(rbox(0.05, 0.04, 0.2), dark, 0, 0.36, 0.03, g);
+    mesh(geo('gauge', () => new THREE.CylinderGeometry(0.024, 0.024, 0.02, 16)), mat('#f4f1ea'), -0.045, 0.32, 0, g).rotation.z = Math.PI / 2;
+    // Der Schlauch: aus dem Ventil, in einer Schlaufe vorn herunter und in den Trichter
+    mesh(geo('hose', () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.02, 0.34, -0.01], [0.075, 0.31, -0.09], [0.06, 0.13, -0.145], [0, 0.03, -0.14], [-0.06, 0.12, -0.145], [-0.055, 0.25, -0.13], [0, 0.3, -0.1]].map((q) => new THREE.Vector3(...q))), 40, 0.014, 10)), dark, 0, 0, 0, g);
+    mesh(geo('extLabel', () => new THREE.CylinderGeometry(0.1015, 0.1015, 0.24, 28, 1, true)), geo('extPrint', extinguisherPrint), 0, 0.01, 0, g);
     mesh(geo('nozzle', () => new THREE.ConeGeometry(0.05, 0.16, 12)), dark, 0, 0.3, -0.17, g).rotation.x = Math.PI / 2;
+  }
+  if (kind === 'mic') { // Mikro des Außenreporters
+    mesh(geo('micGrip', () => new THREE.CylinderGeometry(0.02, 0.016, 0.2, 16)), dark, 0, 0, 0, g);
+    mesh(geo('micCube', () => new THREE.BoxGeometry(0.075, 0.075, 0.075)), mat('#d42a78', { roughness: 0.4 }), 0, 0.1, 0, g);
+    mesh(ball(0.05), mat('#2b2e3a', { tex: 'foam', roughness: 1 }), 0, 0.18, 0, g).scale.y = 1.25;
+  }
+  if (kind === 'cam') { // Kamera 4 auf der Schulter
+    mesh(rbox(0.26, 0.28, 0.52, 0.05), mat('#565e7c', { tex: 'leather', bump: 0.6, roughness: 0.42 }), 0.1, 0.56, -0.3, g);
+    mesh(geo('camLens', () => new THREE.CylinderGeometry(0.1, 0.09, 0.24, 20)), dark, 0.1, 0.56, 0.05, g).rotation.x = Math.PI / 2;
+    mesh(rbox(0.05, 0.05, 0.26, 0.02), dark, 0.1, 0.74, -0.28, g);
+    mesh(ball(0.035), mat('#ff2a3a', { emissive: '#ff2a3a' }), 0.1, 0.79, -0.12, g);
+  }
+  if (kind === 'can') { // Gießkanne
+    const tin = mat('#3fa36b', { tex: 'metal', roughness: 0.35, metalness: 0.4 });
+    mesh(geo('canBody', () => new THREE.CylinderGeometry(0.1, 0.12, 0.2, 24)), tin, 0, 0, 0, g);
+    const spout = mesh(geo('canSpout', () => new THREE.CylinderGeometry(0.016, 0.026, 0.3, 12)), tin, 0, 0.06, -0.2, g);
+    spout.rotation.x = -0.95;
+    mesh(geo('canRose', () => new THREE.CylinderGeometry(0.05, 0.02, 0.05, 16)), tin, 0, 0.15, -0.33, g).rotation.x = -0.95;
+    mesh(geo('canHandle', () => new THREE.TorusGeometry(0.09, 0.012, 8, 20, Math.PI)), dark, 0, 0.09, 0.02, g).rotation.y = Math.PI / 2;
+  }
+  if (kind === 'bucket') { // Eimer mit Papierschnipseln
+    mesh(geo('pail', () => new THREE.CylinderGeometry(0.13, 0.1, 0.2, 24)), mat('#e8584a', { roughness: 0.4 }), 0, 0, 0, g);
+    mesh(geo('pailTop', () => new THREE.SphereGeometry(0.12, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)), mat('#ffffff', { tex: 'card', roughness: 1 }), 0, 0.09, 0, g).scale.y = 0.45;
+    mesh(geo('pailHandle', () => new THREE.TorusGeometry(0.13, 0.008, 8, 20, Math.PI)), dark, 0, 0.1, 0, g);
   }
   if (kind === 'duck') {
     const y = mat('#ffcf2e', { roughness: 0.3 });

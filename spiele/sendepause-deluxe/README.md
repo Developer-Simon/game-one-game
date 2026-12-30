@@ -2,9 +2,9 @@
 
 Die aufgehübschte Fassung von Sendepause: gleiche Regeln, aber mit Texturen, beweglichen Fingern, Mimik und eigenen Händen im Bild. Alle Oberflächen malt der Browser beim Laden selbst, es gibt keine Bilddateien.
 
-**[Jetzt spielen](https://developer-simon.github.io/sendepause/spiele/sendepause-deluxe/)**
+**[Jetzt spielen](https://developer-simon.github.io/game-one-game/spiele/sendepause-deluxe/)**
 
-Ihr seid die Crew eines miesen Lokalsenders und haltet dreieinhalb Minuten lang eine Live-Sendung am Leben. Eine Ziege frisst den Teleprompter, der Moderator flucht, und der Senderchef schaut auch noch vorbei. Koop-Spiel für 2 bis 8 Leute, am besten nebenbei im Voice-Chat.
+Ihr seid die Crew eines miesen Lokalsenders und haltet zwischen vier und zwanzig Minuten lang eine Live-Sendung am Leben. Eine Ziege frisst den Teleprompter, der Moderator flucht, und der Senderchef schaut auch noch vorbei. Koop-Spiel für 2 bis 8 Leute, am besten nebenbei im Voice-Chat.
 
 ## Mitspielen
 
@@ -23,15 +23,42 @@ Kein Build-Schritt.
 - Starten: `npm start`, dann http://localhost:8080 öffnen
 - Regeln testen: `npm test`
 - Klänge aufnehmen und Musik anhören: `npm run klanglabor`, dann http://localhost:8090/klanglabor/ öffnen (braucht Node)
+- Allein testen, nur lokal (`localhost`): `?sandbox` an die Adresse hängen oder auf der Startseite „Testraum“ wählen. Dort startet man jede Szene einzeln, auf Wunsch ohne Zeitdruck, und wechselt mit Tab durch die Crew. `?sandbox=2` stellt die Zahl der Leute ein (1 bis 8, sonst 4)
 - Ohne Maussteuerung testen: `?debug` an die Adresse hängen (macht `me`, `world` und `game` in der Konsole verfügbar)
 
 | Datei | Inhalt |
 |---|---|
-| `mishaps.js` | Ablaufplan der Sendung, Pannen, alle Texte |
+| `mishaps.js` | Pannen, Schwierigkeit, Texte |
+| `rundown.js` | Rubriken, Regieplan (Länge und Auswahl) und ausgeloster Ablauf |
+| `cast.js` | Wer als Nächstes dran ist: erst die, die am längsten nicht dran waren |
+| `actor.js` | Mitspieler an der Kulisse: Koch, Verkäufer, Wetterfrosch |
+| `cooking.js` | Kochen: Rezept, Rühren, Hitze, Probieren, reine Regeln |
+| `shopping.js` | Teleshopping: Angebote und Preise, reine Regeln |
+| `clip.js` | Einspieler: Ablauf und Texte der Filme, reine Regeln |
+| `cinema.js` | Die Einspieler als kleine 3D-Filme |
+| `guest.js` | Mitspieler als Studiogast: Aufruf, Sessel, Ersatz |
+| `quiz.js`, `magic.js`, `tower.js`, `juggle.js` | Die vier Auftritte des Gasts, reine Regeln |
+| `change.js` | Umbau: Kulissen schieben, zwischen zwei Rubriken |
+| `cameras.js` | Kameras: Schwenk, Zoom, wer sie führt und was sie zeigen |
+| `host.js` | Der Moderator läuft zur Kulisse und zurück |
+| `curtain.js` | Vorhang vor dem Requisitenraum, offen darf er nicht auf Sendung sein |
+| `standin.js` | Einspringen: Der Moderator geht hinaus, jemand übernimmt, die Regie souffliert |
+| `doors.js` | Türen von Studio und Garderobe |
+| `preshow.js` | Vorlauf vor der Sendung: Einlass, Absprache, Klatschprobe, Countdown |
+| `sandbox.js` | Testraum: Szenen einzeln starten, Zeit anhalten, Kollegen helfen draußen mit |
+| `outside.js` | Außenreporter: Mikro, Kamera 4, Interviews, Bus und Störenfried, reine Regeln |
+| `street.js` | Die Straße vor der Tür in 3D |
+| `fan.js` | Der Superfan: Weg zum Moderator und Belästigung |
+| `weather.js` | Wetter: Orte, Effekte und wer sie auslöst, reine Regeln |
+| `contest.js` | Quiz: Kandidaten, Fragen, Vorsagen, reine Regeln |
+| `carry.js` | Requisiten holen und zurückgeben |
+| `rig.js` | Gleichgewicht und Takt, läuft beim Gast |
+| `spot.js` | Aus Versehen im Bild: was die Kameras sehen und wen der Moderator holt |
 | `rules.js` | Spielregeln, laufen nur beim Host |
 | `emotes.js` | Emotes auf den Tasten 1 bis 6 |
 | `layout.js` | Raumplan, Hindernisse, Positionen |
 | `world.js`, `decor.js` | 3D-Studio und Ausstattung |
+| `sets.js` | Kulissen, Requisitenraum und Wettereffekte in 3D |
 | `people.js` | Figuren mit Gelenken, Haltungen, Mimik, Requisiten, Ziege |
 | `firsthand.js` | Die eigenen Hände in der Ich-Perspektive |
 | `textures.js` | Oberflächen wie Stoff, Holz und Fell |
@@ -41,6 +68,7 @@ Kein Build-Schritt.
 | `speech/` | Gesprochene Sätze von Moderator und Gast, Texte in `lines.json`. Erzeugt mit `tonwerkstatt/` im Projektordner |
 | `klanglabor/` | Werkzeug zum Anhören und Aufnehmen, für das Spiel nicht nötig |
 | `net.js` | Direktverbindung zum Host über PeerJS |
+| `loading.js` | Was vor dem Start geladen wird, Anteile am Ladebalken |
 | `main.js` | Steuerung, Anzeige, Ablauf |
 
 ## Bedienung
@@ -48,7 +76,17 @@ Kein Build-Schritt.
 WASD laufen, Maus umschauen, E oder Klick benutzen (manches gedrückt halten), Esc Einstellungen.
 1 bis 6 Emotes (Liste mit Q). Schaut man jemanden an: E für High five oder zum Weitergeben, F zum Schubsen.
 Ein High five klappt nur, wenn beide kurz nacheinander drücken, und macht beide kurz schneller.
+Leertaste springt, C duckt sich, solange man C gedrückt hält. Im Publikum gibt es einen freien Platz. Wer dort sitzt, fällt dem Senderchef nicht auf.
+Beim Umbau packt E eine Kulisse an und lässt sie wieder los. Zu zweit rollt sie fast doppelt so schnell. Vorher muss der Vorhang vor dem Requisitenraum auf (E am Seil neben dem Tor), danach wieder zu: Ist der offene Raum auf Sendung, kostet das Quote.
+Kameras führt man von Hand (E an der Kamera) oder am Joystick in der Regie, dort wählen 1 bis 3 die Kamera. A und D schwenken, W und S zoomen, E lässt los. Von Hand geht es schneller.
+Beim Kochen kennt nur die Regie das Rezept, das Studio bringt die Zutaten, und der Ton hört, wenn der Topf zu heiß wird. Ab vier Leuten kocht jemand aus der Crew.
+Manchmal geht der Moderator beleidigt hinaus. Dann stellt sich jemand hinter den Tisch (E) und macht mit 1 bis 6 die Gesten, die nur die Regie kennt.
+Der Außenreporter meldet sich von der Straße. Kamera 4 wartet auf einem Wagen in der Regie, das Mikro liegt in der Tonkabine, beides muss mit hinaus. E hält das Mikro hin oder zurück, wer Kamera 4 trägt, zoomt mit dem Mausrad. Wen er befragen soll, weiß nur die Regie, und wenn ein Bus kommt, regelt der Ton den Pegel.
+Im Quiz sagt der Rest der Crew mit den Emotes vor. Welches gerade stimmt, weiß nur die Regie.
 
+Über „Sendung“ in der Lobby stellt der Host ein, wie lang sie wird (2 bis 12 Rubriken) und was vorkommen darf. Ohne Auswahl ist alles zufällig.
+
+Vor der Sendung läuft ein Vorlauf: Die Crew beginnt in der Garderobe und geht durch den Flur ins Studio. Das Publikum kommt herein, der Moderator spricht alles ab und übt das Klatschen. Wer den Daumen hebt, ist bereit. Sind alle bereit, startet der Countdown früher. Der Host kann den Vorlauf in der Lobby abschalten.
 Den Schwierigkeitsgrad stellt der Host in der Lobby ein. Wie oft Pannen kommen, hängt zusätzlich von der Spielerzahl ab (`tuning` in `mishaps.js`).
 
 ## Lizenz

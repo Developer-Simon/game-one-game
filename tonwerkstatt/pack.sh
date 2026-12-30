@@ -9,7 +9,7 @@ ls ausgabe/speech/*.wav | xargs -P 8 -I{} bash -c 'pack "$1" "$2"' _ {} "$to"
 python3 - "$to/lines.json" <<'PY'
 import json, sys
 lines, check = json.load(open(sys.argv[1])), json.load(open("ausgabe/speech/check.json"))
-for n, l in enumerate(lines["hostCurse"], 1): l.update({k: check[f"hostCurse-{n}"][k] for k in ("from", "to")})
+for n, l in enumerate(lines["hostCurse"], 1): l.update({k: v for k, v in check.get(f"hostCurse-{n}", {}).items() if k in ("from", "to")})  # ohne neue Aufnahme bleiben die Zeiten
 json.dump(lines, open(sys.argv[1], "w"), ensure_ascii=False, indent=2)
 PY
 # Länge jedes Redebeitrags im Interview, danach richtet sich der Sprecherwechsel in rules.js

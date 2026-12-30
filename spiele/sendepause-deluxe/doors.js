@@ -1,0 +1,22 @@
+// Die Türen von Studio und Garderobe. Wer davor steht, öffnet oder schließt sie, für alle anderen gehen sie von selbst auf. Reine Regeln, act läuft nur beim Host.
+import { CROWD_SEATED, distance, DOORS, guestAt } from './layout.js';
+import { doorOpen as outdoors } from './outside.js';
+
+const REACH = 2.4, NEAR = 1.3;
+export const NAMES = { studio: 'Studiotür', dressing: 'Garderobe' };
+export const freshDoors = () => ({ studio: false, dressing: false });
+const passing = (s, spot) => distance(s.host, spot) < NEAR || !!(s.lady && !s.lady.table && s.lady.desk === undefined && [guestAt(s.lady, s.t)].some((p) => p && distance(p, spot) < NEAR));
+// Steht sie gerade von selbst offen? Dann kann sie niemand schließen
+export const held = (s, id) => (id === 'studio' ? outdoors(s) || !!(s.pre && s.pre.at < CROWD_SEATED) : false) || passing(s, DOORS[id]);
+export const isOpen = (s, id) => !!s.doors?.[id] || held(s, id);
+export const openDoors = (s) => Object.keys(DOORS).filter((id) => isOpen(s, id));
+
+export function act(ctx, p, name) {
+  const id = Object.keys(DOORS).find((x) => name === `door${x}`), { s } = ctx;
+  if (!id) return false;
+  if (distance(p, DOORS[id]) > REACH || held(s, id)) return true;
+  const [x1, z1, x2, z2] = DOORS[id].box, blocked = s.doors[id] && s.players.find((q) => q.x > x1 - 0.3 && q.x < x2 + 0.3 && q.z > z1 - 0.3 && q.z < z2 + 0.3);
+  if (blocked) ctx.say(blocked === p ? 'steht selbst in der Tür, die zugehen soll.' : `will die Tür schließen. ${blocked.name} steht mitten drin.`, false, 'silly', p.name);
+  else s.doors[id] = !s.doors[id];
+  return true;
+}

@@ -34,12 +34,28 @@ async function listIdeas() {
 // Veto gegen gesprochene Texte: { "hostTalk-2": ["Tonfall"] }. Wer neu spricht, löscht den Eintrag
 const vetoFile = path.join(root, 'speech', 'veto.json');
 async function veto(line, reason) {
-  if (!/^[a-zA-Z]{1,30}-\d{1,3}$/.test(line) || !['Tonfall', 'Verzögert', 'Verkürzt', 'Inhalt'].includes(reason)) throw new Error('Ungültiges Veto');
+  if (!/^[a-zA-Z][a-zA-Z0-9]{0,29}-\d{1,3}$/.test(line) || !['Tonfall', 'Verzögert', 'Verkürzt', 'Inhalt'].includes(reason)) throw new Error('Ungültiges Veto');
   const all = JSON.parse(await fs.readFile(vetoFile, 'utf8').catch(() => '{}')), was = all[line] ?? [];
   const now = was.includes(reason) ? was.filter((r) => r !== reason) : [...was, reason];
   if (now.length) all[line] = now; else delete all[line];
   await fs.writeFile(vetoFile, JSON.stringify(all, null, 2) + '\n');
+  // Ein Veto hebt die Abnahme wieder auf
+  const ok = await readJson(okFile);
+  if (now.length && ok[line]) await writeJson(okFile, { ...ok, [line]: false });
   return all;
+}
+
+// Abnahme neuer Sätze: { "hostShop-1": false }. Nur was hier steht, gilt als neu und bekommt den Knopf. Abnehmen löscht das Veto
+const okFile = path.join(root, 'speech', 'abnahme.json');
+const readJson = async (file) => JSON.parse(await fs.readFile(file, 'utf8').catch(() => '{}'));
+const writeJson = (file, data) => fs.writeFile(file, JSON.stringify(data, null, 2) + '\n');
+async function approve(lines, ok) {
+  const all = await readJson(okFile), vetoes = await readJson(vetoFile);
+  if (!lines.length || !lines.every((l) => Object.hasOwn(all, l))) throw new Error('Unbekannter Satz');
+  for (const l of lines) { all[l] = ok; if (ok) delete vetoes[l]; }
+  await writeJson(okFile, all);
+  if (ok) await writeJson(vetoFile, vetoes);
+  return { approved: all, vetoes };
 }
 
 let queue = Promise.resolve(); // Änderungen nacheinander, damit die Liste heil bleibt
@@ -76,7 +92,9 @@ http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       if (req.headers.origin !== url.origin) return send(403, 'text/plain', 'Nur lokal');
-      const job = queue.then(() => url.pathname === '/veto' ? veto(url.searchParams.get('line') ?? '', url.searchParams.get('reason')) : change(req, url));
+      const q = url.searchParams;
+      const job = queue.then(() => url.pathname === '/veto' ? veto(q.get('line') ?? '', q.get('reason'))
+        : url.pathname === '/abnahme' ? approve(q.getAll('line'), q.get('ok') === '1') : change(req, url));
       queue = job.catch(() => {});
       return send(200, TYPES['.json'], JSON.stringify(await job));
     }

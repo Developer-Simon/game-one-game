@@ -1,27 +1,22 @@
-// Ablaufplan und Pannen. Zeiten in ms. Das Verhalten der Pannen steht in rules.js.
-export const SEGMENTS = [
-  { name: 'Begrüßung', until: 32_000, pool: ['curse', 'camera'] },
-  { name: 'Kochen', until: 97_000, pool: ['goat', 'fire', 'prop', 'sneeze'] },
-  { name: 'Studiogast', until: 162_000, guest: true, pool: ['parcel', 'boss', 'blackout', 'curse'] },
-  { name: 'Finale', until: 210_000, pool: ['fan', 'camera', 'sneeze'] },
-];
+// Pannen und Schwierigkeit. Zeiten in ms. Das Verhalten der Pannen steht in rules.js.
 export const ANYTIME = ['curse', 'sneeze', 'camera', 'fan', 'prop', 'blackout']; // wenn der Teil keine eigenen Pannen mehr hat
-export const SHOW = SEGMENTS.at(-1).until;
-export const APPLAUSE_AT = SHOW - 15_000;
 
 // ---------- Schwierigkeit ----------
 export const LEVELS = {
   easy: { name: 'Praktikum', text: 'Mehr Zeit, weniger Pannen', every: 1.3, time: 1.35, pace: 0.8, bad: 0.7 },
   normal: { name: 'Vorabend', text: 'So ist es gedacht', every: 1, time: 1, pace: 1, bad: 1 },
-  hard: { name: 'Primetime', text: 'Hektisch und gnadenlos', every: 0.82, time: 0.82, pace: 1.18, bad: 1.25 },
+  hard: { name: 'Primetime', text: 'Hektisch und gnadenlos', every: 0.85, time: 0.88, pace: 1.15, bad: 1.1 },
 };
 // Je Spielerzahl 1 bis 8: Abstand der Pannen in Sekunden und Tempo der Daueraufgaben
 const EVERY = [35, 23, 17, 13.5, 11, 9.3, 7.8, 6.8];
+const BAD = [0.4, 0.68, 0.72, 0.85]; // kleine Teams verlieren weniger Quote, ab fünf Leuten gilt der volle Preis
+const LONG = [0.35, 0.2, 0.18, 0.18, 0.22, 0.15, 0.05];
 const PACE = [0.42, 0.7, 0.92, 1.1, 1.22, 1.33, 1.42, 1.5];
-export function tuning(players, level) {
+// count: Zahl der Rubriken. Lange Sendungen verzeihen kleinen Teams mehr, sonst hält niemand durch
+export function tuning(players, level, count = 2) {
   const l = LEVELS[level], i = Math.max(1, Math.min(8, players)) - 1;
   return {
-    every: EVERY[i] * 1000 * l.every, pace: PACE[i] * l.pace, bad: l.bad,
+    every: EVERY[i] * 1000 * l.every, pace: PACE[i] * l.pace, bad: l.bad * (BAD[i] ?? 1) * (2 / count) ** (LONG[i] ?? 0),
     time: l.time * (i === 0 ? 1.35 : i === 1 ? 1.1 : 1),
     atOnce: Math.min(5, 1 + Math.ceil(players / 2)),
   };
@@ -110,7 +105,7 @@ export const MISHAPS = {
   fan: {
     warn: 2500, time: 34_000,
     omen: { studio: 'Vor der Tür kreischt jemand den Namen des Moderators …' },
-    hints: { studio: 'Ein Superfan rennt durchs Studio! Schneidet den Weg ab und fangt ihn.', control: 'Da rennt jemand durchs Bild! Das Studio braucht Hilfe beim Einfangen.' },
+    hints: { studio: 'Ein Superfan will zum Moderator! Schneidet ihm den Weg ab oder zieht ihn weg.', control: 'Ein Superfan klebt gleich am Moderator! Das Studio muss ihn wegziehen.' },
     good: 'Der Superfan ist gefangen und bekommt ein Autogramm.',
     bad: 'Der Superfan hat jetzt eine Locke des Moderators. Und das Mikro.',
     review: 'Ein fremder Mensch im Fan-Shirt hatte mehr Sendezeit als der Studiogast.',

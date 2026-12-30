@@ -9,7 +9,7 @@ const UPPER = 0.3, LOWER = 0.27, SHOULDER = [0.19, -0.27, 0.06], PALM = 0.05; //
 // p Handmitte, f Richtung der Finger, n Richtung der Handfläche. Für die rechte Hand gedacht, links wird gespiegelt.
 const REST = { p: [0.24, -0.44, -0.25], f: [-0.1, -0.2, -1], n: [-1, 0, 0], shape: 'relaxed' };
 const RAISED = { f: [0, 1, -0.2], n: [0, -0.2, -1], shape: 'open' }; // Handfläche nach vorn
-const BUTTON = /^(cut|quieter|louder|beep|laugh|coffee|aim)/, WORK = /^(cam|fire)/, FAST = ['five', 'push', 'stumble'];
+const BUTTON = /^(cut|quieter|louder|beep|laugh|coffee|aim)/, WORK = /^(cam|fire)/, FAST = ['five', 'push', 'stumble', 'toss'];
 
 export function createHands(camera) {
   const root = new THREE.Group();
@@ -40,7 +40,7 @@ export function createHands(camera) {
     }
   };
 
-  function goals({ target = '', item, goat, gesture, k, hold }) {
+  function goals({ target = '', item, goat, offer, gesture, k, hold }) {
     const wag = Math.sin(k * 10), both = (g) => [g, g], bump = (speed) => Math.sin(Math.min(1, k * speed) * Math.PI);
     if (gesture === 'wave') return [{ ...RAISED, p: [0.27 + wag * 0.035, -0.08, -0.35], f: [0.05 + wag * 0.32, 1, -0.15] }];
     if (gesture === 'thumbs') return [{ p: [0.13, -0.12 + Math.sin(k * 7) * 0.012, -0.38], f: [-0.45, 0.15, -1], n: [-1, 0, 0.45], shape: 'thumb' }];
@@ -50,8 +50,10 @@ export function createHands(camera) {
     if (gesture === 'offer') return [{ ...RAISED, p: [0.2, -0.07, -0.36] }];
     if (gesture === 'five') return [{ ...RAISED, p: [0.16, -0.07, -0.34 - bump(3) * 0.11], f: [0, 1, -0.45] }];
     if (gesture === 'push') return both({ ...RAISED, p: [0.14, -0.13, -0.33 - bump(3) * 0.13], f: [0, 1, -0.55] });
+    if (gesture === 'toss') { const q = Math.min(1, k / 0.28); return [{ p: [0.22 - q * 0.08, -0.4 + q * 0.32, -0.2 - q * 0.26], f: [-0.1, -0.5 + q * 1.4, -1], n: [0, 1, -0.4 * q], shape: 'open' }]; }
     if (gesture === 'stumble') return both({ ...RAISED, p: [0.32, -0.1, -0.32], f: [0.35, 1, -0.35] });
     const press = Math.sin(Math.min(1, tap / 0.18) * Math.PI), jab = press * 0.09;
+    if (item && offer) return [{ p: [0.142, -0.1, -0.59], f: [-0.2, 0.05, -1], n: [-1, 0, 0.2], shape: 'grip' }, REST]; // das Mikro hinüberhalten
     if (item) return [
       { p: [0.262, -0.185 + (hold ? Math.sin(age * 30) * 0.004 : 0), -0.4], f: [-0.2, 0.05, -1], n: [-1, 0, 0.2], shape: 'grip' },
       hold ? { p: [-0.05, -0.15, -0.4], f: [-0.6, 0.1, -0.8], n: [-0.8, 0, 0.6], shape: 'grip' } : REST,
@@ -77,7 +79,7 @@ export function createHands(camera) {
       tap = Math.max(0, tap - dt);
       dress(state.shirt, state.skin);
       // Neue Haltung: sanft anfahren, danach folgt die Hand der Bewegung enger
-      const now = `${state.gesture ?? state.target?.replace(/\d/, '')}${state.item}${state.goat}`;
+      const now = `${state.gesture ?? state.target?.replace(/\d/, '')}${state.item}${state.goat}${state.offer}`;
       if (now !== doing) { doing = now; since = 0; }
       since += dt;
       const ramp = Math.min(1, since / 0.6), rate = tap ? 26 : FAST.includes(state.gesture) ? 15 : 1.5 + 11.5 * ramp * ramp;

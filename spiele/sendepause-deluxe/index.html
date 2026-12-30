@@ -29,11 +29,23 @@
     <div id="emotes" class="glass"><p><kbd>Q</kbd>Emotes</p><ul id="emoteList"></ul></div>
   </div>
   <p id="said" aria-hidden="true"></p>
+  <div id="edge"></div>
+  <div id="rig" class="glass" hidden><kbd>A</kbd><div><i id="rigDot"></i></div><kbd>D</kbd></div>
+  <div id="finder" hidden><span id="finderName"></span></div>
   <i id="crosshair"></i>
   <div id="prompt" class="glass"><kbd>E</kbd><span id="promptText"></span><kbd id="pushKey" hidden>F</kbd><span id="pushLabel" hidden>Schubsen</span></div>
 </div>
 
-<main id="sheets">
+<div id="loading">
+  <div class="card">
+    <h1>Sendepause <em>Deluxe</em></h1>
+    <p id="loadText">Kabel werden entwirrt …</p>
+    <div id="loadState" class="bar" role="progressbar" aria-label="Das Spiel lädt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadBar"></i></div>
+    <button id="skip" type="button" hidden>Nicht länger warten</button>
+  </div>
+</div>
+
+<main id="sheets" inert>
   <section id="home" class="sheet glass">
     <h1>Sendepause <em>Deluxe</em></h1>
     <p>Ihr seid die Crew eines miesen Lokalsenders. Haltet die Live-Sendung am Leben und redet dabei miteinander.</p>
@@ -43,6 +55,7 @@
       <button id="go" class="primary">Raum erstellen</button>
     </form>
     <p id="message" role="status"></p>
+    <a id="toSandbox" class="back" href="?sandbox" hidden>Testraum: Szenen allein und ohne Zeitdruck ausprobieren</a>
     <a class="back" href="../../">Zurück zur Spielekiste</a>
   </section>
 
@@ -56,6 +69,8 @@
       <div class="row"><input id="link" readonly><button id="copy" type="button">Kopieren</button></div>
       <p class="note">Du hostest, also lass diesen Tab offen.</p>
     </div>
+    <button class="planRow" type="button" aria-expanded="false" aria-controls="plan"><span></span><i aria-hidden="true"></i></button>
+    <div class="settings"><label for="pre">Vorlauf mit Einlass und Absprache</label><input id="pre" type="checkbox" role="switch"></div>
     <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p></div>
     <div class="settings"><label for="lobbyMusic">Musik</label><input id="lobbyMusic" type="range" min="0" max="100"></div>
     <button id="start" class="primary">Auf Sendung gehen</button>
@@ -63,12 +78,20 @@
   </section>
 
   <section id="pause" class="sheet glass" hidden>
+    <div id="sandbox" hidden>
+      <h2>Testraum</h2>
+      <p>Such dir eine Szene aus. Mit <kbd>Tab</kbd> wechselst du zwischen den Leuten aus der Crew, mit <kbd>Esc</kbd> kommst du hierher zurück.</p>
+      <div class="settings"><label for="calm">Ohne Zeitdruck</label><input id="calm" type="checkbox" role="switch" checked></div>
+      <div id="scenes"></div>
+    </div>
     <h2 id="post"></h2>
     <p id="postText"></p>
     <button id="resume" class="primary">Ins Studio</button>
     <dl class="keys">
       <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Laufen</dd>
       <dt>Maus</dt><dd>Umschauen</dd>
+      <dt><kbd>Leertaste</kbd></dt><dd>Springen</dd>
+      <dt><kbd>C</kbd></dt><dd>Ducken, solange du drückst</dd>
       <dt><kbd>E</kbd> oder Klick</dt><dd>Benutzen, bei manchem gedrückt halten</dd>
       <dt><kbd>1</kbd> bis <kbd>6</kbd></dt><dd>Emotes, Liste mit <kbd>Q</kbd></dd>
       <dt><kbd>F</kbd></dt><dd>Kollegen schubsen</dd>
@@ -89,10 +112,20 @@
     <p id="finalRating"></p>
     <div id="moments"></div>
     <p id="praise"></p>
+    <button class="planRow" type="button" aria-expanded="false" aria-controls="plan"><span></span><i aria-hidden="true"></i></button>
     <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p></div>
     <button id="again" class="primary">Noch eine Sendung</button>
     <p id="wait" class="note">Der Host kann die nächste Sendung starten.</p>
   </section>
+
+  <aside id="plan" class="glass" aria-labelledby="planTitle" inert>
+    <header><h2 id="planTitle">Regieplan</h2><button id="planClose" type="button" aria-label="Regieplan schließen">✕</button></header>
+    <div class="length"><label for="planCount">Länge</label><output id="planLength" for="planCount"></output><input id="planCount" type="range"></div>
+    <p class="label" id="planLabel">Was laufen darf</p>
+    <ul id="planList" aria-labelledby="planLabel"></ul>
+    <button id="planAll" type="button">Alles zufällig</button>
+    <p id="planNote" class="note">Der Host stellt den Regieplan ein.</p>
+  </aside>
 </main>
 </body>
 </html>

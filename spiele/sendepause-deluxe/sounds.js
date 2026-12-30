@@ -1,6 +1,7 @@
 // Alle Geräusche entstehen im Browser, die Musik spielt die Band in music.js.
 // Eigene Aufnahmen ersetzen den erzeugten Klang. Sie liegen in recordings/, aufnehmen kann man sie im Klanglabor (npm run klanglabor).
-import { createBand, LOBBY, prepare, SONGS, STINGS } from './music.js';
+import { loadAll } from './loading.js';
+import { CLIP, createBand, LOBBY, prepare, SONGS, STINGS } from './music.js';
 export { LOBBY };
 
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
@@ -198,7 +199,36 @@ export const SOUNDS = {
   // Miteinander
   dance: (c, o, t) => { for (let i = 0; i < 8; i++) { thump(c, o, t + i * 0.42, 0.5, 125, 48, 0.16); noise(c, o, t + i * 0.42 + 0.21, { time: 0.05, freq: 7500, type: 'highpass', gain: 0.18 }); tone(c, o, t + i * 0.42 + 0.21, { from: hz([57, 60, 64, 62][i % 4]), time: 0.16, type: 'triangle', gain: 0.22 }); } },
   five: (c, o, t) => { noise(c, o, t, { time: 0.06, freq: 1300, q: 1, gain: 1.8 }); thump(c, o, t, 0.4, 220, 110, 0.07); [0, 4, 7].forEach((n, i) => bell(c, o, t + 0.05 + i * 0.05, hz(79 + n), 0.1, 0.7)); },
-  swivel: (c, o, t) => { noise(c, o, t, { time: 0.6, freq: 420, to: 760, q: 3, gain: 0.3, attack: 0.08, hold: 0.3 }); noise(c, o, t + 0.6, { time: 0.02, freq: 2600, gain: 0.5 }); },
+  hiss: (c, o, t) => { noise(c, o, t, { time: 0.62, freq: 6200, q: 0.5, gain: 0.32, attack: 0.06, hold: 0.45 }); for (let i = 0; i < 5; i++) tone(c, o, t + rnd(0, 0.5), { from: rnd(240, 420), to: rnd(500, 800), time: 0.05, gain: 0.12 }); },
+  stir: (c, o, t) => { for (const d of [0, 0.32]) { noise(c, o, t + d, { time: 0.26, freq: 700, to: 1300, q: 1.4, gain: 0.35, attack: 0.08, hold: 0.08 }); tone(c, o, t + d + 0.12, { from: 1250, time: 0.09, gain: 0.05 }); } },
+  plop: (c, o, t) => { tone(c, o, t, { from: 190, to: 620, time: 0.11, gain: 0.5 }); noise(c, o, t + 0.09, { time: 0.22, freq: 1500, to: 600, q: 0.8, gain: 0.35 }); },
+  servo: (c, o, t) => { tone(c, o, t, { from: 175, to: 190, time: 0.28, gain: 0.07, type: 'sawtooth' }); noise(c, o, t, { time: 0.26, freq: 950, q: 5, gain: 0.12, attack: 0.05, hold: 0.15 }); },
+  // Rubriken
+  kasse: (c, o, t) => { noise(c, o, t, { time: 0.09, freq: 1800, q: 2, gain: 0.6 }); thump(c, o, t + 0.1, 0.5, 180, 90, 0.08); bell(c, o, t + 0.13, 2093, 0.14, 0.8); bell(c, o, t + 0.19, 2637, 0.1, 0.7); },
+  filmstart: (c, o, t) => { thump(c, o, t, 0.5, 200, 80, 0.08); for (let i = 0; i < 14; i++) noise(c, o, t + 0.08 + i * (0.09 - i * 0.003), { time: 0.02, freq: 2400, q: 3, gain: 0.5 }); },
+  static: (c, o, t) => { noise(c, o, t, { time: 1.1, freq: 3200, q: 0.3, gain: 0.4, hold: 0.9 }); tone(c, o, t, { from: 90, time: 1.1, hold: 0.9, type: 'square', gain: 0.05, lowpass: 600 }); },
+
+  // Umbau, Wetter, Quiz
+  roll: (c, o, t) => { noise(c, o, t, { time: 0.4, freq: 210, q: 1.2, gain: 0.5, attack: 0.06, hold: 0.25 }); for (let i = 0; i < 3; i++) noise(c, o, t + i * 0.12 + rnd(0, 0.03), { time: 0.03, freq: rnd(900, 1500), q: 4, gain: 0.18 }); },
+  curtain: (c, o, t) => { noise(c, o, t, { time: 0.75, freq: 1500, q: 0.7, gain: 0.35, attack: 0.12, hold: 0.35 }); for (let i = 0; i < 7; i++) noise(c, o, t + i * 0.085 + rnd(0, 0.03), { time: 0.025, freq: rnd(3200, 4600), q: 7, gain: 0.3 }); },
+  lock: (c, o, t) => { thump(c, o, t, 0.8, 170, 70, 0.12); noise(c, o, t + 0.07, { time: 0.03, freq: 3000, q: 2, gain: 0.6 }); },
+  rain: (c, o, t) => { noise(c, o, t, { time: 1.1, freq: 5200, q: 0.4, gain: 0.16, attack: 0.25, hold: 0.5 }); for (let i = 0; i < 6; i++) tone(c, o, t + rnd(0, 0.8), { from: rnd(900, 1700), to: rnd(400, 700), time: 0.04, gain: 0.06 }); },
+  flakes: (c, o, t) => { for (let i = 0; i < 4; i++) noise(c, o, t + rnd(0, 0.35), { time: 0.05, freq: rnd(3500, 7000), q: 1.5, gain: 0.13 }); },
+  wind: (c, o, t) => { noise(c, o, t, { time: 1.6, freq: 380, to: 820, q: 2.2, gain: 0.45, attack: 0.5, hold: 0.6 }); },
+  thunder: (c, o, t) => { for (let i = 0; i < 9; i++) noise(c, o, t + i * 0.12, { time: 0.3, freq: rnd(130, 420), q: 1.6, gain: 0.7 * (1 - i / 11) }); thump(c, o, t, 0.9, 90, 32, 0.7); noise(c, o, t, { time: 0.12, freq: 2400, q: 1, gain: 0.3 }); },
+  // Außenreporter
+  street: (c, o, t) => { noise(c, o, t, { time: 2.6, freq: 240, to: 320, q: 0.6, gain: 0.3, attack: 0.9, hold: 0.8 }); for (let i = 0; i < 3; i++) tone(c, o, t + 0.5 + i * 0.09, { from: 4100, time: 0.05, gain: 0.018 }); },
+  bus: (c, o, t) => { noise(c, o, t, { time: 5, freq: 120, to: 210, q: 0.8, gain: 1.1, attack: 1.9, hold: 1.2 }); tone(c, o, t, { from: 52, to: 74, time: 5, attack: 1.9, hold: 1.2, type: 'sawtooth', gain: 0.3, lowpass: 320 }); noise(c, o, t + 3.6, { time: 0.6, freq: 4200, to: 1800, q: 0.7, gain: 0.35, attack: 0.03 }); },
+  rustle: (c, o, t) => { noise(c, o, t, { time: 0.26, freq: 2600, to: 1300, q: 0.5, gain: 0.35, attack: 0.08, hold: 0.05 }); }, // einmal Stoff
+  hallway: (c, o, t) => { tone(c, o, t, { from: 100, time: 5, attack: 0.7, hold: 3.3, type: 'sawtooth', gain: 0.035, lowpass: 900 }); noise(c, o, t, { time: 5, freq: 320, q: 0.7, gain: 0.12, attack: 0.7, hold: 3.3 }); },
+  doorbrown: (c, o, t) => { noise(c, o, t, { time: 0.05, freq: 2300, q: 2, gain: 0.4 }); noise(c, o, t + 0.11, { time: 0.04, freq: 1500, q: 2, gain: 0.3 }); thump(c, o, t + 0.16, 0.7, 120, 55, 0.3); noise(c, o, t + 0.16, { time: 0.3, freq: 340, q: 1, gain: 0.3 }); },
+  crowdin: (c, o, t) => { noise(c, o, t, { time: 6, freq: 430, q: 0.8, gain: 0.2, attack: 1, hold: 4 }); for (let i = 0; i < 26; i++) thump(c, o, t + rnd(0.2, 5.6), rnd(0.08, 0.2), rnd(110, 170), 60, 0.1); for (let i = 0; i < 14; i++) noise(c, o, t + rnd(0.2, 5.6), { time: 0.14, freq: rnd(1800, 3600), q: 0.6, gain: 0.07, attack: 0.04 }); for (let i = 0; i < 3; i++) noise(c, o, t + rnd(0.5, 5.2), { time: 0.05, freq: rnd(700, 1100), q: 3, gain: 0.3 }); },
+  toss: (c, o, t) => { noise(c, o, t, { time: 0.38, freq: 450, to: 2200, q: 1.1, gain: 0.45, attack: 0.16, hold: 0.04 }); },
+  buzzer: (c, o, t) => { tone(c, o, t, { from: 196, time: 0.38, hold: 0.3, type: 'square', gain: 0.13, lowpass: 1500 }); tone(c, o, t, { from: 247, time: 0.38, hold: 0.3, type: 'square', gain: 0.1, lowpass: 1500 }); },
+
+  // Bewegung
+  land: (c, o, t) => { thump(c, o, t, 0.7, 110, 45, 0.12); noise(c, o, t + 0.01, { time: 0.09, freq: 700, q: 0.7, gain: 0.3 }); },
+  seat: (c, o, t) => { thump(c, o, t + 0.06, 0.5, 130, 60, 0.12); noise(c, o, t, { time: 0.22, freq: 500, to: 900, q: 7, gain: 0.3, attack: 0.04 }); },
 
   // Publikum
   cheer: (c, o, t) => { playBuffer(c, o, t, crowd(c, 'cheer', 3.2, 420, (x) => Math.min(1, x * 9) * (1 - x) ** 0.8), 1.5); people(7, (p, size) => voice(c, o, t + rnd(0, 0.35), { pitch: p * 1.25, to: p * rnd(1.4, 1.7), time: rnd(0.7, 1.3), vowel: 'e', vowelTo: 'a', gain: 0.1, size })); },
@@ -236,8 +266,11 @@ export function createReverb(c) {
 }
 
 // Browser erlauben Ton erst nach einem Klick, deshalb beim Beitreten aufrufen
-export function unlock() {
-  if (ctx) return void ctx.resume();
+export function unlock() { loadSounds(); ctx.resume(); }
+
+// Laden geht schon vorher, der Ton bleibt bis zum Klick angehalten
+export function loadSounds() {
+  if (ctx) return;
   ctx = new AudioContext();
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -14;
@@ -262,7 +295,7 @@ export function unlock() {
 export async function loadRecordings() {
   const list = await fetch(new URL('recordings/list.json', import.meta.url), { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   const next = {};
-  await Promise.all(Object.entries(list).flatMap(([name, takes]) => takes.map(async (take) => {
+  await loadAll('recordings', Object.entries(list).flatMap(([name, takes]) => takes.map(async (take) => {
     try {
       const data = await fetch(new URL(`recordings/${take.file}`, import.meta.url), { cache: 'no-cache' }).then((r) => r.arrayBuffer());
       (next[name] ??= []).push({ ...take, buffer: await ctx.decodeAudioData(data) });
@@ -339,9 +372,12 @@ function channel(at, gain) {
 }
 
 let breath = null;
+// Jingle und Schlussfanfare gehören zur Musik: Sie hängen am selben Regler und sind nicht lauter als die Band
+const STING = { jingle: 0.8, finale: 0.85 };
 // Liefert die Dauer in ms, wenn eine Aufnahme läuft, sonst 0
 export function play(name, at, gain = 1) {
   if (ctx?.state !== 'running' || volume <= 0) return 0;
+  if (STING[name]) gain *= STING[name] * musicVolume / 100;
   const { out, close } = channel(at, gain), t = ctx.currentTime + 0.012;
   let time = 0;
   if (recordings[name]) time = playTake(ctx, out, t, name, takeOf(name)); else SOUNDS[name]?.(ctx, out, t); // die meisten Emotes gibt es nur gesprochen
@@ -364,9 +400,9 @@ let lines = {}, mouth = null;
 async function loadSpeech() {
   const get = (file) => fetch(new URL(`speech/${file}`, import.meta.url), { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(file); return r; });
   const all = await get('lines.json').then((r) => r.json()).catch(() => ({}));
-  for (const [pool, list] of Object.entries(all)) list.forEach(async (line, i) => {
+  await loadAll('speech', Object.entries(all).flatMap(([pool, list]) => list.map(async (line, i) => {
     try { (lines[pool] ??= [])[i] = { ...line, buffer: await ctx.decodeAudioData(await (await get(`${pool}-${i + 1}.mp3`)).arrayBuffer()) }; } catch { console.warn(`Text fehlt: ${pool}-${i + 1}`); }
-  });
+  })));
 }
 // Satz i aus einer Gruppe (zählt im Kreis), undefined, wenn es ihn nicht gibt
 export const lineOf = (pool, i) => lines[pool]?.[i % lines[pool].length];
@@ -426,12 +462,14 @@ export function setMusic(index, wait = 0.15) {
   room.connect(wet).connect(gain);
   current = { gain, wet, band: createBand(ctx, gain, room) };
   current.band.rush(rush);
-  places[index] = Math.floor(places[index] / 16) * 16;
+  places[index] = index === CLIP ? 0 : Math.floor(places[index] / 16) * 16; // jeder Film beginnt mit dem Hook
   nextStep = ctx.currentTime + wait;
 }
 // Alle Stücke wieder von vorn, zu Beginn einer Sendung
 export const rewind = () => places.fill(0);
 export const songPlace = () => (playing === null ? 0 : places[playing]);
+// Schläge der laufenden Musik, zum Jonglieren. Ohne Musik zählt die Uhr im selben Tempo weiter
+export const beat = () => (playing !== null && ctx?.state === 'running' ? (places[playing] - (nextStep - ctx.currentTime) * SONGS[playing].bpm / 15) / 4 : performance.now() / 625);
 // 0 = ruhig, 1 = Hektik: Schlagwerk und Clavinet steigen ein
 export function setRush(x) { if (x === rush) return; rush = x; current?.band.rush(x); }
 

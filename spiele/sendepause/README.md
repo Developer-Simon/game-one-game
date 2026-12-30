@@ -1,6 +1,6 @@
 # Sendepause
 
-**[Jetzt spielen](https://developer-simon.github.io/sendepause/)**
+**[Jetzt spielen](https://developer-simon.github.io/game-one-game/)**
 
 Ihr seid die Crew eines miesen Lokalsenders und haltet dreieinhalb Minuten lang eine Live-Sendung am Leben. Eine Ziege frisst den Teleprompter, der Moderator flucht, und der Senderchef schaut auch noch vorbei. Koop-Spiel für 2 bis 8 Leute, am besten nebenbei im Voice-Chat.
 

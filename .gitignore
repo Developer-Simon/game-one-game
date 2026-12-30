@@ -7,3 +7,5 @@ node_modules/
 /models/
 /tonwerkstatt/ausgabe/
 /tonwerkstatt/umgebung/
+# Entwürfe und Pläne, nur lokal
+/docs/superpowers/

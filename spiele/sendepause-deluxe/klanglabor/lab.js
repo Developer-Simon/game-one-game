@@ -9,7 +9,7 @@ import { WISHES } from './wishes.js';
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 const status = (text) => { $('status').textContent = text; };
-const PARTS = ['Begrüßung', 'Kochen', 'Studiogast', 'Finale', 'Lobby'];
+const PARTS = ['Begrüßung', 'Kochen', 'Studiogast', 'Finale', 'Lobby', 'Einspieler'];
 const semitones = (rate) => Math.round(12 * Math.log2(rate) * 2) / 2;
 let list = {}, ideas = {}, microphone = null, recording = null;
 
@@ -234,26 +234,69 @@ const speech = await fetch('../speech/lines.json', { cache: 'no-cache' }).then((
 const speaker = new Audio();
 let vetoes = await fetch('../speech/veto.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 const vetoCount = () => { const n = Object.keys(vetoes).length; $('vetoes').textContent = n ? `${n} mit Veto` : ''; };
-vetoCount();
+let approved = await fetch('../speech/abnahme.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+const painters = []; // zeigen nach jedem Klick den neuen Stand
+const repaint = () => { painters.forEach((p) => p()); vetoCount(); };
+async function post(path, params) {
+  const r = await fetch(`../${path}?${new URLSearchParams(params)}`, { method: 'POST' }).catch(() => null);
+  if (!r?.ok) { status('Nicht gespeichert. Klanglabor neu starten: Strg+C, dann npm run klanglabor'); return null; }
+  return r.json();
+}
 const vetoButton = (line, reason) => {
   const b = el('button', { textContent: reason, title: { Tonfall: 'Klingt falsch betont oder nach der falschen Stimmung', Verzögert: 'Setzt zu spät ein oder wird zu langsam gesprochen', Verkürzt: 'Vorn oder hinten abgehackt', Inhalt: 'Der Text passt nicht' }[reason], onclick: async () => {
-    const r = await fetch(`../veto?${new URLSearchParams({ line, reason })}`, { method: 'POST' }).catch(() => null);
-    if (!r?.ok) return status('Veto nicht gespeichert. Klanglabor neu starten: Strg+C, dann npm run klanglabor');
-    vetoes = await r.json();
-    show();
-    vetoCount();
-  } }), show = () => b.setAttribute('aria-pressed', !!vetoes[line]?.includes(reason));
-  show();
+    const next = await post('veto', { line, reason });
+    if (!next) return;
+    vetoes = next;
+    if (vetoes[line] && line in approved) approved[line] = false;
+    repaint();
+  } });
+  painters.push(() => b.setAttribute('aria-pressed', !!vetoes[line]?.includes(reason)));
+  return b;
+};
+async function approve(names, ok) {
+  const next = await post('abnahme', [...names.map((n) => ['line', n]), ['ok', ok ? '1' : '0']]);
+  if (next) { ({ approved, vetoes } = next); repaint(); }
+}
+const approveButton = (line) => {
+  const b = el('button', { onclick: () => approve([line], !approved[line]) });
+  painters.push(() => { b.textContent = approved[line] ? 'Abgenommen' : 'Abnehmen'; b.setAttribute('aria-pressed', !!approved[line]); });
   return b;
 };
 const EMOTES = { wave: 'Winken', thumbs: 'Daumen hoch', facepalm: 'Facepalm', help: 'Hilfe', bow: 'Verbeugen', offer: 'High five anbieten', push: 'Schubsen' };
-const castOf = (pool) => EMOTES[pool] ? 'Emotes der Crew' : pool === 'guest' ? 'Studiogast' : 'Moderator';
-const spokenLine = ([pool, all]) => all.map((line, i) => el('div', { className: 'line' }, el('button', { textContent: '▶', ariaLabel: 'Anhören', onclick: () => {
-  speaker.src = `../speech/${pool}-${i + 1}.mp3`;
-  speaker.volume = getVolume() / 100;
-  speaker.play().catch(() => status(`${pool}-${i + 1} ist noch nicht gesprochen.`));
-} }), el('code', {}, `${pool}-${i + 1}`, ...(EMOTES[pool] ? [el('small', {}, `${EMOTES[pool]}, ${VOICES[i % VOICES.length]}`)] : [])), el('span', {}, line.text ?? line), el('span', { className: 'veto' }, 'Veto', ...['Tonfall', 'Verzögert', 'Verkürzt', 'Inhalt'].map((reason) => vetoButton(`${pool}-${i + 1}`, reason)))));
-$('speech').append(...['Moderator', 'Studiogast', 'Emotes der Crew'].map((cast) => el('details', { className: 'wish' }, el('summary', {}, el('h3', {}, cast)), ...Object.entries(speech).filter(([pool]) => castOf(pool) === cast).flatMap(spokenLine))));
+const TOPICS = { hostHello: 'Begrüßung zum Start', hostIntro: 'Begrüßung', hostCook: 'Kochen', hostTalk: 'Studiogast', hostFinale: 'Finale', hostGoat: 'Ziege', hostFire: 'Feuer', hostBlackout: 'Stromausfall', hostFan: 'Superfan', hostProp: 'Requisite fehlt', hostGrumble: 'Gemecker', hostCurse: 'Flüche', hostBridge: 'Überleitung', wrongProp: 'Falsche Requisite', noProp: 'Ohne Requisite', hostShop: 'Teleshopping', hostClip: 'Ankündigung der Einspieler', clip1: 'Miau Royal', clip2: 'Fit mit Ziege', clip3: 'Ihr Sender sucht Personal', duck: 'Gummiente', fish: 'Fisch', crown: 'Krone', pineapple: 'Ananas', hostCall: 'Gast aufrufen', hostMissing: 'Gast fehlt', hostQuiz: 'Kreuzverhör', hostMagic: 'Zaubertrick', hostTower: 'Turmbau', hostJuggle: 'Jonglieren', hostSpot: 'Aus Versehen im Bild', hostPraise: 'Lob nach dem Auftritt', hostChange: 'Umbau', hostSky: 'Himmel', hostWeather: 'Wetter', hostDesk: 'Quizpult', hostContest: 'Quizfragen', hostRight: 'Richtige Antwort', hostWrong: 'Falsche Antwort', hostLost: 'Keine Kamera', hostChef: 'Fremder Koch', hostCookCall: 'Aufruf Koch', hostSeller: 'Aufruf Verkäufer', hostFrog: 'Aufruf Wetterfrosch', hostTaste: 'Probieren', guest: 'Antworten', hostOut: 'Moderator geht an die Luft', hostBack: 'Moderator ist zurück', hostStreet: 'Wir schalten nach draußen', hostStreetCall: 'Aufruf Außenreporter', hostStreetEnd: 'Zurück im Studio', street: 'Leute auf der Straße', hostStreetReply: 'Antwort an die Straße', ask: 'Fragen der Crew', askLady: 'Fragen von Frau Krawuttke', hostWarm: 'Vorlauf mit Publikum', crowdWish: 'Rufe beim Jonglieren' };
+const castOf = (pool) => EMOTES[pool] ? 'Emotes der Crew' : pool === 'guest' ? 'Studiogast' : pool === 'street' ? 'Passanten' : /^ask/.test(pool) ? 'Außenreporter' : pool === 'crowdWish' ? 'Publikum' : /^clip/.test(pool) ? 'Einspieler' : 'Moderator';
+const spokenLine = (pool, all) => all.map((line, i) => {
+    const name = `${pool}-${i + 1}`;
+    return el('div', { className: 'line' }, el('button', { textContent: '▶', ariaLabel: 'Anhören', onclick: () => {
+      speaker.src = `../speech/${name}.mp3`;
+      speaker.volume = getVolume() / 100;
+      speaker.play().catch(() => status(`${name} ist noch nicht gesprochen.`));
+    } }), el('code', {}, name, ...(EMOTES[pool] ? [el('small', {}, `${EMOTES[pool]}, ${VOICES[i % VOICES.length]}`)] : [])), el('span', {}, line.text ?? line),
+    el('span', { className: 'veto' }, ...(name in approved ? [approveButton(name)] : []), 'Veto', ...['Tonfall', 'Verzögert', 'Verkürzt', 'Inhalt'].map((reason) => vetoButton(name, reason))));
+});
+// Jedes Thema klappt einzeln auf. Gibt es etwas abzunehmen, zeigt die Kopfzeile den Stand und einen Knopf für alle
+const topic = ([pool, all]) => {
+  const fresh = all.map((_, i) => `${pool}-${i + 1}`).filter((n) => n in approved), count = el('span', { className: 'count' });
+  const approveAll = el('button', { textContent: 'Alle abnehmen', onclick: (e) => { e.preventDefault(); approve(fresh, true); } }); // sonst klappt das Thema mit um
+  if (fresh.length) painters.push(() => {
+    const done = fresh.filter((n) => approved[n]).length;
+    count.textContent = `${done} von ${fresh.length} abgenommen`;
+    count.classList.toggle('done', done === fresh.length);
+    approveAll.disabled = done === fresh.length;
+  });
+  else count.textContent = `${all.length} Sätze`;
+  const d = el('details', { className: 'topic' }, el('summary', {}, el('h4', {}, TOPICS[pool] ?? EMOTES[pool] ?? pool), count, ...(fresh.length ? [approveAll] : [])), ...spokenLine(pool, all));
+  d.open = fresh.some((n) => !approved[n]); // nur wo noch etwas offen ist
+  return d;
+};
+$('speech').append(...['Moderator', 'Einspieler', 'Studiogast', 'Passanten', 'Außenreporter', 'Publikum', 'Emotes der Crew'].map((cast) => el('details', { className: 'wish' }, el('summary', {}, el('h3', {}, cast)), ...Object.entries(speech).filter(([pool]) => castOf(pool) === cast).map(topic))));
+// Wo neue Sätze stehen, ist von Anfang an aufgeklappt
+for (const t of $('speech').querySelectorAll('.topic[open]')) t.parentElement.open = $('speech').closest('details').open = true;
+painters.push(() => {
+  const open = Object.values(approved).filter((ok) => !ok).length;
+  $('fresh').textContent = open ? `${open} neu, noch abzunehmen` : '';
+});
+repaint();
 
 const refreshers = [];
 $('wishes').append(...WISHES.map(({ group, items }) => el('details', { className: 'group' }, el('summary', {}, el('h2', {}, group), el('span', { className: 'count' })), ...items.map(wish))));

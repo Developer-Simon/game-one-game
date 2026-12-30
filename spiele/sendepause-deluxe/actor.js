@@ -1,0 +1,47 @@
+// Mitspieler an der Kulisse: Koch, Verkäufer, Wetterfrosch. Aufruf, Platz einnehmen, Ersatz. Reine Regeln, läuft nur beim Host.
+import { COOK, distance, HOST_PATHS } from './layout.js';
+import { cast } from './cast.js';
+
+export const CALL = 12_000;
+export const JOBS = {
+  cooking: { name: 'Koch', spot: COOK, lines: 'hostCookCall', at: 'hinter den Herd', key: 'An den Herd stellen' },
+  shopping: { name: 'Verkäufer', spot: HOST_PATHS.stand.at(-1), lines: 'hostSeller', at: 'hinter den Verkaufsstand', key: 'An den Stand stellen' },
+  weather: { name: 'Wetterfrosch', spot: HOST_PATHS.weather.at(-1), lines: 'hostFrog', at: 'neben die Wetterwand', key: 'An die Wetterwand stellen' },
+};
+export const onMark = (s) => (s?.stage?.marked ? s.stage.who : null); // steht fest auf seinem Platz
+export const front = (s) => (s.stage?.marked ? s.stage.spot : s.host); // wer die Sendung gerade macht, für Requisiten und Wetter
+
+export function call(ctx) {
+  const { s } = ctx, st = s.stage, job = JOBS[st.kind], [p] = cast(ctx, 1);
+  Object.assign(st, { who: p.id, spot: job.spot, marked: false, phase: 'call', left: CALL, total: CALL, hostStays: true, speaker: 'host' });
+  ctx.say(`ist heute ${job.name}!`, true, 'call', p.name);
+  ctx.speak(job.lines, Math.floor(ctx.random() * 2));
+}
+const dismiss = (st) => Object.assign(st, { who: null, marked: false, hostStays: false, speaker: 'host' });
+// true: Es geht noch nicht los. replace springt ein, wenn niemand kommt oder jemand geht
+export function tick(ctx, dt, frozen, replace) {
+  const { s } = ctx, st = s.stage;
+  if (!st.who) return false;
+  const here = s.players.some((p) => p.id === st.who), called = st.phase === 'call';
+  if (here && !called) return false;
+  if (here && (frozen || (st.left -= dt) > 0)) return true;
+  if (here) { ctx.score(-4); ctx.say(`kommt nicht. Dann eben ohne ${JOBS[st.kind].name}.`, false, 'call', s.players.find((p) => p.id === st.who).name); }
+  dismiss(st);
+  replace(ctx, called);
+  return true;
+}
+export function act({ s }, p, name, begin) {
+  if (name !== 'mark') return false;
+  const st = s.stage;
+  if (st.phase !== 'call' || p.id !== st.who || distance(p, st.spot) > 2.6) return true;
+  Object.assign(p, st.spot, { y: 0, low: false });
+  Object.assign(st, { marked: true, speaker: 'star' });
+  begin();
+  return true;
+}
+export function card(v, id) {
+  const st = v.stage, job = JOBS[st?.kind];
+  if (!job || st.phase !== 'call') return null;
+  const bar = Math.max(0, st.left / st.total);
+  return id === st.who ? { key: 'call', kind: 'freeze', bar, text: `Du bist der ${job.name}! Ab ${job.at}!` } : { key: 'call', bar, text: `${v.players.find((p) => p.id === st.who)?.name} ist der ${job.name} und muss ${job.at}. Übernehmt so lange die Arbeit!` };
+}

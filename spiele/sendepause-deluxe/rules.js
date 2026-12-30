@@ -1,8 +1,26 @@
 // Reine Spielregeln: kein Netzwerk, kein 3D. Läuft nur beim Host.
 import { TALK } from './speech/talk.js';
-import { ANYTIME, APPLAUSE_AT, COLORS, CURSES, LEVELS, MISHAPS, PROPS, SEGMENTS, SHOW, SYMBOLS, tuning } from './mishaps.js';
+import { ANYTIME, COLORS, CURSES, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
+import { aged, buildRundown, cleanPlan, drawRundown, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { EMOTES, VOICES } from './emotes.js';
-import { CAMS, distance, EXIT, FAN_PATH, GOAT_SPOT, HOST, PARCEL_SPOTS, roomOf, SPAWNS } from './layout.js';
+import { distance, EXIT, GOAT_SPOT, PARCEL_SPOTS, roomOf, SEAT, SEAT_OUT, SPAWNS } from './layout.js';
+import * as shopping from './shopping.js';
+import * as clip from './clip.js';
+import * as guest from './guest.js';
+import * as weather from './weather.js';
+import * as contest from './contest.js';
+import * as outside from './outside.js';
+import * as preshow from './preshow.js';
+import * as spot from './spot.js';
+import * as change from './change.js';
+import * as curtain from './curtain.js';
+import * as doors from './doors.js';
+import * as fan from './fan.js';
+import * as cameras from './cameras.js';
+import * as host from './host.js';
+import * as cooking from './cooking.js';
+import * as standin from './standin.js';
+import { onMark } from './actor.js';
 
 export const MAX_PLAYERS = 8;
 export const GREEN = 0.4;          // Tonpegel zwischen -GREEN und +GREEN ist gut
@@ -12,19 +30,33 @@ const POSTS = ['control', 'booth', 'crowd'];
 const GOOD = 7, BAD = -12, CLAP_WINDOW = 1500, FUSE_WINDOW = 2500, EAT_TIME = 13_000;
 const REACH = 2.6, FIVE_WINDOW = 3000;
 const PLAYER_COLORS = ['#ff5a7a', '#36c5f0', '#ffd23f', '#5dd879', '#b388ff', '#ff9f45', '#f4f4f6', '#3ddbc0'];
+const STAGES = { cooking, shopping, clip, guest, weather, quiz: contest, outside };
 
 // events: false schaltet die zufälligen Pannen ab (für Tests)
-export function createGame(random = Math.random, { events = true } = {}) {
+// acting: false lässt Koch, Verkäufer und Wetterfrosch weg (für Tests)
+// standins: der Moderator fällt aus, und jemand springt ein
+// pre: Vorlauf mit Einlass, wenn der Regieplan ihn vorsieht
+// act: legt den Auftritt des Gasts fest (null = immer Frau Krawuttke), spots: aus Versehen im Bild
+const LAUGH_GAP = 3000, LAUGH_FULL = 20_000, WITTY_GAP = 14_000; // Lacher: Pause, volle Wirkung, Abstand zwischen zwei Prämien
+export const clock = (s) => s.t + (s.pre?.at ?? 0); // im Vorlauf steht die Sendungsuhr
+
+export function createGame(random = Math.random, { events = true, rundown = null, act, spots = events, acting = true, standins = events, pre = false } = {}) {
   const pick = (l) => l[Math.floor(random() * l.length)];
   const shuffle = (l) => l.map((x) => [random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
-  const s = { phase: 'lobby', players: [], round: 0, newspaper: null, difficulty: 'normal', social: [] };
+  let ages = {}; // Sendungen, seit denen eine Rubrik fehlt
+  let plan = PLAN;
+  const draw = (players = 4) => (rundown ? buildRundown(rundown, 0, players) : drawRundown(random, ages, players, plan));
+  const s = { phase: 'lobby', players: [], round: 0, newspaper: null, difficulty: 'normal', social: [], plan, talks: 0, rundown: draw() };
+  const segment = () => segmentAt(s.rundown, s.t);
   let speakIn = 0, part = 0, failures, points, counter = 0, turnIn, drift, driftIn, wrongFor;
-  let tune = tuning(1, 'normal'), nextAt, queue, queueOf, lastType, applauded;
+  let tune = tuning(1, 'normal'), nextAt, queue, queueOf, lastType, applauded, onStage = null, onSeg = null, visit = null;
 
   const fresh = () => Object.assign(s, {
     t: 0, rating: 50, news: [], mishaps: [], facing: 1, live: 1, level: 0, mood: 0.8,
-    cams: CAMS.map(() => ({ broken: false, dirty: false, aim: 'host' })), speaker: 'host', trouble: { picture: false, sound: false, crowd: false },
-    coffeeAt: 0, laughAt: 0, laughs: 0, danceAt: 0,
+    cams: cameras.freshCams(), field: cameras.freshField(), ops: [], host: host.freshHost(), lostFor: 0, moanAt: 0, speaker: 'host', trouble: { picture: false, sound: false, crowd: false },
+    coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, laughs: 0, danceAt: 0, stage: null, seat: null, lady: null, line: null, spot: null, spots: 0, spotAt: 0, master: null,
+    standin: null, standins, leaving: null, outs: 0, pre: null,
+    change: null, sets: change.place(s.rundown), curtain: curtain.freshCurtain(), doors: doors.freshDoors(),
   });
   fresh();
 
@@ -39,8 +71,9 @@ export function createGame(random = Math.random, { events = true } = {}) {
   const active = (type) => { const m = find(type); return m?.phase === 'on' ? m : undefined; };
   // Was Spieler miteinander machen: Emotes, High five, Schubsen, Weitergeben. Bewegung und Ton entstehen bei jedem selbst.
   const social = (type, from, to, more) => { s.social = [...s.social, { id: ++counter, type, from: from.id, to: to?.id, ...more }].slice(-10); };
+  const bound = (id) => guest.onChair(s) === id || contest.atDesk(s, id) || onMark(s) === id || standin.presenter(s) === id; // sitzt im Sessel, steht am Quizpult, an der Kulisse oder am Tisch
   const together = {
-    give(p, mate) { if (p.item && !mate.item) { mate.item = p.item; p.item = null; social('give', p, mate, { item: mate.item }); } },
+    give(p, mate) { if (p.item && !outside.GEAR.includes(p.item) && !mate.item && !bound(mate.id)) { mate.item = p.item; p.item = null; social('give', p, mate, { item: mate.item }); } },
     five(p, mate) {
       if (mate.five?.to !== p.id || s.t - mate.five.t > FIVE_WINDOW) { p.five = { to: mate.id, t: s.t }; return social('offer', p, mate); }
       p.five = mate.five = null;
@@ -48,7 +81,7 @@ export function createGame(random = Math.random, { events = true } = {}) {
       social('five', p, mate);
     },
     push(p, mate) {
-      if (s.t < p.pushAt) return;
+      if (s.t < p.pushAt || s.seat === mate.id || bound(mate.id)) return;
       p.pushAt = s.t + 1500;
       const d = distance(p, mate) || 1;
       social('push', p, mate, { dx: (mate.x - p.x) / d, dz: (mate.z - p.z) / d });
@@ -57,12 +90,15 @@ export function createGame(random = Math.random, { events = true } = {}) {
   const cameraOk = (i) => !s.cams[i].broken && !s.cams[i].dirty;
 
   const timeOf = (type) => Math.round(MISHAPS[type].time * (MISHAPS[type].fixed ? 1 : type === 'curse' ? Math.max(0.85, Math.min(1.15, tune.time)) : tune.time));
+  // Reicht eine Panne in eine Rubrik hinein, die sie nicht verträgt?
+  const blocked = (type) => { if (s.standin && standin.WITH_HOST.includes(type)) return true; const until = s.t + (MISHAPS[type].warn ?? 0) + timeOf(type); return s.rundown.some((g) => g.until > s.t && g.from < until && RUBRICS[g.id].avoid?.includes(type)); };
   // Erst die Pannen, die zum Teil der Sendung passen, danach allgemeine
   const nextType = () => {
-    const segment = SEGMENTS.find((g) => s.t < g.until);
-    if (queueOf !== segment) { queueOf = segment; queue = shuffle(segment.pool); }
-    if (!queue.length) queue = shuffle(ANYTIME);
-    const i = queue.findIndex((t) => t !== lastType && !find(t));
+    const now = segment(), ok = (t) => t !== lastType && !find(t) && !blocked(t);
+    if (now.calm) return null;
+    if (queueOf !== now.n) { queueOf = now.n; queue = shuffle(now.pool); }
+    if (!queue.some(ok)) queue = shuffle(ANYTIME);
+    const i = queue.findIndex(ok);
     return i < 0 ? null : queue.splice(i, 1)[0];
   };
 
@@ -77,7 +113,7 @@ export function createGame(random = Math.random, { events = true } = {}) {
       const colors = shuffle(COLORS), i = Math.floor(random() * SYMBOLS.length);
       Object.assign(m, { spot: Math.floor(random() * PARCEL_SPOTS.length), symbol: SYMBOLS[i], colors, answer: colors[i] });
     }
-    if (type === 'fan') Object.assign(m, { x: EXIT.x, z: EXIT.z, next: 0, dir: 1, turned: 0 });
+    if (type === 'fan') Object.assign(m, { x: EXIT.x, z: EXIT.z, node: -1, off: false, cling: false, held: 0, startled: 0 });
     if (type === 'prop') m.want = pick(PROPS).id;
     if (type === 'blackout') m.fuses = {};
     if (type === 'camera') {
@@ -100,9 +136,13 @@ export function createGame(random = Math.random, { events = true } = {}) {
         : 'Zuschauer schalten freiwillig Werbung ein',
       moments: [...new Set(failures)].slice(0, 3),
       praise: best ? `Lichtblick des Abends: ${best.name}, ${points[best.id]}-mal Schlimmeres verhindert.` : null,
+      master: s.master,
     };
     s.players.forEach((p) => { p.item = null; });
     s.mishaps = [];
+    s.stage = null;
+    s.seat = null;
+    s.lady = s.line = s.spot = s.standin = null;
     s.phase = 'over';
   };
 
@@ -115,8 +155,21 @@ export function createGame(random = Math.random, { events = true } = {}) {
     say(good ? def.good : def.bad, good, m.type, m.type === 'boss' && !good ? player?.name : null, m.want);
     if (m.type === 'fire') s.players.forEach((p) => { if (p.item === 'extinguisher') p.item = null; });
     if (m.type === 'prop') s.players.forEach((p) => { if (p.item !== 'extinguisher') p.item = null; });
-    if (m.type === 'sneeze' && !good) s.cams[s.live].dirty = true;
+    if (m.type === 'sneeze' && !good && s.cams[s.live]) s.cams[s.live].dirty = true;
     if (m.type === 'goat' && !good && s.rating > 0) spawn('camera');
+    if (m.type === 'fire' && !good) standin.hurt(s, 'fire');
+  };
+  const ctx = {
+    s, random, pick, shuffle, score, say, get tune() { return tune; },
+    credit: (id) => { points[id] = (points[id] ?? 0) + 1; }, fail: (review) => { failures.push(review); },
+    acting, spawn: (type) => spawn(type), get segment() { return segment(); },
+    forced: act, speak: (pool, i) => { s.line = { id: ++counter, pool, i }; }, // Satz des Moderators, bei allen derselbe
+  };
+  // Beim Wechsel der Rubrik räumt der alte Baustein auf und der neue legt los
+  const runStage = (dt, frozen) => {
+    const now = segment();
+    if (now.n !== onSeg) { if (s.stage) STAGES[onStage].end(ctx); s.stage = null; onSeg = now.n; onStage = now.id === 'cooking' && !acting ? null : now.id; STAGES[onStage]?.start(ctx, now); }
+    else if (s.stage) STAGES[onStage].tick(ctx, dt, frozen);
   };
 
   const step = {
@@ -131,25 +184,13 @@ export function createGame(random = Math.random, { events = true } = {}) {
       } else if (!holder && (m.eaten += dt / (EAT_TIME * tune.time)) >= 1) return resolve(m, false);
       if (holder && distance(m, EXIT) < 1.5) resolve(m, true, holder);
     },
-    // Der Fan rennt im Kreis und dreht um, wenn ihm jemand den Weg abschneidet
-    fan(m, dt) {
-      const goal = FAN_PATH[m.next], d = distance(m, goal), move = 3.7 * dt / 1000;
-      const dx = (goal.x - m.x) / (d || 1), dz = (goal.z - m.z) / (d || 1);
-      m.turned -= dt;
-      if (m.turned <= 0 && s.players.some((p) => distance(p, m) < 1.9 && (p.x - m.x) * dx + (p.z - m.z) * dz > 0.6)) {
-        m.dir *= -1;
-        m.turned = 1100;
-        m.next = (m.next + m.dir + FAN_PATH.length) % FAN_PATH.length;
-        return;
-      }
-      if (d <= move) m.next = (m.next + m.dir + FAN_PATH.length) % FAN_PATH.length;
-      else { m.x += dx * move; m.z += dz * move; }
-    },
+    fan(m, dt) { fan.tick(ctx, m, dt); },
     sneeze(m) { if (s.live !== s.facing) resolve(m, true); },
     boss(m) {
       if (m.total - m.left < BOSS_GRACE) return;
-      m.seen ??= Object.fromEntries(s.players.map((p) => [p.id, { x: p.x, z: p.z }]));
-      const caught = s.players.find((p) => m.seen[p.id] && distance(p, m.seen[p.id]) > 0.35);
+      m.seen ??= Object.fromEntries(s.players.map((p) => [p.id, { x: p.x, z: p.z, low: p.low }]));
+      const caught = s.players.find((p) => m.seen[p.id] && p.id !== s.seat && !bound(p.id)
+        && (distance(p, m.seen[p.id]) > 0.35 || p.y > 0.05 || p.low !== m.seen[p.id].low));
       if (caught) resolve(m, false, caught);
     },
   };
@@ -159,24 +200,27 @@ export function createGame(random = Math.random, { events = true } = {}) {
 
   // Dauerbetrieb: Bild, Ton und Publikum brauchen ständig jemanden
   const daily = (dt) => {
-    const sec = dt / 1000, { pace } = tune;
-    if (!find('sneeze') && (turnIn -= dt) <= 0) {
-      const others = [0, 1, 2].filter((i) => i !== s.facing && s.cams[i].aim === 'host');
-      if (others.length) s.facing = pick(others); // er schaut nur in Kameras, die auf ihn zeigen
+    const sec = dt / 1000, visiting = s.stage?.kind === 'guest' && ['call', 'show'].includes(s.stage.phase), pace = tune.pace * (visiting ? 0.7 : 1 - 1.2 * s.players.filter((p) => contest.atDesk(s, p.id) || onMark(s) === p.id || standin.presenter(s) === p.id || outside.crew(s).includes(p.id)).length / s.players.length); // Hände fehlen
+    // Er schaut nur in Kameras, die ihn zeigen, und wechselt sie nur am Tisch
+    const ready = cameras.shooting(s, 'host'), away = s.host.at !== 'desk';
+    if (!ready.includes(s.facing)) turnIn = Math.min(turnIn, 1500);
+    if (!find('sneeze') && !s.host.moving && (turnIn -= dt) <= 0) {
+      const others = ready.filter((i) => i !== s.facing);
+      if (others.length && !(away && ready.includes(s.facing))) s.facing = pick(others);
       turnIn = (11_000 + random() * 5000) / pace;
     }
     // Im Interview reden Moderator und Gast abwechselnd, jeder so lang wie sein gesprochener Text
-    const talk = TALK[s.round % TALK.length];
-    if (!SEGMENTS.find((g) => s.t < g.until)?.guest) { s.speaker = 'host'; part = 0; speakIn = talk[0] * 1000 + 2600; } // der Jingle geht vor
+    const talk = TALK[(s.lady?.talk ?? s.talks) % TALK.length];
+    if (!segment().guest || !s.lady || s.lady.from !== visit) { visit = s.lady?.from; s.speaker = standin.speaker(s) ?? s.stage?.speaker ?? 'host'; part = 0; speakIn = talk[0] * 1000 + 2600; } // der Jingle geht vor
     else if ((speakIn -= dt) <= 0 && talk[part + 1] && !find('sneeze') && !find('curse')) { s.speaker = s.speaker === 'host' ? 'guest' : 'host'; speakIn = talk[++part] * 1000 + 600; }
     if ((driftIn -= dt) <= 0) { drift = (random() < 0.5 ? -1 : 1) * (0.05 + random() * 0.03) * pace; driftIn = 6000 + random() * 4000; }
     s.level = Math.max(-1, Math.min(1, s.level + drift * sec));
     s.mood = Math.max(0, s.mood - sec / 42 * pace);
 
-    const shows = (i, who) => cameraOk(i) && s.cams[i].aim === who;
-    const wanted = s.speaker === 'host' && shows(s.facing, 'host') ? s.live === s.facing : shows(s.live, s.speaker);
-    wrongFor = wanted || find('sneeze') ? 0 : wrongFor + dt;
-    s.trouble = { picture: wrongFor > 4500, sound: Math.abs(s.level) > GREEN, crowd: s.mood < LOW_MOOD };
+    if (clip.offAir(s.stage)) { wrongFor = 0; s.trouble = { picture: false, sound: false, crowd: false }; return; }
+    const wanted = s.speaker === 'host' && ready.includes(s.facing) ? s.live === s.facing : cameras.shooting(s).includes(s.live);
+    wrongFor = wanted || find('sneeze') || standin.empty(s) || (s.speaker === 'host' && s.host.moving) ? 0 : wrongFor + dt;
+    s.trouble = { picture: wrongFor > (cameras.shooting(s).length ? 4500 : 8000), sound: Math.abs(s.level) > GREEN, crowd: s.mood < LOW_MOOD };
     const bad = Object.values(s.trouble).filter(Boolean).length;
     score((bad ? -0.7 * bad * tune.bad : 0.25) * sec);
   };
@@ -188,37 +232,60 @@ export function createGame(random = Math.random, { events = true } = {}) {
       const color = PLAYER_COLORS.find((c) => !s.players.some((p) => p.color === c));
       const [x, z] = SPAWNS[PLAYER_COLORS.indexOf(color)];
       const voice = Math.max(0, VOICES.findIndex((_, i) => !s.players.some((p) => p.voice === i)));
-      s.players.push({ id, voice, name: String(name ?? '').trim().slice(0, 20) || 'Praktikant', color, x, z, yaw: 0, item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, posts: [] });
+      s.players.push({ id, voice, name: String(name ?? '').trim().slice(0, 20) || 'Praktikant', color, x, z, yaw: 0, y: 0, low: false, shot: 0, item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, posts: [] });
       assignPosts();
       return true;
     },
     leave(id) {
+      if (s.seat === id) s.seat = null;
       s.players = s.players.filter((p) => p.id !== id);
       assignPosts();
     },
     setDifficulty(level) { if (s.phase !== 'running' && Object.hasOwn(LEVELS, level)) s.difficulty = level; },
+    setPlan(wish) { if (s.phase !== 'running') s.plan = plan = cleanPlan(wish, Object.keys(guest.ACTS)); },
     spawn,
     start() {
       if (s.phase === 'running' || !s.players.length) return;
       if (s.phase === 'over') { s.round++; assignPosts(); }
+      s.rundown = draw(s.players.length);
+      ages = aged(ages, s.rundown);
       fresh();
       failures = []; points = {}; turnIn = 9000; drift = 0.05; driftIn = 8000; wrongFor = 0;
-      s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0 }));
-      tune = tuning(s.players.length, s.difficulty);
-      nextAt = 13_000; queueOf = lastType = null; applauded = false;
+      s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, y: 0, low: false, shot: 0 }));
+      tune = tuning(s.players.length, s.difficulty, plan.count);
+      nextAt = 13_000; queueOf = lastType = null; applauded = false; onStage = onSeg = visit = null;
+      if (standins) standin.plan(ctx);
+      if (pre && plan.pre) { preshow.begin(s); s.mood = 0.55; }
       s.phase = 'running';
       s.newspaper = null;
     },
-    move(id, { x, z, yaw } = {}) {
+    move(id, { x, z, yaw, pitch, y, low } = {}) {
       const p = s.players.find((q) => q.id === id);
-      if (p && [x, z, yaw].every(Number.isFinite)) Object.assign(p, { x, z, yaw });
+      if (!p || ![x, z, yaw].every(Number.isFinite)) return;
+      p.yaw = yaw;
+      p.y = Number.isFinite(y) ? Math.max(0, Math.min(0.6, y)) : 0;
+      p.low = low === true;
+      p.pitch = Number.isFinite(pitch) ? pitch : 0; // für die Kamera auf der Schulter
+      if (s.seat !== id && !bound(id)) { p.x = x; p.z = z; }
     },
     tick(dt) {
       if (s.phase !== 'running') return;
+      if (s.pre) { // Üben ist erlaubt, zählt aber nicht
+        s.rating = 50;
+        cameras.tick(s, dt);
+        if (!preshow.tick(ctx, dt)) return;
+        Object.assign(s, { pre: null, host: host.freshHost(), level: 0, mood: 0.8, live: 1, cams: cameras.freshCams(), curtain: curtain.freshCurtain(), coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, danceAt: 0 });
+        s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0 }));
+      }
       s.t += dt;
+      const applauseAt = showTime(s.rundown) - 15_000;
       // Der Chef hält alles andere an, damit niemand für zwei Dinge gleichzeitig bestraft wird
       const frozen = !!active('boss');
-      if (!frozen) daily(dt);
+      change.tick(ctx, dt, frozen); // vor der Rubrik: Ist er fertig, geht es sofort weiter
+      curtain.tick(ctx, dt, frozen);
+      runStage(dt, frozen);
+      if (!frozen) { if (standins) standin.tick(ctx, dt); host.tick(ctx, dt); cameras.tick(s, dt); daily(dt); }
+      if (!frozen && spots) spot.tick(ctx, dt, showTime(s.rundown));
       for (const m of [...s.mishaps]) {
         if (frozen && m.type !== 'boss') continue;
         m.left -= dt;
@@ -230,31 +297,50 @@ export function createGame(random = Math.random, { events = true } = {}) {
         if (s.mishaps.includes(m) && m.left <= 0) (timeout[m.type] ?? ((x) => resolve(x, false)))(m);
       }
       if (events && !find('boss')) { // wartet, bis der Chef weg ist
-        if (!applauded && s.t >= APPLAUSE_AT) { applauded = true; spawn('applause'); }
-        if (s.t >= nextAt && s.t < APPLAUSE_AT - 6000) {
+        if (!applauded && s.t >= applauseAt) { applauded = true; spawn('applause'); }
+        if (s.t >= nextAt && s.t < applauseAt - 6000) {
           const type = s.mishaps.length < tune.atOnce ? nextType() : null;
           if (type) { spawn(type); lastType = type; }
           nextAt = s.t + (type ? tune.every * (0.85 + random() * 0.3) : 1500);
         }
       }
-      if (s.rating <= 0 || s.t >= SHOW) end();
+      if (s.rating <= 0 || s.t >= showTime(s.rundown)) end();
     },
     act(id, what, value) {
       const p = s.players.find((q) => q.id === id);
       if (!p || typeof what !== 'string') return;
       const boss = active('boss'), watched = boss && boss.total - boss.left >= BOSS_GRACE;
       if (what === 'voice') { if (Number.isInteger(value) && VOICES[value]) p.voice = value; return; }
+      const seated = s.seat === id;
+      if (seated && !['emote', 'stand', 'give', 'five', 'clap'].includes(what)) return;
+      const fixed = bound(id);
+      if (fixed && !['emote', 'five', 'clap'].includes(what)) { // im Sessel und am Pult gibt es nur den eigenen Auftritt
+        const [, name, n] = what.match(/^([a-z]+)(\d?)$/) ?? [];
+        if (name && !boss) STAGES[onStage]?.act(ctx, p, name, n === '' ? NaN : Number(n), value);
+        if (s.rating <= 0) end();
+        return;
+      }
       if (what === 'emote') {
         const emote = Number.isInteger(value) && EMOTES[value];
         if (!emote) return;
         social(emote.id, p);
         if (s.phase !== 'running') return;
-        if (watched) resolve(boss, false, p);
-        else if (emote.id === 'dance' && s.t >= s.danceAt && distance(p, HOST) < 4.5) { s.mood = Math.min(1, s.mood + 0.25); s.danceAt = s.t + 12_000; say('tanzt auf der Bühne. Das Publikum ist wieder wach.', true, 'dance', p.name); }
+        if (s.pre) return preshow.emoted(s, p, emote.id);
+        if (!boss) STAGES[onStage]?.emoted?.(ctx, p, value);
+        if (!watched) { spot.emoted(ctx, p, value); standin.emoted(ctx, p, value); }
+        if (watched) { if (!seated && !fixed) resolve(boss, false, p); }
+        else if (emote.id === 'dance' && s.t >= s.danceAt && distance(p, s.host) < 4.5) { s.mood = Math.min(1, s.mood + 0.25); s.danceAt = s.t + 12_000; say('tanzt auf der Bühne. Das Publikum ist wieder wach.', true, 'dance', p.name); }
         if (s.rating <= 0) end();
         return;
       }
       if (s.phase !== 'running') return;
+      if (what === 'stand') { if (seated) { s.seat = null; Object.assign(p, SEAT_OUT); } return; }
+      if (what === 'sit') {
+        if (s.seat || distance(p, SEAT) > 2.4 || find('goat')?.holder === id) return;
+        if (watched) { resolve(boss, false, p); if (s.rating <= 0) end(); return; }
+        s.seat = id;
+        return void Object.assign(p, SEAT);
+      }
       if (Object.hasOwn(together, what)) {
         const mate = s.players.find((q) => q.id === value && q !== p);
         if (mate && !boss && distance(p, mate) < REACH && roomOf(p.x, p.z) === roomOf(mate.x, mate.z)) together[what](p, mate);
@@ -262,14 +348,14 @@ export function createGame(random = Math.random, { events = true } = {}) {
       }
       const [, name, n] = what.match(/^([a-z]+)(\d?)$/) ?? [];
       const i = Number(n);
-      if (name === 'cut' && s.cams[i]) {
+      if (name && !boss && cameras.act(s, p, name, n === '' ? NaN : i, value)) return;
+      if (name && !boss && standin.act(ctx, p, name)) return;
+      if (name && (change.act(ctx, p, name, value) || curtain.act(ctx, p, name) || doors.act(ctx, p, name))) return;
+      if (s.stage && name && STAGES[onStage].act(ctx, p, name, i, value)) { if (s.rating <= 0) end(); return; }
+      if (name === 'cut' && (s.cams[i] || (i === cameras.FIELD && s.stage?.kind === 'outside'))) {
         s.live = i;
         const m = find('sneeze');
         if (m && i !== s.facing) resolve(m, true, p); // die Luft ist rein, jetzt muss es raus
-      }
-      if (name === 'aim' && s.cams[i]) {
-        s.cams[i].aim = s.cams[i].aim === 'host' ? 'guest' : 'host';
-        if (s.facing === i) turnIn = Math.min(turnIn, 1500);
       }
       if (name === 'quieter') s.level = Math.max(-1, s.level - 0.25);
       if (name === 'louder') s.level = Math.min(1, s.level + 0.25);
@@ -286,7 +372,7 @@ export function createGame(random = Math.random, { events = true } = {}) {
         if (m) resolve(m, true, p);
       }
       if (name === 'goat') { const m = active('goat'); if (m && !m.holder && distance(p, m) < 3.5) m.holder = id; }
-      if (name === 'extinguisher' && active('fire') && !s.players.some((q) => q.item === 'extinguisher')) p.item = 'extinguisher';
+      if (name === 'extinguisher' && active('fire') && !outside.GEAR.includes(p.item) && !s.players.some((q) => q.item === 'extinguisher')) p.item = 'extinguisher';
       if (name === 'prop' && PROPS[i] && active('prop') && !s.players.some((q) => q.item === PROPS[i].id)) p.item = PROPS[i].id;
       if (name === 'host') {
         const m = active('prop');
@@ -302,8 +388,14 @@ export function createGame(random = Math.random, { events = true } = {}) {
         }
       }
       if (name === 'fan') { const m = active('fan'); if (m && distance(p, m) < 2.8) resolve(m, true, p); }
-      if (name === 'coffee' && s.t >= s.coffeeAt) { p.boost = s.t + 14_000; s.coffeeAt = s.t + 22_000; }
-      if (name === 'laugh' && s.t >= s.laughAt) { s.mood = Math.min(1, s.mood + 0.35); s.laughs++; s.laughAt = s.t + 20_000; }
+      if (name === 'coffee' && clock(s) >= s.coffeeAt) { p.boost = clock(s) + 14_000; s.coffeeAt = clock(s) + 22_000; }
+      if (name === 'laugh' && clock(s) >= s.laughAt) { // value misst der Rechner des Spielers: 1 genau nach der Pointe, -1 mitten im Satz
+        const now = clock(s);
+        s.mood = Math.min(1, s.mood + 0.35 * Math.min(1, (now - s.laughed) / LAUGH_FULL)); // wer ständig drückt, weckt kaum jemanden
+        s.laughs++; s.laughed = now; s.laughAt = now + LAUGH_GAP;
+        if (!s.pre && value === 1 && now >= s.wittyAt) { s.wittyAt = now + WITTY_GAP; score(2); ctx.credit(id); say('setzt den Lacher genau auf die Pointe.', true, 'laugh', p.name); }
+        if (!s.pre && value === -1) { score(-1); say('spielt den Lacher mitten in den Satz.', false, 'silly', p.name); }
+      }
       if (name === 'fire') { const m = active('fire'); if (m && p.item === 'extinguisher') resolve(m, true, p); }
       if (name === 'cable') { const m = active('parcel'); if (m && COLORS[i]) resolve(m, COLORS[i] === m.answer, p); }
       if (name === 'clap') {

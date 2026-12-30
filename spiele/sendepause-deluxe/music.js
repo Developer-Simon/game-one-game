@@ -40,6 +40,13 @@ function blow(d, rate, f, { players = [0], bright, soft = 0, attack = 0.03, vibr
   if (air) for (let i = 0; i < d.length; i++) { low += (chance() * 2 - 1 - low) * 0.35; d[i] += low * air * (0.4 + Math.exp(-i / rate * 25)); }
 }
 
+// Frequenzmodulation wie im DX7: ein Sinus verbiegt den anderen. ratio = Tonhöhe des Verbiegers, depth = Glanz, dull = wie schnell er verfliegt
+function fm(d, rate, f, ratio, depth, dull, decay, gain) {
+  const w = TAU * f / rate;
+  if (w * ratio > 2.8) return;
+  for (let i = 0; i < d.length; i++) { const s = i / rate; d[i] += Math.sin(w * i + depth * Math.exp(-dull * s) * Math.sin(w * ratio * i)) * Math.exp(-decay * s) * Math.min(1, s * 500) * gain; }
+}
+
 // time = Länge in Sekunden, ring = klingt aus statt mit der Note zu enden, group = Bereich im Mischpult
 const INSTRUMENTS = {
   bass: { time: 1.6, level: 0.42, make: (d, r, f) => { partials(d, r, f, string(18, 0.21, 1.15, 1.6, 0.22)); noiseBurst(d, r, 0.12, 180, 0.6); drive(d, 1.4); } },
@@ -56,6 +63,13 @@ const INSTRUMENTS = {
   mute: { time: 2.8, level: 0.36, pan: -0.1, send: 0.34, make: (d, r, f) => blow(d, r, f, { bright: 0.72, soft: 0.1, attack: 0.035, vibrato: 0.007, air: 0.05 }) },
   tuba: { time: 1.6, level: 0.34, send: 0.1, make: (d, r, f) => blow(d, r, f, { bright: 0.62, soft: 0.35, attack: 0.03, vibrato: 0.002, air: 0.04, bend: 0.05 }) },
   clarinet: { time: 2, level: 0.3, pan: 0.08, send: 0.22, make: (d, r, f) => blow(d, r, f, { bright: 0.68, attack: 0.02, vibrato: 0.005, air: 0.04, odd: true }) },
+  // Synthesizer wie 1985
+  synth: { time: 2.4, level: 0.48, ring: 0.1, pan: 0.06, send: 0.36, make: (d, r, f) => { blow(d, r, f, { players: [-11, 0, 12], bright: 0.76, soft: 0.3, attack: 0.012, vibrato: 0.005, speed: 5.6, bend: 0.004 }); const under = new Float32Array(d.length); blow(under, r, f / 2, { players: [-5, 6], bright: 0.55, soft: 0.4, attack: 0.012, vibrato: 0, bend: 0 }); for (let i = 0; i < d.length; i++) d[i] += under[i] * 0.45; } },
+  fanfare: { time: 1.6, level: 0.15, ring: 0.08, pan: -0.2, send: 0.4, make: (d, r, f) => blow(d, r, f, { players: [-13, -4, 5, 14], bright: 0.82, soft: 0.45, attack: 0.02, vibrato: 0, bend: 0.006 }) },
+  strings: { time: 3, level: 0.075, ring: 0.3, pan: -0.12, send: 0.5, sway: 0.7, make: (d, r, f) => blow(d, r, f, { players: [-18, -6, 7, 17], bright: 0.68, soft: 0.2, attack: 0.14, vibrato: 0.003, bend: 0 }) },
+  epiano: { time: 2.2, level: 0.1, ring: 0.14, pan: 0.3, send: 0.34, sway: 1.1, make: (d, r, f) => { fm(d, r, f * 0.9985, 1, 1.1, 2.4, 1.8, 0.8); fm(d, r, f * 1.0015, 1, 0.8, 2, 1.8, 0.7); fm(d, r, f, 14, 0.7, 22, 5, 0.35); } },
+  glass: { time: 2.6, level: 0.24, ring: 0.45, pan: 0.24, send: 0.5, make: (d, r, f) => { fm(d, r, f, 1, 0.4, 2, 2.2, 0.8); fm(d, r, f * 1.002, 3.5, 1.3, 4.5, 2.6, 0.6); } },
+  synthbass: { time: 1, level: 0.21, ring: 0.03, make: (d, r, f) => { blow(d, r, f, { players: [-6, 6], bright: 0.82, soft: 0.6, attack: 0.003, vibrato: 0, bend: 0 }); fm(d, r, f, 1, 1.6, 14, 3, 0.8); drive(d, 1.5); } },
   flute: { time: 2.8, level: 0.33, pan: -0.08, send: 0.36, make: (d, r, f) => blow(d, r, f, { bright: 0.26, attack: 0.045, vibrato: 0.007, speed: 5, air: 0.13, bend: 0.01 }) },
 };
 
@@ -65,6 +79,7 @@ const drum = (d, rate, from, to, drop, decay, gain) => { let p = 0; for (let i =
 const DRUMS = {
   kick: { time: 0.4, level: 0.5, make: (d, r) => { drum(d, r, 170, 50, 38, 11, 1); noiseBurst(d, r, 0.3, 320, 0.5); drive(d, 1.5); } },
   snare: { time: 0.35, level: 0.62, send: 0.16, takes: 3, make: (d, r) => { drum(d, r, 260, 185, 40, 22, 0.7); noiseBurst(d, r, 0.75, 19, 0.15); partials(d, r, 331, [[1, 0.2, 28]]); drive(d, 1.3); } },
+  gated: { time: 0.34, level: 0.5, send: 0.3, takes: 2, make: (d, r) => { drum(d, r, 240, 170, 40, 16, 0.8); const n = new Float32Array(d.length); noiseBurst(n, r, 0.95, 3, 0.45); for (let i = 0; i < d.length; i++) d[i] += n[i] * (i / r < 0.22 ? 1 : Math.max(0, 1 - (i / r - 0.22) * 40)); drive(d, 1.4); } },
   brush: { time: 0.4, level: 0.42, pan: 0.12, send: 0.2, takes: 3, make: (d, r) => { noiseBurst(d, r, 1, 14, 0.45); for (let i = 0; i < d.length; i++) d[i] *= Math.min(1, i / r * 40); } },
   hat: { time: 0.09, level: 0.5, pan: 0.32, takes: 4, make: (d, r) => cymbal(d, r, 1900, 65, 0.7) },
   open: { time: 0.45, level: 0.36, pan: 0.32, takes: 2, make: (d, r) => cymbal(d, r, 1900, 10, 0.7) },
@@ -122,7 +137,7 @@ export function note(c, out, name, n, t, time, power = 1) {
 // ---------- Noten lesen ----------
 // Akkorde: „Am7“, zwei je Takt mit Komma
 // Spannungsakkorde ohne Grundton, den spielt der Bass. So reiben sich keine Halbtöne
-const KINDS = { '': [0, 4, 7], 6: [0, 4, 7, 9], m: [0, 3, 7], m6: [0, 3, 7, 9], m7: [0, 3, 7, 10], maj7: [4, 7, 11, 14], 7: [0, 4, 7, 10], 9: [0, 4, 10, 14], '7b9': [4, 7, 10, 13], dim7: [0, 3, 6, 9] };
+const KINDS = { '': [0, 4, 7], 6: [0, 4, 7, 9], m: [0, 3, 7], m6: [0, 3, 7, 9], m7: [0, 3, 7, 10], maj7: [4, 7, 11, 14], 7: [0, 4, 7, 10], 9: [0, 4, 10, 14], '7b9': [4, 7, 10, 13], dim7: [0, 3, 6, 9], add9: [0, 4, 7, 14], sus9: [5, 7, 10, 14] };
 function chord(text) {
   const [, root, kind] = text.match(/^([A-G][#b]?)(.*)$/);
   if (!KINDS[kind]) throw new Error(`Akkord unbekannt: ${text}`);
@@ -260,8 +275,24 @@ export const SONGS = [
         ['flute', 0.6, `r:16 | r:16 | r:10 C#5:6 | r:16 | r:16 | r:16 | r:4 A4:3 F#5:3 E5:6 | C#5:10 r:6`]],
     },
   },
+  { // Einspieler: Werbeblock von 1985. Bei 120 Schlägen dauert der Film genau sechs Takte, der letzte endet mit dem Firmenlogo „Sen-de-pau-se“.
+    // Takt 7 und 8 laufen nur, wenn die Regie zu spät zurückschaltet. Die Sprechpausen am Ende von Takt 2, 4 und 6 füllen Glas und Fanfare.
+    name: 'Jetzt neu im Handel', bpm: 120, level: 0.85, form: [['A', 0]],
+    A: {
+      chords: 'Ebadd9 | Cm7 | Abmaj7 | Bbsus9,Bb | Abmaj7,Bb | Ebadd9 | Cm7 | Bbsus9,Bb',
+      drums: { kick: 'x.....x.x.......|x.....x.x.....o.', gated: '....x.......x...', clap: '....o.......o...', hat: 'x.o.o.o.x.o.o.o.', open: '................|..............o.|................|..............o.|................|................|................|................', tom: '................|................|................|.............x..|................|.........x......|................|................', floor: '................|................|................|..............x.|................|..........x.....|................|................' },
+      fill: { kick: 'x.....x.x.......', gated: '....x...........', tom: '........x.xx....', floor: '............x.x.', hat: 'x.o.x.o.........' },
+      bass: ['synthbass', 33, 'R.8.R.8.R.8.R.8.|R.8.R.8.R.8.5.a.'],
+      riffs: [['strings', 56, 'X...............|X...............|X...............|X.......X.......|X.......X.......|X...............|X...............|X.......X.......'], ['epiano', 60, 'X.....x...x.....'],
+        ['fanfare', 63, 'x...............|................|................|............x.x.|................|x...............|................|............x.x.']],
+      tunes: [['synth', 0.9, `Bb4:2 G5:4 F5:2 Eb5:4 F5:2 G5:2 | Bb5:6 G5:6 r:4 | C5:2 G5:4 F5:2 Eb5:4 F5:2 G5:2 | F5:8 D5:4 r:4
+        | Eb5:2 C6:4 Bb5:2 F5:4 G5:2 F5:2 | Eb5:7 r:9 | r:2 G5:4 F5:2 Eb5:4 F5:2 G5:2 | F5:6 G5:2 Ab5:3 r:5`],
+      ['glass', 0.8, `r:16 | r:10 G5:2 Bb5:2 Eb6:2 | r:16 | r:12 F5:2 Bb5:2 | r:16 | r:8 Bb5:2 G6:2 F6:2 Eb6:2 | r:16 | r:16`]],
+    },
+  },
 ];
 export const LOBBY = 4;
+export const CLIP = 5;
 for (const song of SONGS) for (const [name] of song.form) {
   const s = song[name];
   if (s.ready) continue;
@@ -353,7 +384,7 @@ export function prepare(c) {
   const wanted = new Map();
   const want = (name, n) => { const base = INSTRUMENTS[name] ? nearest(n) : n; wanted.set(`${name}${base}`, [name, base]); };
   for (const name of ['kick', 'crash']) want(name, 0);
-  for (const song of [SONGS[LOBBY], ...SONGS.slice(0, LOBBY)]) for (let i = 0; i < barsOf(song) * 16; i++) eachNote(song, i, want);
+  for (const song of [SONGS[LOBBY], ...SONGS.slice(0, LOBBY), ...SONGS.slice(LOBBY + 1)]) for (let i = 0; i < barsOf(song) * 16; i++) eachNote(song, i, want);
   for (const [name, d] of Object.entries(DRUMS)) for (let k = 1; k < (d.takes ?? 1); k++) want(name, k);
   const all = [...wanted.values()];
   const next = () => { const job = all.shift(); if (!job) return; sample(c, ...job); setTimeout(next, 12); };

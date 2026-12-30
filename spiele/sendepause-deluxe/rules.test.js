@@ -1,17 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
-import { COLORS, LEVELS, MISHAPS, PROPS, SHOW, tuning } from './mishaps.js';
+import { crew, look, priceOf, propOf, rng } from './testcrew.js';
+import { COLORS, LEVELS, MISHAPS, PROPS, tuning } from './mishaps.js';
+import { aged, allowed, cleanPlan, drawRundown, minutes, RUBRICS, segmentAt, showTime } from './rundown.js';
+import { CLIPS } from './clip.js';
 import * as L from './layout.js';
+import { CALL, onChair } from './guest.js';
+import { CAUGHT, inShot, TIME, WARN } from './spot.js';
+import { behind, FOV, framed, freshCams, onScreen, opOf, poseFor, sees, shooting, shows, STICK_SPEED } from './cameras.js';
+import { QUESTIONS } from './quiz.js';
+import { heldBy, place } from './change.js';
+import { curtainBox, exposed } from './curtain.js';
+import { clinging, near, tick as grope } from './fan.js';
+import { HOLD, LASTS, PLACES, running } from './weather.js';
+import { atDesk, CALL as DESK_CALL, FAR, LADY, QUESTIONS as RIDDLES } from './contest.js';
+import { EMOTES } from './emotes.js';
+import { needs, SMOKE, TASTE } from './cooking.js';
+import { CALL as MARK_CALL, front, onMark } from './actor.js';
+import { card as standCard, hurt, presenter, WHY } from './standin.js';
+import { openDoors } from './doors.js';
+import { callOf } from './juggle.js';
+import { ANSWERS, answerOf, card as outCard, doorOpen, PEOPLE, QUESTIONS as STREET_QUESTIONS, wanted } from './outside.js';
+import * as sandbox from './sandbox.js';
+import { createRig } from './rig.js';
+import { createProgress, PARTS } from './loading.js';
+import { readFile } from 'node:fs/promises';
 
-const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-const crew = (n, seed = 7, level = 'normal', events = true) => {
-  const g = createGame(rng(seed), { events });
-  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i);
-  g.setDifficulty(level);
-  g.start();
-  return g;
-};
 // Nur diese eine Panne, bereits im Gang
 const only = (type, n = 3) => {
   const g = crew(n, 7, 'normal', false);
@@ -37,9 +52,10 @@ test('alle Bedienstellen und Startplätze sind zu Fuß erreichbar', () => {
     queue.push([x + 0.25, z], [x - 0.25, z], [x, z + 0.25], [x, z - 0.25]);
   }
   const spots = [...seen].map((k) => k.split(',').map(Number));
-  assert.ok(spots.every(([x, z]) => x > -9 && x < 11 && z > -7 && z < 7), 'niemand kommt durch die Wand');
+  assert.ok(spots.every(([x, z]) => x > -9 && x < 18.2 && z > -7 && z < 7 && (x < 13.2 || z < -0.5)), 'niemand kommt durch die Wand');
+  assert.ok(!spots.some(([x, z]) => L.isHall(x, z) || L.isStreet(x, z)), 'die braune Tür ist zu');
   const targets = [...L.CAMS, ...L.CUT_BUTTONS, L.QUIETER, L.LOUDER, L.BEEP, L.MANUAL, L.LEVER, L.EXTINGUISHER, L.STOVE,
-    L.GOAT_SPOT, L.EXIT, L.COFFEE, L.LAUGH, L.SHELF, ...L.FUSES, ...L.PARCEL_SPOTS, ...L.SPAWNS.map(([x, z]) => ({ x, z }))];
+    L.GOAT_SPOT, L.EXIT, L.COFFEE, L.LAUGH, L.SHELF, ...L.FUSES, ...L.PARCEL_SPOTS, ...L.SPAWNS.map(([x, z]) => ({ x, z })), ...L.PRICES, L.FILM, L.SEAT, ...L.SIGNS, L.GUEST_OUT, L.GUEST, L.SET_SPOT, ...Object.values(L.DEPOT), L.SUN, L.THUNDER, L.WIND, ...L.TOOL_SPOTS];
   for (const t of targets) assert.ok(spots.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 1.4), JSON.stringify(t));
 });
 
@@ -49,7 +65,7 @@ test('Ziege: packen und zur Tür führen', () => {
   g.move('p0', { x: 7.2, z: -0.8, yaw: 0 });
   g.act('p0', 'goat');
   assert.equal(m.holder, 'p0');
-  g.move('p0', { x: 10.5, z: 0.75, yaw: 0 });
+  g.move('p0', { ...L.EXIT, yaw: 0 });
   for (let i = 0; i < 60 && !gone(g, m); i++) g.tick(50);
   assert.equal(g.s.news[0].text, MISHAPS.goat.good);
 });
@@ -134,15 +150,15 @@ test('Schlussapplaus nur gemeinsam', () => {
 
 test('Studiogast: Bild stimmt nur mit einer Kamera, die ihn zeigt', () => {
   const g = crew(2, 7, 'normal', false);
-  g.s.t = 100_000;
+  g.s.t = 88_000;
   while (g.s.speaker === 'host') g.tick(50);
-  g.act('p0', 'cut0'); for (let i = 0; i < 100; i++) g.tick(50);
+  g.act('p0', 'cut0'); for (let i = 0; i < 170 && g.s.speaker === 'guest'; i++) g.tick(50);
   assert.ok(g.s.speaker === 'guest' && g.s.trouble.picture);
-  g.act('p1', 'aim0'); g.tick(50);
+  Object.assign(g.s.cams[0], poseFor(0, onScreen(g.s, 'guest'))); g.tick(50);
   assert.ok(!g.s.trouble.picture);
   for (let i = 0; i < 900; i++) { g.tick(50); if (i > 40) assert.notEqual(g.s.facing, 0, 'er schaut nicht in die Gastkamera'); }
   g.act('p1', 'cam0');
-  assert.equal(g.s.cams[0].aim, 'guest', 'Reparieren ändert den Schwenk nicht');
+  assert.equal(g.s.cams[0].yaw, poseFor(0, onScreen(g.s, 'guest')).yaw, 'Reparieren ändert den Schwenk nicht');
 });
 
 test('High five braucht beide, Weitergeben und Schubsen brauchen Nähe', () => {
@@ -201,20 +217,43 @@ test('Requisite: falsche kostet etwas, richtige löst', () => {
   assert.ok(gone(g, m) && g.s.news[0].good && !g.s.players[0].item);
 });
 
-test('Superfan läuft durch kein Hindernis, dreht um und ist fangbar', () => {
-  const [g, m] = only('fan');
-  g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 }));
-  for (let i = 0; i < 300; i++) {
-    g.tick(50);
-    const c = L.collide({ x: m.x, z: m.z }, 0.2);
-    assert.ok(Math.hypot(c.x - m.x, c.z - m.z) < 0.01, `steckt bei ${m.x.toFixed(1)}, ${m.z.toFixed(1)}`);
+test('Superfan rennt zum Moderator, klammert sich fest und lässt sich wegziehen', () => {
+  for (const spot of [HOSTS.kitchen, HOSTS.stand, HOSTS.weather, L.HOST]) {
+    const [g, m] = only('fan'); g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 }));
+    Object.assign(g.s.host, { x: spot.x, z: spot.z }); let t = 0;
+    for (; t < 9000 && !m.cling; t += 50) {
+      g.tick(50); Object.assign(g.s.host, { x: spot.x, z: spot.z });
+      const c = L.collide({ x: m.x, z: m.z }, 0.15, [L.setBox(L.SET_SPOT)]); assert.ok(L.distance(c, m) < 0.02, `steckt bei ${m.x.toFixed(1)}, ${m.z.toFixed(1)}`);
+    }
+    assert.ok(m.cling && t < 6000 && L.distance(m, spot) < 0.8);
   }
-  const goal = L.FAN_PATH[m.next], d = L.distance(m, goal), dir = m.dir;
-  g.move('p0', { x: m.x + (goal.x - m.x) / d * 1.2, z: m.z + (goal.z - m.z) / d * 1.2, yaw: 0 });
-  g.tick(50);
-  assert.equal(m.dir, -dir);
-  g.act('p0', 'fan');
-  assert.ok(gone(g, m) && g.s.news[0].good);
+  const [g, m] = only('fan'); g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 })); for (let i = 0; i < 200 && !m.cling; i++) g.tick(50);
+  assert.ok(m.cling && clinging(g.s)); let cost = 0; grope({ s: g.s, tune: { bad: 1 }, score: (n) => { cost += n; } }, m, 1000); assert.ok(Math.abs(cost + 0.6) < 1e-9);
+  g.move('p0', { x: 0, z: 3, yaw: 0 }); g.act('p0', 'fan'); assert.ok(g.s.mishaps.includes(m), 'zu weit weg');
+  g.move('p0', { x: m.x, z: -3.4, yaw: 0 }); g.act('p0', 'fan'); assert.ok(gone(g, m) && g.s.news[0].good, 'über den Tisch hinweg');
+});
+
+test('Superfan: er folgt dem Moderator, hält ihn fest und stutzt, wenn jemand im Weg steht', () => {
+  const [g, m] = only('fan'); g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 })); g.tick(50);
+  g.move('p0', { x: m.x + (L.FAN_WAY[0].x - m.x) * 0.3, z: m.z + (L.FAN_WAY[0].z - m.z) * 0.3, yaw: 0 }); m.startled = -5000; const at = { ...m };
+  g.tick(50); g.tick(500); assert.ok(L.distance(m, at) < 0.01, 'stutzt'); g.move('p0', { x: -8, z: -3, yaw: 0 });
+  for (let i = 0; i < 200 && !m.cling; i++) g.tick(50); assert.ok(m.cling);
+  Object.assign(g.s.host, { x: HOSTS.weather.x, z: HOSTS.weather.z }); g.tick(50); assert.ok(!m.cling); for (let i = 0; i < 200 && !m.cling; i++) { g.tick(50); Object.assign(g.s.host, { x: HOSTS.weather.x, z: HOSTS.weather.z }); }
+  assert.ok(L.distance(m, HOSTS.weather) < 0.8, 'läuft hinterher');
+  const w = rebuild(2, ['shopping', 'change', 'cooking', 'finale']).g; w.s.host.at = 'stand'; w.s.host.way = 2; w.s.mishaps = [{ type: 'fan', phase: 'on', cling: true, node: 2, off: true, startled: 0, left: 9000, total: 9000, x: near(w.s.host).x, z: -5.4 }]; w.tick(50); const x = w.s.host.way; w.tick(50); assert.ok(w.s.host.way === x && !w.s.host.moving, 'hält ihn fest');
+});
+
+test('Vorhang: zu versperrt er das Tor, offen darf er nicht auf Sendung sein', () => {
+  const { g, set } = rebuild(), k = set('kitchen'), stand = { x: L.CURTAIN.x - 0.6, z: L.CURTAIN.z, yaw: 0 };
+  const pull = (id = 'p1') => { g.move(id, stand); g.act(id, 'curtain'); };
+  g.move('p1', { x: 5, z: 0, yaw: 0 }); g.act('p1', 'curtain'); assert.ok(g.s.curtain.open, 'zu weit weg');
+  pull(); assert.ok(!g.s.curtain.open && curtainBox(g.s).length === 1);
+  g.move('p0', { x: 7, z: -4.5, yaw: 0 }); g.act('p0', 'grab', 'kitchen'); walkTo(g, 'p0', 11.4, -4.2); assert.ok(k.x < 12.2, 'kommt nicht durch');
+  pull(); assert.ok(g.s.curtain.open); g.move('p0', { x: k.x - 1.3, z: k.z, yaw: 0 }); g.act('p0', 'grab', 'kitchen'); walkTo(g, 'p0', 11.8, -4.2);
+  assert.ok(Math.abs(k.x - L.GATE.x) < 0.9); pull(); assert.ok(g.s.curtain.open && g.s.news[0].type === 'silly', 'die Kulisse steht im Tor');
+  const h = rebuild().g; h.s.level = 0; h.s.live = 0; Object.assign(h.s.cams[0], poseFor(0, { x: L.GATE.x, z: -4 }), { fov: 30 });
+  assert.ok(exposed(h.s)); h.s.rating = 50; h.s.mood = 1; for (let i = 0; i < 60; i++) h.tick(50);
+  assert.equal(h.s.news.filter((x) => x.type === 'curtain').length, 1); h.s.live = 2; assert.ok(!exposed(h.s)); h.s.live = 0; h.s.curtain.open = false; assert.ok(!exposed(h.s));
 });
 
 test('Kaffee und Lacher haben eine Pause', () => {
@@ -224,6 +263,57 @@ test('Kaffee und Lacher haben eine Pause', () => {
   assert.ok(Math.abs(g.s.mood - 0.55) < 1e-9 && g.s.laughs === 1 && g.s.players[1].boost > 0 && !g.s.players[0].boost);
 });
 
+test('Lacher: genau auf die Pointe gibt es Punkte, Dauerlachen nutzt sich ab, im Vorlauf darf geübt werden', () => {
+  const g = crew(2, 7, 'normal', false), hit = (v) => { const r = g.s.rating; g.act('p0', 'laugh', v); return Math.round(g.s.rating - r); };
+  assert.equal(hit(1), 2); assert.ok(g.s.news[0].good); assert.equal(hit(1), 0, 'Pause');
+  run(g, 3.1); g.s.mood = 0.5; assert.equal(hit(1), 0, 'die nächste Prämie erst später'); assert.ok(g.s.laughs === 2 && g.s.mood < 0.6);
+  run(g, 3.1); assert.equal(hit(-1), -1); run(g, 15); assert.equal(hit(0), 0); run(g, 3.1); assert.equal(hit(1), 2);
+  const h = createGame(rng(3), { events: false, pre: true }); h.join('a', 'A'); h.start();
+  h.act('a', 'laugh', 1); run(h, 3.1); h.act('a', 'laugh', 1); assert.equal(h.s.laughs, 2); assert.equal(h.s.rating, 50);
+});
+
+test('Ablauf: jede Sendung zwei wechselnde Rubriken mit Umbau, keine fehlt lange', () => {
+  const z = rng(5), slots = Object.keys(RUBRICS).filter((id) => RUBRICS[id].slot), ids = (r) => r.map((g) => g.id).join();
+  const seen = new Set();
+  let ages = {}, clips = 0, late = 0;
+  for (let i = 0; i < 600; i++) {
+    const next = drawRundown(z, ages, 4), has = (id) => next.some((g) => g.id === id);
+    ages = aged(ages, next);
+    assert.equal(slots.filter(has).length, 2);
+    assert.ok(Math.max(...Object.values(ages)) <= 3, 'keine fehlt viermal');
+    late += Math.max(...Object.values(ages)) > 2;
+    assert.ok(next.filter((g) => RUBRICS[g.id].stars).length < 2, 'nicht zweimal Leute aus der Crew vor der Kamera');
+    assert.equal(next[0].id, 'intro'); assert.equal(next.at(-1).id, 'finale'); assert.equal(next.at(-3).id, 'change');
+    next.forEach((g, k) => assert.equal(g.from, k ? next[k - 1].until : 0));
+    if (has('clip')) { clips++; assert.ok([0, 1, 2].includes(next[2].clip)); }
+    assert.equal(next.at(-3).until - next[1].until, 30_000, 'gleich viel Zeit mit und ohne Einspieler');
+    seen.add(ids(next));
+  }
+  assert.ok(late < 6, 'jede ist fast immer spätestens in der dritten Sendung dran');
+  assert.ok(clips > 220 && clips < 380, `${clips} von 600 mit Einspieler`);
+  assert.ok(seen.size >= 12);
+  assert.equal(drawRundown(z, {}, 2).at(-3).until - drawRundown(z, {}, 2)[1].until > 0, true);
+  const g = crew(2), first = ids(g.s.rundown);
+  g.s.phase = 'over'; g.start();
+  assert.notEqual(ids(g.s.rundown), first);
+});
+
+test('Pannen passen zur Rubrik: keine neuen im Einspieler, keine Requisite ins Teleshopping hinein', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const g = crew(8, seed * 13, 'hard'), known = new Set();
+    while (g.s.phase === 'running') {
+      g.tick(100); g.s.rating = 80;
+      for (const m of g.s.mishaps) {
+        if (known.has(m.id)) continue;
+        known.add(m.id);
+        if (m.type === 'camera') continue; // kann auch die Folge der Ziege sein
+        assert.notEqual(segmentAt(g.s.rundown, g.s.t).id, 'clip');
+        if (m.type === 'prop') assert.ok(!g.s.rundown.some((x) => x.id === 'shopping' && x.until > g.s.t && x.from < g.s.t + m.total - 100));
+      }
+    }
+  }
+});
+
 test('mehr Leute und höhere Stufe heißt mehr Arbeit', () => {
   for (const level of Object.keys(LEVELS)) for (let n = 2; n <= 8; n++) assert.ok(tuning(n, level).every < tuning(n - 1, level).every);
   for (let n = 1; n <= 8; n++) assert.ok(tuning(n, 'hard').every < tuning(n, 'normal').every && tuning(n, 'normal').every < tuning(n, 'easy').every);
@@ -231,68 +321,1118 @@ test('mehr Leute und höhere Stufe heißt mehr Arbeit', () => {
   g.s.phase = 'over'; g.setDifficulty('constructor'); assert.equal(g.s.difficulty, 'normal');
 });
 
-// Spielt Sendungen mit n Leuten, die je eine Sache gleichzeitig machen, dafür Laufzeit brauchen und Fehler machen
-const DURATION = { goat: 9, fire: 9, parcel: 10, camera: 6, prop: 11, aim: 6, blackout: 7, fan: 8, sneeze: 3, curse: 3, cut: 3.5, level: 3, mood: 4, dirty: 6 };
-const simulate = (n, level, skill, runs = 40) => {
-  let survived = 0, rating = 0, events = 0;
-  for (let seed = 1; seed <= runs; seed++) {
-    const g = crew(n, seed * 97 + n, level), z = rng(seed * 31 + n), jobs = new Map(), ids = new Set();
-    const finish = (job, ok) => {
-      const m = job.m, p = g.s.players[0];
-      if (!m) {
-        if (!ok) return;
-        if (job.key === 'cut') g.act('p0', 'cut' + (g.s.speaker === 'guest' ? Math.max(0, g.s.cams.findIndex((c) => c.aim === 'guest')) : g.s.facing));
-        if (job.key === 'aim') g.act('p0', 'aim' + (g.s.facing + 1) % 3);
-        if (job.key === 'level') g.act('p0', g.s.level > 0 ? 'quieter' : 'louder');
-        if (job.key === 'mood') g.act('p0', 'lever');
-        if (job.key === 'dirty') g.act('p0', 'cam' + g.s.cams.findIndex((c) => c.dirty || c.broken));
-        return;
-      }
-      if (!g.s.mishaps.includes(m)) return;
-      const to = (q) => g.move('p0', { x: q.x, z: q.z, yaw: 0 });
-      if (!ok && !['curse', 'parcel', 'sneeze'].includes(m.type)) return;
-      ({ goat() { to(m); g.act('p0', 'goat'); to(L.EXIT); }, fire() { g.act('p0', 'extinguisher'); g.act('p0', 'fire'); },
-        parcel() { g.act('p0', 'cable' + COLORS.findIndex((c) => (c === m.answer) === ok)); }, camera() { g.act('p0', 'cam' + m.cam); },
-        prop() { g.act('p0', 'prop' + PROPS.findIndex((x) => x.id === m.want)); g.act('p0', 'host'); }, blackout() { g.act('p0', 'fuse0'); g.act('p0', 'fuse1'); },
-        fan() { to(m); g.act('p0', 'fan'); }, sneeze() { g.act('p0', 'cut' + (g.s.facing + (ok ? 1 : 0)) % 3); }, curse() { g.act('p0', 'beep', ok ? m.start + 0.05 : 0); } })[m.type]?.();
-      if (p.item) p.item = null;
-    };
-    while (g.s.phase === 'running') {
-      g.tick(100);
-      if (g.s.phase !== 'running') break;
-      g.s.mishaps.forEach((m) => ids.add(m.id));
-      if (g.s.mishaps.some((m) => m.type === 'boss' && m.phase === 'on')) continue;
-      for (const [key, j] of jobs) if ((j.left -= 100) <= 0) { jobs.delete(key); finish(j, z() < skill); if (g.s.phase !== 'running') break; }
-      if (g.s.phase !== 'running') break;
-      const open = g.s.mishaps.filter((m) => m.phase === 'on' && DURATION[m.type]).map((m) => ({ key: m.id, m, need: m.type === 'blackout' && n > 1 ? 2 : 1 }));
-      const sneezing = g.s.mishaps.some((m) => m.type === 'sneeze');
-      const shown = g.s.cams.findIndex((c) => c.aim === 'guest');
-      if (g.s.t > 97_000 && g.s.t < 162_000 && shown < 0) open.push({ key: 'aim' });
-      if (g.s.live !== (g.s.speaker === 'guest' ? shown : g.s.facing) && !sneezing) open.push({ key: 'cut' });
-      if (Math.abs(g.s.level) > 0.3) open.push({ key: 'level' });
-      if (g.s.mood < 0.4) open.push({ key: 'mood' });
-      if (g.s.cams.some((c, i) => (c.dirty || c.broken) && !g.s.mishaps.some((m) => m.cam === i))) open.push({ key: 'dirty' });
-      let busy = [...jobs.values()].reduce((sum, j) => sum + (j.need ?? 1), 0);
-      for (const j of open) {
-        if (jobs.has(j.key) || busy + (j.need ?? 1) > n) continue;
-        busy += j.need ?? 1;
-        jobs.set(j.key, { ...j, left: DURATION[j.m?.type ?? j.key] * 1000 * (0.8 + z() * 0.5) });
-      }
-      for (const m of g.s.mishaps) if (m.type === 'applause' && m.left < 5000 && !m.tried) { m.tried = true; if (z() < skill) g.s.players.forEach((q) => g.act(q.id, 'clap')); }
-    }
-    events += ids.size / runs;
-    rating += g.s.rating / runs;
-    if (g.s.rating > 0) survived += 1 / runs;
+const shop = (n = 3, level = 'normal') => { const g = crew(n, 7, level, false, ['shopping', 'finale']); g.tick(50); g.s.rating = 50; return g; };
+
+test('Teleshopping: richtiges Produkt, richtiger Preis', () => {
+  const g = shop();
+  assert.equal(g.s.stage.count, 3); assert.equal(g.s.stage.total, 17_000);
+  assert.equal(new Set(g.s.stage.options).size, 3);
+  g.act('p1', priceOf(g)); assert.equal(g.s.stage.phase, 'offer', 'erst das Produkt');
+  g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.stage.carrier, 'p0');
+  g.act('p0', 'host'); assert.ok(g.s.stage.delivered && !g.s.players[0].item);
+  const before = g.s.rating; g.act('p1', priceOf(g));
+  assert.ok(Math.abs(g.s.rating - before - 7) < 1e-9 && g.s.news[0].good && g.s.stage.phase === 'pause');
+  const first = g.s.stage.want;
+  for (let i = 0; i < 42; i++) g.tick(50);
+  assert.ok(g.s.stage.phase === 'offer' && g.s.stage.n === 2 && g.s.stage.want !== first);
+});
+
+test('Teleshopping: Fehler kosten, sperren kurz und sind wiederholbar', () => {
+  const g = shop(), wrong = PROPS.find((x) => x.id !== g.s.stage.want).id;
+  g.act('p0', propOf(wrong)); g.act('p0', 'host');
+  assert.ok(g.s.rating === 47 && !g.s.players[0].item && !g.s.stage.delivered);
+  g.act('p0', propOf(g.s.stage.want)); g.act('p1', propOf(g.s.stage.want));
+  assert.equal(g.s.players[1].item, null, 'jedes Produkt gibt es nur einmal');
+  g.act('p0', 'host'); g.act('p1', priceOf(g, false)); assert.equal(g.s.rating, 44);
+  g.act('p1', priceOf(g)); assert.equal(g.s.stage.phase, 'offer', 'Knöpfe sind gesperrt');
+  for (let i = 0; i < 61; i++) g.tick(50);
+  g.act('p1', priceOf(g)); assert.equal(g.s.stage.phase, 'pause');
+});
+
+test('Teleshopping: Zeit abgelaufen, Anzahl der Angebote, Träger geht', () => {
+  const g = shop();
+  g.act('p2', propOf(g.s.stage.want)); g.leave('p2');
+  g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.players[0].item, g.s.stage.want);
+  while (g.s.stage.phase === 'offer') g.tick(50);
+  assert.ok(!g.s.news[0].good && !g.s.players[0].item);
+  assert.equal(shop(2).s.stage.count, 2); assert.equal(shop(2).s.stage.total, 25_000);
+  assert.equal(shop(5, 'easy').s.stage.count, 2);
+  assert.equal(shop(5, 'hard').s.stage.total, 13_940);
+  const wants = new Set(), h = shop();
+  while (h.s.stage) { wants.add(h.s.stage.want); h.tick(50); h.s.rating = 80; }
+  assert.equal(wants.size, 3);
+  assert.equal(h.s.news.filter((x) => x.type === 'shop').length, 3, 'jedes offene Angebot wird genau einmal gewertet');
+});
+
+const film = () => { const g = crew(3, 7, 'normal', false, ['clip', 'finale']); g.tick(50); g.s.rating = 50; return g; };
+const until = (g, phase) => { for (let i = 0; i < 500 && g.s.stage?.phase !== phase; i++) g.tick(50); assert.equal(g.s.stage?.phase, phase); };
+
+test('Einspieler: pünktlich zurück bringt Quote, aber nur einmal', () => {
+  const g = film();
+  g.act('p0', 'film'); assert.equal(g.s.stage.phase, 'run');
+  Object.assign(g.s, { mood: 0, level: 1 });
+  const before = g.s.rating;
+  while (g.s.stage.left > 1400) g.tick(50);
+  assert.equal(g.s.rating, before, 'nicht auf Sendung kostet nichts');
+  assert.ok(!Object.values(g.s.trouble).some(Boolean));
+  g.act('p0', 'film'); assert.equal(g.s.stage.phase, 'back'); assert.equal(g.s.rating, before + 7);
+  g.act('p0', 'film'); g.act('p1', 'film'); assert.equal(g.s.rating, before + 7);
+});
+
+test('Einspieler: verschlafen, zu früh, Schwarzbild', () => {
+  const a = film(); until(a, 'run'); assert.ok(a.s.rating < 46.5 && !a.s.news[0].good);
+  const b = film(); b.act('p0', 'film'); b.act('p0', 'film'); assert.ok(b.s.stage.phase === 'back' && b.s.rating === 47);
+  const c = film(); c.act('p0', 'film'); until(c, 'over'); c.act('p0', 'film'); assert.equal(c.s.rating, 57);
+  const d = film(); d.act('p0', 'film'); until(d, 'black'); const r = d.s.rating;
+  for (let i = 0; i < 20; i++) d.tick(50);
+  assert.ok(Math.abs(d.s.rating - r + 3) < 0.01); d.act('p0', 'film'); assert.equal(d.s.stage.phase, 'back');
+  const e = film(); e.act('p0', 'film'); until(e, 'black'); e.s.rating = 0.1; e.tick(50);
+  assert.equal(e.s.phase, 'over'); assert.equal(e.s.stage, null);
+});
+
+test('Sitzplatz: einer passt hinein, arbeiten geht erst nach dem Aufstehen', () => {
+  const g = crew(3, 7, 'normal', false), [a] = g.s.players;
+  g.move('p0', { x: 5, z: 0, yaw: 0 }); g.act('p0', 'sit'); assert.equal(g.s.seat, null, 'zu weit weg');
+  for (const p of ['p0', 'p1']) g.move(p, { ...L.SEAT_OUT, yaw: 0 });
+  g.act('p0', 'sit'); g.act('p1', 'sit');
+  assert.ok(g.s.seat === 'p0' && a.x === L.SEAT.x && a.z === L.SEAT.z);
+  g.move('p0', { x: 0, z: 0, yaw: 1 }); assert.ok(a.x === L.SEAT.x && a.yaw === 1);
+  g.act('p0', 'cut0'); assert.equal(g.s.live, 1);
+  const n = g.s.social.length; g.act('p1', 'push', 'p0'); assert.equal(g.s.social.length, n, 'Schubsen wirkt nicht');
+  g.act('p1', 'five', 'p0'); g.act('p0', 'five', 'p1'); assert.equal(g.s.social.at(-1).type, 'five');
+  g.act('p0', 'stand'); assert.ok(g.s.seat === null && a.z === L.SEAT_OUT.z);
+  g.act('p1', 'sit'); assert.equal(g.s.seat, 'p1'); g.leave('p1'); assert.equal(g.s.seat, null);
+});
+
+test('Chef: Sitzende sind sicher, Springen, Ducken und Aufstehen fallen auf', () => {
+  const watched = (before) => { const [g, m] = only('boss'); before?.(g); for (let i = 0; i < 30; i++) g.tick(50); assert.ok(!gone(g, m)); return [g, m]; };
+  const near = (g) => g.move('p0', { ...L.SEAT_OUT, yaw: 0 });
+  const [a, am] = watched((g) => { near(g); g.act('p0', 'sit'); });
+  a.act('p0', 'emote', 0); a.tick(50); assert.ok(!gone(a, am));
+  a.act('p0', 'stand'); a.tick(50); assert.ok(gone(a, am) && !a.s.news[0].good);
+  for (const how of [{ y: 0.3 }, { low: true }]) {
+    const [g, m] = watched(), p = g.s.players[1];
+    g.move('p1', { x: p.x, z: p.z, yaw: 0, ...how }); g.tick(50);
+    assert.ok(gone(g, m) && !g.s.news[0].good);
   }
-  return { survived, rating, events };
+  const [c, cm] = watched(near); c.act('p0', 'sit'); assert.ok(gone(c, cm), 'Hinsetzen vor seinen Augen');
+});
+
+test('Bewegung: unsinnige Werte ändern nichts', () => {
+  const g = crew(1), p = g.s.players[0];
+  g.move('p0', { x: 1, z: 1, yaw: 0, y: 'x', low: {} }); assert.ok(p.y === 0 && p.low === false && p.x === 1);
+  g.move('p0', { x: 1, z: 1, yaw: 0, y: 1e9, low: true }); assert.ok(p.y === 0.6 && p.low === true);
+  g.move('p0', { x: 1, z: 1, yaw: 0 }); assert.ok(p.y === 0 && p.low === false);
+});
+
+const contest = (n = 5, level = 'normal') => {
+  const g = crew(n, 7, level, false, ['quiz', 'finale']); g.tick(50); g.s.rating = 50;
+  return [g, g.s.stage, () => g.s.stage.who.forEach((id, k) => { if (id !== LADY) { g.move(id, { ...L.DESKS[k], yaw: Math.PI }); g.act(id, 'desk'); } })];
+};
+const free = (g) => g.s.players.find((p) => !g.s.stage.who.includes(p.id));
+
+test('Quiz: Kandidaten je nach Crew, Fragenzahl, Pult hält fest', () => {
+  for (const [n, humans, count, time] of [[2, 1, 2, 21_000], [3, 1, 2, 21_000], [4, 2, 2, 21_000], [8, 2, 3, 14_000]]) {
+    const [, st] = contest(n);
+    assert.equal(st.who.filter((w) => w !== LADY).length, humans); assert.deepEqual([st.count, st.time], [count, time]);
+  }
+  assert.equal(contest(5, 'easy')[1].count, 2); assert.equal(contest(5, 'hard')[1].time, 11_900);
+  const [g, st, seat] = contest(), p = g.s.players.find((q) => q.id === st.who[0]);
+  g.move(p.id, { x: 0, z: 0, yaw: 0 }); g.act(p.id, 'desk'); assert.ok(!atDesk(g.s, p.id), 'zu weit weg');
+  const other = free(g); g.move(other.id, { ...L.DESKS[0], yaw: 0 }); g.act(other.id, 'desk'); assert.ok(!atDesk(g.s, other.id), 'nicht sein Pult');
+  seat(); g.move(p.id, { x: 0, z: 0, yaw: 1 }); assert.ok(p.x === L.DESKS[0].x && p.yaw === 1);
+  g.act(p.id, 'cut2'); assert.equal(g.s.live, 1);
+  const n = g.s.social.length; g.move(other.id, { x: 7, z: -5.35, yaw: 0 }); g.act(other.id, 'push', p.id); assert.equal(g.s.social.length, n);
+  g.tick(50); assert.equal(st.phase, 'ask');
+});
+
+test('Quiz: Vorsagen beleuchtet eine Antwort, aber nur wer hinschaut sieht sie', () => {
+  const [g, st, seat] = contest(), helper = free(g), [a, b] = st.who.map((id) => g.s.players.find((p) => p.id === id));
+  seat(); g.tick(50);
+  g.move(helper.id, { x: 5, z: 2.8, yaw: 0 }); assert.ok(L.distance(helper, a) < FAR && !inShot(g.s, helper));
+  g.move(a.id, { ...a, yaw: look(a, helper) }); g.move(b.id, { ...b, yaw: look(b, helper) + 1 });
+  g.act(helper.id, 'emote', st.sign); g.tick(50);
+  assert.deepEqual(st.lit, [st.right, null]);
+  g.move(b.id, { ...b, yaw: look(b, helper) }); g.tick(50); assert.equal(st.lit[1], st.right, 'gilt 2,5 s');
+  g.act(helper.id, 'emote', (st.sign + 1) % 6); g.tick(50); assert.ok(st.lit[0] !== st.right && st.lit[1] !== st.right, 'falsches Zeichen, falsche Antwort');
+  g.act(a.id, 'emote', st.sign); g.act(b.id, 'answer'); g.act(b.id, 'answer7'); assert.ok(st.phase === 'ask' && !st.out[1]);
+});
+
+test('Quiz: im laufenden Bild fliegt der Vorsager auf, geduckt nicht', () => {
+  const [g, st, seat] = contest(), helper = free(g); seat(); g.tick(50); g.act(helper.id, 'cut0');
+  const before = st.sign, r = g.s.rating, spot = { x: 4, z: -3, yaw: 0 };
+  g.move(helper.id, spot); assert.ok(inShot(g.s, helper));
+  g.act(helper.id, 'emote', st.sign); assert.ok(g.s.rating === r - 4 && st.sign !== before && !st.shows.length);
+  g.move(helper.id, { ...spot, low: true }); g.act(helper.id, 'emote', st.sign); assert.ok(g.s.rating === r - 4 && st.shows.length === 1);
+});
+
+test('Quiz: richtig, falsch, niemand, Quizmeister und Gleichstand', () => {
+  const [g, st, seat] = contest(); seat(); g.tick(50); g.s.rating = 50;
+  g.act(st.who[0], 'answer' + (st.right + 1) % 3); assert.ok(g.s.rating === 47 && st.out[0] && st.phase === 'ask');
+  g.act(st.who[0], 'answer' + st.right); assert.equal(st.phase, 'ask', 'gesperrt');
+  g.act(st.who[1], 'answer' + st.right); assert.ok(g.s.rating === 54 && st.phase === 'pause' && st.points.join() === '0,1');
+  while (st.phase === 'pause') g.tick(50);
+  g.s.rating = 50; const n = st.n; while (st.n === n && st.phase === 'ask') g.tick(50);
+  assert.ok(g.s.rating < 42 && !g.s.news.find((x) => x.type === 'quiz').good);
+  while (st.phase !== 'done') { g.s.rating = 50; g.tick(50); }
+  assert.match(g.s.master, new RegExp('Quizmeister: P\\d mit 1')); assert.ok(!atDesk(g.s, st.who[1]));
+  while (g.s.phase === 'running') { g.s.rating = 50; g.tick(50); } assert.equal(g.s.newspaper.master, g.s.master);
+  const [h, x, sit] = contest(); sit(); while (x.phase !== 'done') { h.s.rating = 50; h.tick(50); } assert.match(h.s.master, /Ziege/);
+});
+
+test('Quiz: wer fehlt oder geht, wird ersetzt, und nichts bleibt hängen', () => {
+  const [g, st] = contest(); while (st.phase === 'call') g.tick(50);
+  assert.ok(g.s.t >= DESK_CALL && st.who[0] === LADY && st.who[1] === null && st.out[1]);
+  while (st.phase !== 'done') { g.s.rating = 50; g.tick(50); }
+  const [h, x, seat] = contest(); seat(); h.tick(50); h.s.rating = 50; h.leave(x.who[1]); h.tick(50);
+  assert.ok(x.who[1] === LADY && h.s.rating > 49);
+  while (h.s.phase === 'running') { h.s.rating = 50; h.tick(50); }
+  const [c, y, sit] = contest(3); sit(); c.tick(50); let lady = 0;
+  while (y.phase !== 'done') { c.s.rating = 50; c.tick(50); if (y.phase === 'ask' && y.out[1]) lady++; assert.ok(y.phase !== 'ask' || !y.out[1] || y.left <= y.total / 3, 'sie wartet zwei Drittel der Zeit'); }
+});
+
+test('Quiz: der Chef hält alles an, Kandidaten sind sicher', () => {
+  const [g, st, seat] = contest(); seat(); g.tick(50); g.spawn('boss'); const m = g.s.mishaps[0];
+  while (m.phase === 'warn') g.tick(50);
+  for (let i = 0; i < 30; i++) g.tick(50);
+  const left = st.left; g.act(st.who[0], 'emote', 0); g.act(st.who[0], 'answer' + st.right); g.tick(50);
+  assert.ok(!gone(g, m) && st.left === left && st.phase === 'ask');
+});
+
+test('Quiz: Fragen stehen genauso in lines.json', async () => {
+  const lines = JSON.parse(await readFile(new URL('./speech/lines.json', import.meta.url)));
+  assert.deepEqual(lines.hostContest, RIDDLES.map((q) => q.text)); assert.equal(lines.hostWeather.length, PLACES.length);
+  assert.ok(RIDDLES.every((q) => new Set(q.answers).size === 3));
+});
+
+test('Sätze der Einspieler stehen genauso in lines.json, jede Rubrik hat Moderatorentexte', async () => {
+  const lines = JSON.parse(await readFile(new URL('./speech/lines.json', import.meta.url)));
+  CLIPS.forEach((c, i) => assert.deepEqual(lines[`clip${i + 1}`], c.lines.map((l) => l.text)));
+  for (const r of Object.values(RUBRICS)) assert.ok(lines[r.lines]?.length >= 2, r.lines);
+});
+
+test('Studiogast: kommt durch die Tür, sitzt, geht wieder und läuft durch nichts hindurch', () => {
+  const g = { from: 32_000, until: 97_000 }, at = (t) => L.guestAt(g, t);
+  assert.equal(at(29_000), null);
+  assert.ok(at(32_000).x > 13.2 && !at(32_000).seated, 'beginnt vor der Tür');
+  assert.ok(at(40_000).seated, 'sitzt, bevor das Gespräch beginnt');
+  assert.ok(at(96_999).seated && !at(97_100).seated);
+  assert.equal(at(106_000), null, 'ist wieder draußen');
+  for (let t = 32_000; t < 106_000; t += 50) {
+    const p = at(t);
+    if (!p || p.x > 12.6) continue; // in der Tür
+    const free = L.collide({ x: p.x, z: p.z });
+    assert.ok(L.distance(free, p) < 1e-6, `stößt an bei ${p.x.toFixed(2)}/${p.z.toFixed(2)}`);
+    assert.ok(L.distance(p, L.BOSS_SPOT) > 0.8, 'Platz für den Chef');
+  }
+});
+
+test('Quiz: Frau Krawuttke kommt an beide Pulte, ohne etwas zu streifen', () => {
+  for (const k of [0, 1]) for (let t = 0; t < 16_000; t += 50) {
+    const p = L.guestAt({ from: 0, until: 1e6 }, t, L.deskPath(k)); if (!p || p.x > 12.6) continue;
+    const free = L.collide({ x: p.x, z: p.z }, 0.25, [L.setBox(L.SET_SPOT)]); assert.ok(L.distance(free, p) < 1e-6, `stößt an bei ${p.x.toFixed(2)}/${p.z.toFixed(2)}`);
+    if (t > 12_000) assert.ok(L.distance(p, L.DESKS[k]) < 0.01);
+  }
+});
+
+test('Ladebildschirm: zählt nur vorwärts, wartet auf alle Gruppen und bleibt nicht an Fehlern hängen', async () => {
+  const seen = [], p = createProgress({ a: { share: 1, text: 'A' }, b: { share: 3, text: 'B' } }, (x) => seen.push(x));
+  assert.deepEqual(p.progress(), { value: 0, text: 'A', done: false });
+  await p.loadAll('b', [Promise.resolve(), Promise.resolve()]);
+  assert.deepEqual(p.progress(), { value: 0.75, text: 'A', done: false });
+  const warn = console.warn; console.warn = () => {};
+  await p.loadAll('a', [Promise.reject(new Error('weg')), Promise.resolve()]);
+  console.warn = warn;
+  assert.deepEqual(p.progress(), { value: 1, text: '', done: true });
+  assert.ok(seen.every((x, i) => !i || x.value >= seen[i - 1].value));
+  await p.loadAll('b', [Promise.resolve(), Promise.resolve()]); // das Klanglabor lädt Aufnahmen neu
+  assert.ok(p.progress().done);
+  const empty = createProgress({ a: { share: 1, text: 'A' } });
+  await empty.loadAll('a', []);
+  assert.ok(empty.progress().done);
+  for (const part of Object.values(PARTS)) assert.ok(part.share > 0 && part.text);
+});
+
+const show = (act, n = 4, level = 'normal', seat = true) => {
+  const g = crew(n, 7, level, false, ['guest', 'finale'], act);
+  g.tick(50); g.s.rating = 50;
+  const who = g.s.stage.who;
+  if (seat) { g.move(who, { ...L.GUEST_OUT, yaw: 0 }); g.act(who, 'chair'); }
+  return { g, st: g.s.stage, who, crewmates: g.s.players.filter((p) => p.id !== who).map((p) => p.id) };
+};
+const pass = (g, ms, keep) => { for (let t = 0; t < ms; t += 50) { g.tick(50); if (keep) g.s.rating = 50; } };
+
+test('Studiogast: wird ausgelost, nie zweimal derselbe, muss zum Sessel', () => {
+  const { g, st, who } = show('quiz', 4, 'normal', false);
+  assert.ok(st.phase === 'call' && st.total === CALL && g.s.lady === null);
+  g.move(who, { x: 9, z: 3, yaw: 0 }); g.act(who, 'chair'); assert.equal(onChair(g.s), null, 'zu weit weg');
+  const other = g.s.players.find((p) => p.id !== who).id;
+  g.move(other, { ...L.GUEST_OUT, yaw: 0 }); g.act(other, 'chair'); assert.equal(onChair(g.s), null, 'nur der Aufgerufene');
+  g.move(who, { ...L.GUEST_OUT, yaw: 0 }); g.act(who, 'chair');
+  assert.ok(onChair(g.s) === who && st.phase === 'show');
+  const p = g.s.players.find((q) => q.id === who);
+  g.move(who, { x: 0, z: 0, yaw: 2 }); assert.ok(p.x === L.GUEST.x && p.yaw === 2);
+  g.act(who, 'cut0'); assert.equal(g.s.live, 1, 'arbeiten geht nicht');
+  const n = g.s.social.length; g.move(other, { ...L.GUEST_OUT, yaw: 0 }); g.act(other, 'push', who); assert.equal(g.s.social.length, n);
+  g.s.phase = 'over'; g.start(); g.tick(50); assert.notEqual(g.s.stage.who, who);
+});
+
+test('Studiogast: bis zwei Leute kommt Frau Krawuttke, sonst springt sie ein', () => {
+  const two = crew(2, 7, 'normal', false, ['guest', 'finale'], 'quiz'); two.tick(50);
+  assert.ok(two.s.stage === null && two.s.lady.from === 0);
+  const { g, st } = show('quiz', 3, 'normal', false);
+  pass(g, CALL + 50);
+  assert.ok(st.phase === 'sub' && g.s.lady.from >= CALL && g.s.lady.until === 65_000 && !g.s.news[0].good);
+  let spoke = false; for (let i = 0; i < 800; i++) { g.tick(50); g.s.rating = 50; spoke ||= g.s.speaker === 'guest'; }
+  assert.ok(spoke, 'das Gespräch läuft trotzdem');
+});
+
+test('Studiogast: Verlassen, Publikumsplatz und Ziege machen keinen Ärger', () => {
+  for (const seat of [true, false]) {
+    const { g, st, who } = show('quiz', 4, 'normal', seat), r = g.s.rating;
+    g.leave(who); g.tick(50);
+    assert.ok(st.phase === 'done' && onChair(g.s) === null && Math.abs(g.s.rating - r) < 0.1);
+    pass(g, 70_000); assert.equal(g.s.stage, null);
+  }
+  const g = crew(3, 7, 'normal', false, ['intro', 'guest', 'finale'], 'quiz');
+  for (const p of g.s.players) p.item = 'extinguisher';
+  g.s.seat = 'p0'; g.s.cast = ['p1']; g.spawn('goat');
+  const goat = g.s.mishaps[0]; Object.assign(goat, { phase: 'on', left: 90_000, total: 90_000, holder: 'p2', x: 4, z: 2 });
+  while (!g.s.stage) { g.tick(50); g.s.rating = 50; }
+  const who = g.s.stage.who, p = g.s.players.find((q) => q.id === who);
+  assert.ok(p.item === null && g.s.seat !== who && goat.holder !== who);
+});
+
+test('Kreuzverhör: Schild holen, hochhalten, vorlesen', () => {
+  const { g, st, who, crewmates: [a, b] } = show('quiz');
+  assert.ok(st.count === 3 && st.total === 15_000 && new Set(st.signs).size === 3 && st.signs.includes(st.right));
+  const right = st.signs.indexOf(st.right), wrong = (right + 1) % 3, holder = g.s.players.find((p) => p.id === a);
+  g.act(who, 'sign' + right); assert.ok(!g.s.players.some((p) => p.item), 'der Gast holt nichts');
+  g.act(a, 'sign' + right); assert.equal(holder.item, 'sign:' + st.right);
+  g.act(b, 'sign' + right); assert.equal(g.s.players.find((p) => p.id === b).item, null, 'jedes Schild gibt es einmal');
+  g.move(a, { x: -2.4, z: 6, yaw: 0 }); g.act(who, 'read', a); assert.equal(st.step, 'ask', 'zu weit weg');
+  g.act(a, 'sign' + wrong); g.move(a, { x: 1, z: 1, yaw: 0 }); let r = g.s.rating;
+  g.act(who, 'read', a); assert.ok(g.s.rating === r - 3 && st.step === 'ask' && holder.item === null);
+  g.act(a, 'sign' + right); r = g.s.rating; g.act(b, 'read', a); assert.equal(st.step, 'ask', 'nur der Gast liest');
+  g.act(who, 'read', a); assert.ok(g.s.rating === r + 7 && st.step === 'pause' && holder.item === null);
+  const topic = st.topic; pass(g, 1600); assert.ok(st.step === 'ask' && st.n === 2 && st.topic !== topic);
+  pass(g, 15_050, true); assert.ok(!g.s.news[0].good && st.step === 'pause');
+  g.act(who, 'read', 'nix'); g.act(who, 'read', {}); g.act(a, 'sign9');
+  pass(g, 20_000, true); assert.ok(st.phase === 'done' && onChair(g.s) === null);
+});
+
+test('Studiogast: der Senderchef hält den Auftritt an und lässt den Gast in Ruhe', () => {
+  const { g, st, who, crewmates: [a] } = show('quiz');
+  g.act(a, 'sign' + st.signs.indexOf(st.right)); g.move(a, { x: 1, z: 1, yaw: 0 });
+  g.spawn('boss'); const m = g.s.mishaps[0]; while (m.phase === 'warn') g.tick(50);
+  pass(g, 1500); const left = st.left;
+  g.act(who, 'emote', 0); g.act(who, 'read', a); g.move(who, { x: 0, z: 0, yaw: 1 }); g.tick(50);
+  assert.ok(g.s.mishaps.includes(m) && st.left === left && st.step === 'ask');
+  assert.equal(show('quiz', 3).st.count, 2); assert.equal(show('quiz', 6, 'easy').st.count, 2); assert.equal(show('quiz', 6, 'hard').st.total, 12_750);
+});
+
+const onAir = (n = 2, rundown = ['cooking', 'finale']) => { const g = crew(n, 7, 'normal', false, rundown, null, true); g.tick(50); g.s.rating = 50; return g; };
+const IN = { ...L.STAGE_SPOT, yaw: 0 };
+
+test('Im Bild: Kamera sieht den Tisch, aber keine Arbeitswege', () => {
+  const cams = freshCams(), on = (i, at) => ({ ...cams[i], ...poseFor(i, at) });
+  assert.ok(sees(1, cams[1], L.HOST.x, L.HOST.z) && sees(0, on(0, L.GUEST), L.GUEST.x, L.GUEST.z) && sees(1, cams[1], IN.x, IN.z));
+  const paths = [[-0.4, 2.2], [-2.2, 0], [-2.4, 3.4], [-2.4, 4.6], [1.1, 3.7], [5, 2], [8.2, 2.3], [-1.9, 1.6], [-1.9, -1.6]];
+  for (const cam of [0, 1, 2]) for (const at of [cams[cam], on(cam, L.GUEST), on(cam, L.SET_SPOT)]) for (const [x, z] of paths) assert.ok(!sees(cam, at, x, z), `Kamera ${cam + 1} sieht ${x}/${z}`);
+  const g = onAir(), p = g.s.players[0];
+  g.move('p0', IN); assert.ok(inShot(g.s, p));
+  g.s.cams[1].broken = true; assert.ok(!inShot(g.s, p));
+  g.move('p0', { x: -4, z: -3, yaw: 0 }); g.s.cams[1].broken = false; g.s.live = 2; assert.ok(!inShot(g.s, p), 'nicht durch die Wand');
+});
+
+test('Im Bild: Warnung, Aufruf, Emote auf der Bühne', () => {
+  const g = onAir(), p = g.s.players[0];
+  g.move('p0', IN); pass(g, WARN); assert.ok(p.shot >= WARN && !g.s.spot);
+  g.move('p0', { ...IN, low: true }); pass(g, 1000); assert.ok(p.shot < 100, 'geduckt unsichtbar');
+  g.move('p0', IN); pass(g, CAUGHT + 100); assert.ok(g.s.spot.who === 'p0' && g.s.spot.total === TIME);
+  const r = g.s.rating, want = g.s.spot.emote;
+  g.act('p0', 'emote', (want + 1) % EMOTES.length); g.act('p1', 'emote', want); assert.ok(g.s.spot);
+  g.move('p0', { x: 5, z: 2, yaw: 0 }); g.act('p0', 'emote', want); assert.ok(g.s.spot, 'nur vor dem Tisch');
+  g.move('p0', IN); g.act('p0', 'emote', want); assert.ok(!g.s.spot && g.s.rating === r + 7);
+  pass(g, 10_000); assert.ok(!g.s.spot && p.shot === 0, 'danach ist Ruhe');
+});
+
+test('Im Bild: Sprung fällt sofort auf, Nichtstun kostet, Weggehen beendet es', () => {
+  const g = onAir();
+  g.move('p0', { ...IN, y: 0.3 }); g.tick(50); assert.equal(g.s.spot?.who, 'p0');
+  pass(g, TIME + 50); assert.ok(!g.s.spot && !g.s.news[0].good);
+  const h = onAir(); h.move('p0', { ...IN, y: 0.3 }); h.tick(50); h.leave('p0'); h.tick(50); assert.equal(h.s.spot, null);
+  const k = onAir(); k.s.spots = 2; k.move('p0', IN); pass(k, 6000); assert.ok(!k.s.spot && k.s.players[0].shot === 0, 'höchstens zweimal');
+  const f = onAir(2, ['clip', 'finale']); f.act('p1', 'film'); f.move('p0', IN); pass(f, 5000); assert.ok(!f.s.spot, 'nicht im Einspieler');
+});
+
+test('Im Bild: Arbeit wird nicht bestraft', () => {
+  const calm = (change, rundown) => { const g = onAir(3, rundown); change(g); g.move('p0', IN); for (let i = 0; i < 120; i++) { change(g); g.tick(50); g.s.rating = 50; } assert.ok(!g.s.spot, change.toString()); };
+  calm((g) => { g.s.players[0].item = 'extinguisher'; });
+  calm((g) => { if (!g.s.mishaps.length) g.spawn('fire'); g.s.mishaps[0].phase = 'on'; g.s.mishaps[0].left = 9000; });
+  calm((g) => { if (g.s.stage) { g.s.stage.phase = 'offer'; g.s.stage.left = 9000; } g.s.players[0].item = 'duck'; }, ['shopping', 'finale']);
+});
+
+test('Zaubertrick: ablenken, geduckt schmuggeln, ziehen', () => {
+  const { g, st, who, crewmates: [a, b] } = show('magic');
+  const p = g.s.players.find((q) => q.id === a), under = { ...L.UNDER, z: -3.3, yaw: 0, low: true };
+  assert.ok(st.count === 2 && st.want && !st.hidden);
+  g.act(who, propOf(st.want)); assert.ok(!g.s.players.some((q) => q.item));
+  g.act(a, propOf(st.want)); assert.equal(p.item, st.want);
+  g.move(a, under); g.act(a, 'hide'); assert.ok(!st.hidden, 'erst ablenken');
+  g.act(who, 'emote', 0); g.move(a, { ...under, low: false }); g.act(a, 'hide'); assert.ok(!st.hidden, 'nur geduckt');
+  g.move(a, under); g.act(b, 'pull'); g.act(who, 'pull'); assert.equal(st.step, 'ask');
+  g.act(a, 'hide'); assert.ok(st.hidden && !p.item);
+  const r = g.s.rating; g.act(a, 'pull'); assert.equal(st.step, 'ask', 'nur der Gast zieht');
+  g.act(who, 'pull'); assert.ok(g.s.rating === r + 7 && st.step === 'pause' && st.shown);
+  const first = st.want; pass(g, 1600); assert.ok(st.step === 'ask' && st.want !== first && !st.hidden);
+  const wrong = PROPS.find((x) => x.id !== st.want).id;
+  g.act(a, propOf(wrong)); g.act(who, 'emote', 0); const q = g.s.rating; g.act(a, 'hide'); assert.ok(g.s.rating === q - 3 && !p.item && !st.hidden);
+  assert.equal(show('magic', 5).st.count, 3);
+});
+
+test('Zaubertrick: aufrecht im Bild fliegt der Trick auf', () => {
+  const { g, st, crewmates: [a] } = show('magic'), p = g.s.players.find((q) => q.id === a);
+  g.s.live = 1; g.s.cams[1] = freshCams()[1];
+  g.act(a, propOf(st.want)); g.move(a, { ...IN, low: true }); pass(g, 1500); assert.equal(p.item, st.want);
+  g.move(a, IN); pass(g, 800); assert.ok(p.item === null && !g.s.news[0].good);
+});
+
+test('Turm: Reihenfolge, Kippen, Halten', () => {
+  const { g, st, who, crewmates: [a] } = show('tower'), p = g.s.players.find((q) => q.id === a);
+  const bring = (id) => { g.move(a, { ...L.GUEST_OUT, yaw: 0 }); g.act(a, propOf(id)); g.act(a, 'stack'); };
+  let r = g.s.rating; bring(st.order[1]); assert.ok(g.s.rating === r - 3 && !st.tower.length && !p.item);
+  r = g.s.rating; bring(st.order[0]); assert.ok(g.s.rating === r + 2 && st.tower.length === 1);
+  g.act(a, propOf(st.order[0])); assert.equal(p.item, null, 'steckt schon im Turm');
+  bring(st.order[1]); g.act(a, 'drop'); assert.equal(st.tower.length, 2, 'nur der Gast lässt fallen');
+  r = g.s.rating; g.act(who, 'drop'); g.act(who, 'drop'); assert.ok(st.tower.length === 1 && g.s.rating === r - 3, 'nicht zweimal auf einmal');
+  g.act(who, 'lean', 0.5); assert.equal(st.lean, 0.5); g.act(who, 'lean', 'x'); g.act(who, 'lean', 99); assert.equal(st.lean, 1);
+  for (const id of st.order.slice(1)) bring(id);
+  assert.equal(st.tower.length, 4); r = g.s.rating; pass(g, 4100); assert.ok(g.s.rating > r + 6 && st.phase === 'done');
+  const late = show('tower'); pass(late.g, 61_000, true); assert.ok(late.st.phase === 'done' && !late.g.s.news[0].good);
+});
+
+test('Jonglieren: Wunsch fangen, fallen lassen, oben halten', () => {
+  const { g, st, who, crewmates: [a] } = show('juggle'), p = g.s.players.find((q) => q.id === a);
+  const toss = (id) => { g.move(a, { x: 1, z: -1, yaw: 0 }); g.act(a, propOf(id)); g.act(a, 'toss'); };
+  assert.ok(st.air.length === 1 && st.wish && !st.air.includes(st.wish));
+  g.act(who, 'drop'); assert.equal(st.air.length, 1, 'eine bleibt immer');
+  const wrong = PROPS.find((x) => x.id !== st.wish && !st.air.includes(x.id)).id;
+  let r = g.s.rating; toss(wrong); assert.ok(st.flight.kind === 'wrong' && st.flight.item === wrong && callOf(st)); assert.ok(g.s.rating === r - 3 && !p.item && st.air.length === 1);
+  r = g.s.rating; toss(st.wish); assert.ok(g.s.rating === r + 3 && st.air.length === 2);
+  r = g.s.rating; g.act(who, 'drop'); assert.ok(st.air.length === 1 && g.s.rating === r - 2);
+  while (st.air.length < 4) toss(st.wish);
+  assert.ok(st.wish === null && st.flight.kind === 'catch' && callOf(st) === ''); r = g.s.rating; pass(g, 6100); assert.ok(g.s.rating > r + 6 && st.phase === 'done');
+});
+
+test('Geschick: Turm kippt ohne Gegenlenken, Takt will getroffen werden', () => {
+  const run = (act, st, play) => { const sent = []; let t = 0; const rig = createRig((what) => sent.push(what), () => t / 625); for (; t < 20_000; t += 16) play(rig, rig.step({ act, ...st }, 0.016, t, ...(rig.want ?? [0, 0])), t); return sent.filter((x) => x === 'drop').length; };
+  const four = { tower: [1, 2, 3, 4], air: [1, 2, 3, 4] };
+  assert.ok(run('tower', four, () => {}) > 0);
+  assert.equal(run('tower', four, (rig, x) => { rig.want = [x > 0.02, x < -0.02]; }), 0);
+  assert.ok(run('juggle', four, () => {}) > 0);
+  let beat = -1; assert.equal(run('juggle', four, (rig, x, t) => { const k = Math.round(t / 625); if (k !== beat && Math.abs(t / 625 - k) < 0.05) { beat = k; rig.key(k % 2 ? 1 : -1); } }), 0);
+});
+
+test('Sätze für die Gastauftritte stehen in lines.json', async () => {
+  const lines = JSON.parse(await readFile(new URL('./speech/lines.json', import.meta.url)));
+  PLACES.forEach((name, i) => assert.ok(lines.hostWeather[i].includes(name), name));
+  assert.deepEqual(lines.hostQuiz, QUESTIONS.flat());
+  for (const [pool, n] of Object.entries({ hostCall: 4, hostMissing: 2, hostMagic: 3, hostTower: 3, hostJuggle: 3, hostSpot: 4, hostPraise: 3 })) assert.equal(lines[pool]?.length, n, pool);
+});
+
+// Zwei Rubriken mit Umbau dazwischen, der Umbau hat gerade begonnen
+const rebuild = (n = 3, ids = ['cooking', 'change', 'shopping', 'finale']) => {
+  const g = crew(n, 7, 'normal', false, ids);
+  g.s.t = g.s.rundown[0].until - 50; g.tick(50); g.s.rating = 50; g.s.news = []; g.s.curtain.open = true;
+  return { g, c: g.s.change, set: (id) => g.s.sets.find((k) => k.id === id) };
+};
+// Geht zu Fuß zum Ziel und schiebt, was er festhält
+const walkTo = (g, id, x, z, speed = 1.9) => {
+  const p = g.s.players.find((q) => q.id === id);
+  for (let i = 0; i < 600 && L.distance(p, { x, z }) > 0.05; i++) { const d = L.distance(p, { x, z }), m = Math.min(d, speed * 0.05); g.move(id, { x: p.x + (x - p.x) / d * m, z: p.z + (z - p.z) / d * m, yaw: 0 }); g.tick(50); g.s.rating = 50; }
 };
 
-test('Balance: jede Crewgröße hat es ähnlich schwer, jede Stufe ist spürbar', () => {
-  const table = {};
-  for (const level of Object.keys(LEVELS)) table[level] = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => simulate(n, level, 0.8));
-  for (const [level, row] of Object.entries(table)) console.log(level.padEnd(7), row.map((r, i) => `${i + 1}: ${Math.round(r.survived * 100)}%/${Math.round(r.rating)}/${Math.round(r.events)}`).join('  '));
-  const normal = table.normal.slice(1).map((r) => r.rating);
-  assert.ok(Math.max(...normal) - Math.min(...normal) < 25, 'Quote schwankt zu stark mit der Spielerzahl');
-  for (let i = 0; i < 8; i++) assert.ok(table.easy[i].rating > table.normal[i].rating && table.normal[i].rating > table.hard[i].rating);
-  assert.equal(simulate(3, 'easy', 0, 5).survived, 0);
+test('Umbau: am Anfang steht die richtige Kulisse auf der Bühne', () => {
+  const at = (ids) => place(ids.map((id, n) => ({ id, n }))).filter((k) => k.at === 'stage').map((k) => k.id);
+  assert.deepEqual(at(['intro', 'cooking', 'change', 'guest', 'finale']), ['kitchen']);
+  assert.deepEqual(at(['intro', 'shopping', 'change', 'cooking', 'finale']), ['stand']);
+  assert.deepEqual(at(['intro', 'guest', 'change', 'cooking', 'finale']), []);
+  for (const k of place([])) assert.ok(!L.hitsSolid(k), `${k.id} passt ins Lager`);
+  assert.ok(!L.hitsSolid(L.SET_SPOT));
+});
+
+test('Umbau: alte hinaus, neue hinein, dann geht es sofort weiter', () => {
+  const { g, c, set } = rebuild(), end = showTime(g.s.rundown);
+  assert.ok(c.phase === 'on' && c.old === 'kitchen' && c.next === 'stand' && g.s.stage === null);
+  g.move('p0', { x: 7, z: -4.5, yaw: 0 }); g.act('p0', 'grab', 'kitchen'); assert.ok(heldBy(g.s, 'p0') && set('kitchen').at === 'way');
+  walkTo(g, 'p0', 14, -4.5); assert.ok(set('kitchen').x > 14.5, 'passt durchs Tor');
+  walkTo(g, 'p0', 14.6, -6.2); walkTo(g, 'p0', 15.5, -6.2);
+  assert.ok(set('kitchen').at === 'depot' && !heldBy(g.s, 'p0'), 'rastet ein und lässt los');
+  g.move('p0', { x: 15.2, z: -4.9, yaw: 0 }); g.act('p0', 'grab', 'kitchen'); assert.ok(!heldBy(g.s, 'p0'), 'was richtig steht, bleibt stehen');
+  g.move('p0', { x: 15.7, z: -4.2, yaw: 0 }); g.act('p0', 'grab', 'stand');
+  const r = g.s.rating; walkTo(g, 'p0', 7.2, -3.8);
+  assert.ok(set('stand').at === 'stage' && set('stand').x === L.SET_SPOT.x);
+  assert.ok(c.phase === 'done' && g.s.news[0].type === 'change' && g.s.news[0].good);
+  assert.ok(showTime(g.s.rundown) < end); g.s.rundown.forEach((x, i) => assert.equal(x.from, i ? g.s.rundown[i - 1].until : 0));
+  g.tick(50); assert.equal(g.s.stage?.kind, 'shopping');
+  assert.ok(r > 0);
+});
+
+test('Umbau: zu zweit geht es schneller, wer zu weit weg ist, packt nicht an', () => {
+  const far = (n) => { const { g, set } = rebuild(); g.move('p2', { x: 0, z: 0, yaw: 0 }); g.act('p2', 'grab', 'kitchen'); assert.ok(!heldBy(g.s, 'p2'));
+    for (let i = 0; i < n; i++) { g.move('p' + i, { x: 7, z: -4.8 + i * 0.6, yaw: 0 }); g.act('p' + i, 'grab', 'kitchen'); }
+    for (let i = 0; i < n; i++) g.move('p' + i, { x: 8.5, z: -4.8 + i * 0.6, yaw: 0 });
+    for (let k = 0; k < 10; k++) g.tick(50);
+    return set('kitchen').x; };
+  assert.ok(far(2) > far(1));
+});
+
+test('Umbau: Loslassen, Weglaufen, Verlassen, Feuer', () => {
+  const { g, set } = rebuild(), k = set('kitchen');
+  const grab = (id) => { g.move(id, { x: k.x - 1.3, z: k.z, yaw: 0 }); g.act(id, 'grab', 'kitchen'); };
+  grab('p0'); g.act('p0', 'letgo'); assert.equal(k.holders.length, 0);
+  grab('p0'); g.move('p0', { x: 0, z: 3, yaw: 0 }); g.tick(50); assert.equal(k.holders.length, 0, 'losgerissen');
+  grab('p0'); g.leave('p0'); g.tick(50); assert.equal(k.holders.length, 0);
+  g.spawn('fire'); grab('p1'); assert.equal(k.holders.length, 0, 'erst löschen');
+  g.s.mishaps = []; g.s.players[0].item = 'extinguisher'; grab('p1'); assert.equal(k.holders.length, 0);
+  g.act('p1', 'grab', 'quatsch'); g.act('p1', 'grab'); g.act('p1', 'letgo');
+});
+
+test('Umbau: zu langsam kostet und räumt sich von selbst auf, im Einspieler läuft die Zeit schon', () => {
+  const { g, c, set } = rebuild(); g.s.level = 0;
+  while (c.phase === 'on') { g.s.rating = 50; g.tick(50); }
+  assert.ok(g.s.rating < 43 && !g.s.news[0].good && set('stand').at === 'stage' && set('kitchen').at === 'depot');
+  assert.equal(g.s.stage.kind, 'shopping');
+  const d = rebuild(3, ['cooking', 'clip', 'change', 'guest', 'finale']);
+  assert.ok(d.g.s.stage.kind === 'clip' && d.c.phase === 'on' && d.c.next === null && d.c.total === 30_000);
+  Object.assign(d.set('kitchen'), { ...L.DEPOT.kitchen, at: 'depot' }); d.g.tick(50);
+  assert.equal(d.c.phase, 'done');
+  const change = d.g.s.rundown.find((x) => x.id === 'change'); assert.equal(change.until, change.from, 'entfällt ganz');
+  while (d.g.s.stage?.kind === 'clip') { d.g.s.rating = 50; d.g.tick(50); }
+  assert.ok(segmentAt(d.g.s.rundown, d.g.s.t).id === 'guest');
+});
+
+test('Umbau: im laufenden Bild schieben kostet einmal, auf die Bühne holt einen niemand', () => {
+  const { g, c, set } = rebuild(), k = set('kitchen');
+  g.act('p1', 'cut0'); const spot = [[5, -3], [4, -3], [6, -3.2], [7, -3.4]].map(([x, z]) => ({ x, z })).find((q) => sees(0, g.s.cams[0], q.x, q.z));
+  g.move('p0', { x: 7, z: -4.5, yaw: 0 }); g.act('p0', 'grab', 'kitchen');
+  k.holders[0].dx = k.x - spot.x; k.holders[0].dz = k.z - spot.z;
+  g.move('p0', { ...spot, yaw: 0 }); g.tick(50);
+  assert.ok(c.seen && g.s.news[0].type === 'silly'); const n = g.s.news.length;
+  pass(g, 500, true); assert.ok(g.s.news.length === n && !g.s.players[0].shot);
+});
+
+test('Kulissen schieben Leute zur Seite, aber nie durch eine Wand', () => {
+  const box = [L.setBox(L.SET_SPOT)], p = L.collide({ x: 8.3, z: -4.2 }, 0.3, box);
+  assert.ok(p.z >= -3.71);
+  const q = L.collide({ x: 17.9, z: -6.9 }, 0.3, [L.setBox(L.DEPOT.kitchen)]);
+  assert.ok(q.x <= 17.91 && q.z >= -6.71);
+});
+
+const sky = (n = 4, level = 'normal') => { const g = crew(n, 11, level, false, ['weather', 'finale']); g.tick(50); g.s.rating = 50; g.s.players.forEach((p, i) => g.move(p.id, { x: 5 + i * 0.5, z: 3, yaw: 0 })); return g; };
+
+test('Wetter: beide Effekte zugleich, dann der nächste Ort', () => {
+  const g = sky(), st = g.s.stage, first = st.place;
+  assert.ok(st.count === 3 && st.time === 16_000 && st.map.length === 5 && st.needs.length === 2);
+  assert.equal(new Set(st.map.map((m) => m.place)).size, 5);
+  st.needs = ['sun', 'thunder'];
+  g.act('p0', 'sun'); pass(g, HOLD + 200, true); assert.equal(st.phase, 'ask', 'einer allein reicht nicht');
+  g.act('p1', 'thunder'); g.s.rating = 50; pass(g, HOLD + 50); assert.ok(st.phase === 'pause' && g.s.rating > 56.5 && g.s.news[0].good);
+  pass(g, 2600, true); assert.ok(st.phase === 'ask' && st.n === 2 && st.place !== first && !running(st, g.s.t).length);
+});
+
+test('Wetter: falscher Effekt kostet und muss auslaufen, Zeit um kostet mehr', () => {
+  const g = sky(), st = g.s.stage; st.needs = ['sun', 'thunder'];
+  g.act('p0', 'wind'); assert.equal(g.s.rating, 47); g.act('p0', 'wind'); assert.equal(g.s.rating, 47, 'nur einmal, solange er läuft');
+  g.act('p0', 'sun'); g.act('p1', 'thunder'); pass(g, HOLD + 200, true); assert.equal(st.phase, 'ask', 'der Wind stört');
+  pass(g, LASTS - HOLD, true); g.act('p0', 'sun'); g.act('p1', 'thunder'); pass(g, HOLD + 100, true); assert.equal(st.phase, 'pause');
+  const h = sky(5), r = h.s.stage; while (r.phase === 'ask') { h.s.rating = 50; h.tick(50); }
+  assert.ok(h.s.rating < 39 && !h.s.news[0].good);
+});
+
+test('Wetter: Gießkanne und Eimer holen, am Tisch ausleeren, Ducken lohnt sich', () => {
+  const g = sky(), st = g.s.stage, [p] = g.s.players; st.needs = ['rain', 'snow'];
+  g.act('p0', 'pour'); assert.deepEqual(st.on, {});
+  g.act('p0', 'tool0'); g.act('p1', 'tool0'); assert.ok(p.item === 'can' && !g.s.players[1].item);
+  g.act('p0', 'pour'); assert.deepEqual(st.on, {}, 'zu weit weg');
+  g.act('p0', 'cut1'); g.move('p0', { x: 5, z: -2.9, yaw: 0 }); assert.ok(inShot(g.s, p));
+  g.act('p0', 'pour'); assert.ok(g.s.rating === 48 && running(st, g.s.t)[0] === 'rain');
+  g.act('p0', 'pour'); assert.equal(g.s.rating, 48, 'nur einmal je Ort');
+  pass(g, 6000, true); assert.ok(p.shot === 0 && !g.s.spot, 'niemand holt ihn auf die Bühne');
+  const h = sky(); h.s.stage.needs = ['rain', 'snow']; h.act('p0', 'tool1'); h.act('p0', 'cut1'); h.move('p0', { x: 5, z: -2.9, yaw: 0, low: true }); h.act('p0', 'pour'); assert.equal(h.s.rating, 50);
+  while (h.s.stage) { h.s.rating = 50; h.tick(50); } assert.equal(h.s.players[0].item, null);
+});
+
+test('Wetter: allein immer nur ein Effekt, Stufen und Unsinn', () => {
+  assert.ok(sky(1).s.stage.map.every((m) => m.needs.length === 1)); assert.equal(sky(2).s.stage.count, 2);
+  assert.equal(sky(5, 'easy').s.stage.count, 2); assert.equal(sky(5, 'hard').s.stage.time, 13_600);
+  const g = sky(); g.act('p0', 'tool7'); assert.equal(g.s.players[0].item, null);
+  const on = sky(); on.act('p0', on.s.stage.needs.includes('sun') ? 'sun' : 'wind'); const [e] = running(on.s.stage, on.s.t), left = on.s.stage.on[e] - on.s.t;
+  on.spawn('boss'); while (on.s.mishaps[0]?.phase === 'warn') on.tick(50); assert.ok(left <= LASTS);
+});
+
+test('Umbau: der Chef hält auch den Umbau an', () => {
+  const { g, c, set } = rebuild(), k = set('kitchen'), end = showTime(g.s.rundown), total = c.total;
+  g.spawn('boss'); const m = g.s.mishaps[0]; while (m.phase === 'warn') g.tick(50);
+  const left = g.s.rundown.find((x) => x.id === 'change').until - g.s.t, before = showTime(g.s.rundown);
+  g.move('p0', { x: 7, z: -4.5, yaw: 0 }); g.act('p0', 'grab', 'kitchen'); assert.equal(k.holders.length, 0);
+  let n = 0; while (g.s.mishaps.length && n++ < 100) { g.tick(50); if (g.s.mishaps.length) assert.ok(Math.abs(g.s.rundown.find((x) => x.id === 'change').until - g.s.t - left) < 1); }
+  assert.ok(before === end && showTime(g.s.rundown) > end + 1000 && c.phase === 'on' && c.total === total);
+});
+
+test('Quiz: Punkte gehen nicht auf den Ersatz über', () => {
+  const [g, st, seat] = contest(); seat(); g.tick(50); g.act(st.who[0], 'answer' + st.right); assert.equal(st.points[0], 1);
+  g.leave(st.who[0]); g.tick(50); assert.ok(st.points[0] === 0 && st.who[0] === LADY);
+});
+
+const slotsOf = (g) => g.s.rundown.filter((x) => RUBRICS[x.id].slot).map((x) => x.id);
+
+test('Regieplan: Länge und Auswahl bestimmen den Ablauf', () => {
+  const z = rng(11);
+  for (let count = 2; count <= 12; count++) for (const off of [[], ['guest', 'quiz'], ['cooking', 'shopping', 'weather']]) for (let i = 0; i < 30; i++) {
+    const r = drawRundown(z, {}, 1 + i % 8, { count, off, acts: [] }), ids = r.filter((g) => RUBRICS[g.id].slot).map((g) => g.id), open = allowed({ off }, 1 + i % 8);
+    assert.equal(ids.length, count); assert.ok(ids.every((id) => open.includes(id)));
+    if (open.length > 1) { ids.forEach((id, k) => assert.notEqual(id, ids[k - 1])); assert.equal(r.filter((g) => g.id === 'change').length, count - 1); }
+    const often = open.map((id) => ids.filter((x) => x === id).length); assert.ok(Math.max(...often) - Math.min(...often) <= 1, 'gerecht verteilt');
+    const clips = r.filter((g) => g.id === 'clip'); assert.ok(clips.length <= 3 && new Set(clips.map((g) => g.clip)).size === clips.length);
+    r.forEach((g, k) => { assert.equal(g.n, k); assert.equal(g.from, k ? r[k - 1].until : 0); if (g.id === 'clip') assert.equal(r[k + 1].id, 'change'); });
+  }
+  const one = drawRundown(z, {}, 4, { count: 5, off: ['cooking', 'shopping', 'guest', 'quiz', 'outside'], acts: [] });
+  assert.equal(one.map((g) => g.id).join(), 'intro,weather,weather,weather,weather,weather,finale');
+  assert.equal(minutes({ count: 2, off: [] }), 4); assert.ok(minutes({ count: 12, off: [] }) >= 18 && minutes({ count: 12, off: [] }) <= 20);
+  assert.deepEqual(allowed({ off: ['cooking', 'shopping', 'guest', 'weather'] }, 1).includes('quiz'), false, 'allein gibt es kein Quiz');
+});
+
+test('Regieplan: Unsinn wird aussortiert, geändert wird nur zwischen den Sendungen', () => {
+  assert.deepEqual(cleanPlan(null), { count: 2, off: [], acts: [], pre: true });
+  assert.deepEqual(cleanPlan({ count: 99, off: ['quiz', 'constructor', 7], acts: 'x' }, ['quiz']), { count: 12, off: ['quiz'], acts: [], pre: true });
+  assert.deepEqual(cleanPlan({ count: '4.4', off: Object.keys(RUBRICS), acts: ['tower'] }, ['tower', 'quiz']), { count: 4, off: [], acts: ['tower'], pre: true });
+  assert.equal(cleanPlan({ pre: false }).pre, false);
+  const g = crew(3); g.setPlan({ count: 9 }); assert.equal(g.s.plan.count, 2);
+  g.s.phase = 'over'; g.setPlan({ count: 9, off: ['guest'] }); g.start(); assert.equal(slotsOf(g).length, 9); assert.ok(!slotsOf(g).includes('guest'));
+  for (let seed = 1; seed < 20; seed++) { const h = crew(4, seed, 'normal', true, null, undefined, false, { count: 2, off: ['cooking', 'shopping', 'weather', 'quiz', 'outside'], acts: ['quiz', 'magic', 'tower'] }); while (!h.s.stage) { h.tick(100); h.s.rating = 50; } assert.equal(h.s.stage.act, 'juggle'); }
+});
+
+test('Lange Sendung: jede Rubrik beginnt neu, jeder Umbau zählt einzeln, alle kommen dran', () => {
+  const g = crew(6, 5, 'normal', false, null, undefined, false, { count: 12, off: [], acts: [] }), stages = new Set(), changes = new Set(), stars = [], asked = [];
+  while (g.s.phase === 'running') {
+    g.tick(100); g.s.rating = 60;
+    if (g.s.change) changes.add(g.s.change.n);
+    if (g.s.change?.phase === 'on') assert.ok(segmentAt(g.s.rundown, g.s.t).n <= g.s.change.n);
+    const st = g.s.stage; if (!st || stages.has(st)) { if (st?.phase === 'ask' && st.kind === 'contest' && asked.at(-1) !== st.q) asked.push(st.q); continue; }
+    stages.add(st);
+    if (['guest', 'contest', 'outside'].includes(st.kind)) stars.push(...[st.who].flat());
+    if (st.kind !== 'clip') assert.equal(g.s.sets.find((k) => k.at === 'stage')?.id, RUBRICS[segmentAt(g.s.rundown, g.s.t).id].set, 'die richtige Kulisse steht');
+    g.s.rundown.forEach((x, i) => assert.ok(Math.abs(x.from - (i ? g.s.rundown[i - 1].until : 0)) < 1e-6));
+  }
+  assert.ok(changes.size === 11 && stages.size >= 9, `${changes.size} ${stages.size}`);
+  assert.equal(new Set(stars.slice(0, 6)).size, Math.min(6, stars.length), 'erst alle einmal');
+  assert.ok(asked.length > 2 && new Set(asked).size === asked.length, 'keine Frage doppelt');
+});
+
+test('Frau Krawuttke erzählt bei jedem Besuch etwas anderes', () => {
+  const g = crew(2, 5, 'normal', false, null, undefined, false, { count: 3, off: ['cooking', 'shopping', 'weather', 'quiz', 'outside'], acts: [] }), talks = [];
+  while (g.s.phase === 'running') { g.tick(100); g.s.rating = 60; if (g.s.lady && talks.at(-1) !== g.s.lady.talk) { talks.push(g.s.lady.talk); assert.equal(g.s.speaker, 'host'); } }
+  assert.deepEqual(talks, [0, 1, 2]);
+});
+
+const HOSTS = { desk: L.HOST, stand: L.HOST_PATHS.stand.at(-1), weather: L.HOST_PATHS.weather.at(-1), kitchen: L.HOST_PATHS.kitchen.at(-1) };
+
+test('Kameras: am Anfang zeigen alle den Tisch, für alles andere muss man schwenken', () => {
+  const cams = freshCams(), guest = onScreen({}, 'guest'), who = (at) => [0, 1, 2].filter((i) => shows(i, cams[i], at));
+  assert.deepEqual(who(HOSTS.desk), [0, 1, 2]);
+  for (const at of [guest, HOSTS.stand, HOSTS.weather]) assert.deepEqual(who(at), []);
+  for (const i of [0, 1, 2]) for (const at of [...Object.values(HOSTS), guest]) { const pose = poseFor(i, at); assert.ok(shows(i, { ...cams[i], ...pose }, at), `Kamera ${i + 1} findet ${at.x}`); assert.ok(!shows(i, { ...cams[i], ...pose, dirty: true }, at)); }
+  assert.ok(!shows(0, { ...cams[0], yaw: poseFor(0, HOSTS.stand).yaw, fov: FOV.max }, HOSTS.stand), 'zu klein im Bild');
+});
+
+test('Kameras: von Hand schnell, per Joystick langsam, an der Kamera hat man Vorrang', () => {
+  const g = crew(3, 7, 'normal', false), c = g.s.cams[0], y0 = c.yaw, at = (id, p) => g.move(id, { ...p, yaw: 0 });
+  g.act('p0', 'grip0'); assert.ok(!opOf(g.s, 'p0'), 'zu weit weg');
+  at('p0', behind(0, c.yaw)); g.act('p0', 'grip0'); at('p1', behind(0, c.yaw)); g.act('p1', 'grip0'); assert.ok(opOf(g.s, 'p0') && !opOf(g.s, 'p1'));
+  g.act('p0', 'steer', [1, 0]); for (let i = 0; i < 10; i++) g.tick(50); const hand = y0 - c.yaw; assert.ok(hand > 0.4, 'D schwenkt nach rechts');
+  g.act('p0', 'steer', [0, 1]); const f = c.fov; for (let i = 0; i < 10; i++) g.tick(50); assert.ok(c.fov < f * 0.7 && c.yaw === y0 - hand);
+  for (const bad of [null, 'x', [1], [NaN, 0], [Infinity, 0], {}]) g.act('p0', 'steer', bad); g.act('p0', 'steer', [-99, 0]); assert.equal(opOf(g.s, 'p0').turn, -1);
+  g.act('p2', 'stick'); assert.ok(!opOf(g.s, 'p2')); at('p2', { x: -4.2, z: -4.7 }); g.act('p2', 'stick'); g.act('p2', 'pick0'); g.act('p2', 'steer', [1, 0]); g.act('p0', 'steer', [0, 0]);
+  const y1 = c.yaw; g.tick(500); assert.equal(c.yaw, y1, 'gegen die Hand kommt der Joystick nicht an');
+  g.act('p0', 'drop'); c.fov = 24; c.yaw = 0; g.act('p2', 'pick9'); g.tick(500); assert.ok(Math.abs(-c.yaw - 0.8 * STICK_SPEED * 0.5) < 1e-9);
+  for (let i = 0; i < 400; i++) g.tick(50); assert.ok(c.yaw >= -1.36, 'mit Anschlag');
+  at('p2', { x: -5, z: 3 }); g.tick(50); assert.equal(g.s.ops.length, 0, 'Weggehen lässt los');
+  at('p0', behind(1, 0)); g.act('p0', 'grip1'); g.s.cams[1].broken = true; g.tick(50); assert.ok(!opOf(g.s, 'p0'));
+  at('p0', behind(2, 1)); g.act('p0', 'grip2'); g.leave('p0'); g.tick(50); assert.equal(g.s.ops.length, 0);
+});
+
+test('Moderator: läuft zur Kulisse, wenn sie steht, und danach zurück', () => {
+  const g = crew(3, 7, 'normal', false, ['cooking', 'change', 'weather', 'change', 'guest', 'finale']), set = (id) => g.s.sets.find((k) => k.id === id), h = g.s.host, go = (ms) => { for (let i = 0; i < ms / 50; i++) { g.tick(50); g.s.rating = 50; } };
+  go(5000); assert.ok(h.at === 'kitchen' && !h.moving && L.distance(h, HOSTS.kitchen) < 0.01); g.s.t = g.s.rundown[0].until - 50; go(5000); assert.ok(h.at === 'desk' && !h.moving && L.distance(h, L.HOST) < 0.01, 'zum Umbau geht er an den Tisch');
+  while (g.s.change.phase === 'on') g.tick(50);
+  go(500); assert.ok(h.moving && h.at === 'weather' && set('weather').at === 'stage'); go(6000); assert.ok(!h.moving && L.distance(h, HOSTS.weather) < 0.01);
+  const boxes = [L.setBox(L.SET_SPOT)]; for (const path of Object.values(L.HOST_PATHS)) path.forEach((b, i) => { for (let k = 0; i && k <= 1; k += 0.1) { const a = path[i - 1], p = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }, q = L.collide({ ...p }, 0.2, boxes); assert.ok(L.distance(p, q) < 1e-6, `stößt an bei ${p.x}/${p.z}`); } });
+});
+
+test('Moderator: schaut nur in Kameras, die ihn zeigen, sonst wartet er und beschwert sich', () => {
+  const g = crew(3, 7, 'normal', false, ['shopping', 'finale']), go = (ms) => { for (let i = 0; i < ms / 50; i++) { g.tick(50); g.s.rating = 50; } };
+  go(2000); assert.ok(g.s.host.moving && !g.s.trouble.picture, 'unterwegs gibt es noch keinen Ärger');
+  go(9000); assert.ok(g.s.trouble.picture && g.s.line.pool === 'hostLost'); const id = g.s.line.id; go(9000); assert.equal(g.s.line.id, id, 'nicht andauernd');
+  Object.assign(g.s.cams[2], poseFor(2, HOSTS.stand)); go(2000); assert.equal(g.s.facing, 2); g.act('p0', 'cut2'); go(200); assert.ok(!g.s.trouble.picture);
+  Object.assign(g.s.cams[0], poseFor(0, HOSTS.stand)); go(20_000); assert.equal(g.s.facing, 2, 'an der Kulisse bleibt er bei seiner Kamera');
+  assert.deepEqual(shooting(g.s), [0, 2]);
+});
+
+// Kochen mit n Leuten. at lässt den Koch gleich an den Herd gehen
+const kitchen = (n = 5, level = 'normal', at = true) => {
+  const g = crew(n, 7, level, false, ['cooking', 'finale'], null, false, null, true), go = (ms) => { for (let i = 0; i < ms / 50; i++) { g.tick(50); g.s.rating = 50; } };
+  go(50); const st = g.s.stage;
+  if (at && st.who) { g.move(st.who, { x: 8.3, z: -5.8, yaw: 0 }); g.act(st.who, 'mark'); }
+  if (at && st.chef) go(5600);
+  return { g, st, go, crewmate: g.s.players.find((p) => p.id !== st.who) };
+};
+const NEAR = { x: 8.3, z: -3.6, yaw: 0 };
+// Macht den verlangten Schritt richtig und wartet auf den nächsten
+const cookStep = ({ g, st, go, crewmate }) => {
+  const what = needs(st);
+  if (st.alone) return go(4500);
+  if (what.startsWith('stir')) g.act(st.who, what);
+  else { g.act(crewmate.id, propOf(what)); g.move(crewmate.id, NEAR); g.act(crewmate.id, 'feed'); if (st.who) g.act(st.who, 'throw'); }
+  go(1000);
+};
+
+test('Kochen: die Crew bringt, der Koch wirft ein und rührt, am Ende probiert der Moderator', () => {
+  const k = kitchen(), { g, st, go } = k;
+  assert.ok(onMark(g.s) === st.who && st.phase === 'step' && st.time === 11_000 && st.recipe.length === 4 && g.s.speaker === 'host'); go(50); assert.equal(g.s.speaker, 'star');
+  assert.equal(new Set(st.recipe.filter((x) => !x.startsWith('stir'))).size, st.recipe.filter((x) => !x.startsWith('stir')).length, 'keine Zutat doppelt');
+  g.move(st.who, { x: 0, z: 0, yaw: 0 }); assert.equal(L.distance(g.s.players.find((p) => p.id === st.who), L.COOK), 0, 'der Koch bleibt am Herd');
+  g.act(st.who, propOf('duck')); assert.ok(!g.s.players.some((p) => p.item), 'er holt nichts selbst');
+  while (st.phase !== 'taste') cookStep(k);
+  assert.deepEqual(st.log, [true, true, true, true]); go(50); assert.equal(g.s.speaker, 'host');
+  go(3000); assert.ok(g.s.host.at === 'kitchen' && g.s.line.pool === 'hostTaste' && g.s.line.i >= 4 && g.s.news[0].good);
+  go(TASTE); assert.ok(st.phase === 'done' && onMark(g.s) === null);
+});
+
+test('Kochen: Falsches kostet, Trödeln kostet mehr, zu weit weg geht nichts', () => {
+  const { g, st, go, crewmate } = kitchen(), cook = g.s.players.find((p) => p.id === st.who), rate = (f) => { g.s.rating = 50; f(); return g.s.rating; };
+  st.recipe = ['fish', 'stir1', 'duck', 'stir0'];
+  g.act(crewmate.id, propOf('duck')); g.move(crewmate.id, { x: 2, z: 0, yaw: 0 }); g.act(crewmate.id, 'feed'); assert.equal(cook.item, null, 'zu weit weg');
+  g.move(crewmate.id, NEAR); g.act(crewmate.id, 'feed'); assert.ok(cook.item === 'duck' && !crewmate.item);
+  assert.equal(rate(() => g.act(cook.id, 'throw')), 47); assert.ok(!cook.item && st.log.length === 0);
+  assert.equal(rate(() => g.act(cook.id, 'stir0')), 47); assert.equal(rate(() => g.act(cook.id, 'stir7')), 50); assert.equal(rate(() => g.act(crewmate.id, 'stir1')), 50);
+  st.left = 40; assert.ok(rate(() => g.tick(50)) < 44.2); assert.deepEqual(st.log, [false]); go(1000);
+  assert.equal(rate(() => g.act(cook.id, 'stir1')), 54); assert.deepEqual(st.log, [false, true]);
+  assert.equal(rate(() => g.act(cook.id, 'cool')), 49, 'ohne Not heruntergedreht');
+});
+
+test('Kochen: der Topf wird zu heiß, dann brennt es, und beim Löschen steht das Rezept still', () => {
+  const { g, st, go } = kitchen(); st.calm = 100; go(200); assert.ok(st.hot > 0);
+  g.act(st.who, 'cool'); assert.ok(!st.hot && st.calm >= 12_000);
+  st.calm = 10; go(SMOKE); assert.ok(st.hot); for (let i = 0; i < 200 && !g.s.mishaps.length; i++) { st.left = 9000; go(50); }
+  assert.equal(g.s.mishaps[0].type, 'fire'); const left = st.left; go(4000); assert.ok(st.left === left && g.s.mishaps[0].phase === 'on');
+  g.act(g.s.players.find((p) => p.id !== st.who).id, 'extinguisher'); g.act(g.s.players.find((p) => p.item).id, 'fire'); go(500); assert.ok(st.left < left);
+});
+
+test('Kochen: zu dritt kommt der fremde Koch, er rührt selbst', () => {
+  const k = kitchen(3), { g, st, go, crewmate } = k; assert.ok(st.chef && !st.who && st.time === 14_000 && st.phase === 'step' && g.s.speaker === 'star');
+  assert.ok(L.distance(L.guestAt(st.chef, g.s.t, L.CHEF_PATH), L.COOK) < 0.5, 'er steht am Herd');
+  while (st.phase !== 'taste') { if (!st.alone && st.log.length === 1) { g.move(crewmate.id, NEAR); st.hot = 10; g.act(crewmate.id, 'cool'); assert.equal(st.hot, 0, 'die Crew dreht die Hitze'); } cookStep(k); }
+  assert.deepEqual(st.log, [true, true, true, true]); go(TASTE + 100); assert.ok(st.chef.until <= g.s.t);
+  const free = L.CHEF_PATH.at(-1); assert.ok(L.distance(L.collide({ ...free }, 0.25, [L.setBox(L.SET_SPOT)]), free) < 1e-6);
+});
+
+test('Kochen: geht der Koch nach dem letzten Schritt oder beim Probieren, wird einmal probiert', () => {
+  const full = kitchen(); while (full.st.log.length < 4) cookStep(full);
+  full.st.phase = 'pause'; full.st.left = 600; full.g.leave(full.st.who); full.go(100); assert.ok(full.st.phase === 'taste' && !full.st.chef);
+  const k = kitchen(), { g, st, go } = k; while (st.phase !== 'taste') cookStep(k);
+  go(3000); const news = g.s.news.length, rating = g.s.rating; g.leave(st.who); go(TASTE); assert.ok(st.phase === 'done' && !st.chef && g.s.rating <= rating && g.s.news.length <= news + 1);
+});
+
+test('Kochen: kurz vor Schluss der Rubrik wird der Topf nicht mehr heiß', () => {
+  const { g, st, go } = kitchen(); g.s.t = st.until - 19_000; st.calm = 10; go(1000); assert.equal(st.hot, 0);
+});
+
+test('Koch, Verkäufer, Wetterfrosch: wer nicht kommt oder geht, wird ersetzt', () => {
+  const late = kitchen(5, 'normal', false); assert.ok(late.st.phase === 'call' && late.g.s.speaker === 'host'); late.g.act(late.st.who, 'mark'); assert.equal(late.st.phase, 'call', 'erst hingehen');
+  late.go(MARK_CALL + 100); assert.ok(late.st.chef && late.st.phase === 'wait' && !late.st.who); late.go(5600); assert.equal(late.st.phase, 'step');
+  const gone = kitchen(); cookStep(gone); gone.g.leave(gone.st.who); gone.go(50); assert.ok(gone.st.chef && gone.st.log.length === 1); gone.go(5600); assert.ok(gone.st.phase === 'step' && gone.st.log.length === 1);
+  const seen = { shopping: [0, 0], weather: [0, 0] };
+  for (const kind of ['shopping', 'weather']) for (let seed = 1; seed <= 24; seed++) {
+    const g = crew(6, seed * 31, 'normal', false, [kind, 'finale'], null, false, null, true), go = (ms) => { for (let i = 0; i < ms / 50; i++) { g.tick(50); g.s.rating = 50; } };
+    go(50); const st = g.s.stage, star = st.phase === 'call'; seen[kind][+star]++;
+    if (!star) continue;
+    const who = st.who; g.move(who, { ...st.spot, yaw: 0 });
+    if (seed % 2) { g.act(who, 'mark'); go(50); assert.ok(g.s.speaker === 'star' && front(g.s) === st.spot && ['offer', 'ask'].includes(st.phase) && st.n === 1); assert.equal(g.s.line.pool === 'hostWeather', false); g.leave(who); go(50); } else go(MARK_CALL + 50);
+    assert.ok(!st.who && ['offer', 'ask'].includes(st.phase) && st.n === 1 && front(g.s) === g.s.host && g.s.speaker === 'host'); go(6000); assert.equal(g.s.host.at, kind === 'shopping' ? 'stand' : 'weather');
+  }
+  for (const n of Object.values(seen).flat()) assert.ok(n > 4, JSON.stringify(seen));
+  const small = crew(5, 7, 'normal', false, ['shopping', 'finale'], null, false, null, true); small.tick(50); assert.equal(small.s.stage.phase, 'offer');
+});
+
+test('Texte: jede Regel spricht nur Sätze, die es gibt', async () => {
+  const lines = JSON.parse(await readFile(new URL('./speech/lines.json', import.meta.url)));
+  for (const [pool, n] of Object.entries({ hostLost: 3, hostChef: 2, hostCookCall: 2, hostSeller: 2, hostFrog: 2, hostTaste: 6 })) assert.equal(lines[pool]?.length, n, pool);
+});
+
+// ---------- Einspringen ----------
+const run = (g, seconds) => { for (let i = 0; i < seconds * 20; i++) g.tick(50); };
+const ready = (n, rundown = ['intro', 'cooking', 'finale'], options = {}) => {
+  const g = createGame(rng(5), { events: false, rundown, act: null, spots: false, acting: false, standins: true, ...options });
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i);
+  g.start();
+  g.s.leaving = null;
+  g.s.players.forEach((p) => g.move(p.id, { x: 5, z: 2.8, yaw: 0 }));
+  run(g, 7);
+  return g;
+};
+const leaves = (g, why = 'fire') => { hurt(g.s, why); g.tick(100); assert.equal(g.s.standin?.phase, 'call'); };
+const takeOver = (g, id = 'p0') => { run(g, 2); g.move(id, { ...L.HOST, z: -5.6, yaw: 0 }); g.act(id, 'table'); assert.equal(g.s.standin.phase, 'play'); };
+
+test('Einspringen: Er geht zur Tür, einer übernimmt, trifft fünf Gesten, und er kommt zurück', () => {
+  const g = ready(3);
+  leaves(g);
+  g.move('p0', { ...L.HOST, yaw: 0 });
+  g.act('p0', 'table');
+  assert.equal(g.s.standin.phase, 'call', 'erst muss er weg sein');
+  takeOver(g);
+  assert.deepEqual([g.s.players[0].x, g.s.players[0].z], [L.HOST.x, L.HOST.z]);
+  g.move('p0', { x: 0, z: 0, yaw: 0 });
+  assert.equal(g.s.players[0].x, L.HOST.x, 'steht fest am Tisch');
+  g.tick(100);
+  assert.equal(g.s.speaker, 'sub');
+  for (let i = 0; i < 5; i++) {
+    const before = g.s.rating;
+    g.act('p1', 'emote', g.s.standin.emote);
+    assert.ok(!(g.s.standin.gap > 0), 'andere zählen nicht');
+    g.act('p0', 'emote', g.s.standin.emote);
+    assert.equal(g.s.rating, before + 3);
+    run(g, 1);
+  }
+  assert.equal(g.s.standin.phase, 'back');
+  assert.equal(presenter(g.s), null);
+  run(g, 6);
+  assert.equal(g.s.standin, null);
+  assert.deepEqual([g.s.host.at, g.s.host.x, g.s.speaker], ['desk', L.HOST.x, 'host']);
+  assert.equal(g.s.line.pool, 'hostBack');
+  hurt(g.s, 'fan'); run(g, 3);
+  assert.equal(g.s.standin, null, 'höchstens einmal je Sendung');
+});
+test('Einspringen: falsche und verpasste Gesten, dann geht der Ersatz ganz', () => {
+  const g = ready(2);
+  leaves(g); takeOver(g);
+  g.act('p0', 'emote', (g.s.standin.emote + 1) % 6);
+  assert.deepEqual(g.s.standin.log, [false]);
+  g.act('p0', 'emote', g.s.standin.emote);
+  assert.equal(g.s.standin.log.length, 1, 'ein Versuch je Geste');
+  run(g, 5.2);
+  assert.deepEqual(g.s.standin.log, [false, false]);
+  g.leave('p0');
+  g.tick(100);
+  assert.equal(g.s.standin.phase, 'back');
+  run(g, 6);
+  assert.equal(g.s.standin, null);
+});
+test('Einspringen: Kommt niemand, macht es Frau Krawuttke', () => {
+  const g = ready(3), before = g.s.rating;
+  leaves(g); run(g, 10.2);
+  assert.equal(g.s.standin.phase, 'lady');
+  assert.ok(g.s.rating < before - 2 && g.s.lady.table);
+  run(g, 7);
+  assert.equal(g.s.speaker, 'sub');
+  run(g, 13);
+  assert.equal(g.s.standin, null);
+  assert.equal(g.s.phase, 'running');
+});
+test('Einspringen: Die Rubrik dauert länger, er ist vor der nächsten zurück, und kein Senderchef stört', () => {
+  const g = ready(4);
+  run(g, 20);
+  const until = g.s.rundown[0].until;
+  leaves(g);
+  assert.ok(g.s.rundown[0].until > until + 20_000 && g.s.rundown[1].from === g.s.rundown[0].until);
+  run(g, 10.2 + 14 + 6);
+  assert.equal(g.s.standin, null);
+  assert.equal(segmentAt(g.s.rundown, g.s.t).id, 'intro');
+});
+test('Einspringen: wartet auf Begrüßung, Umbau oder Finale und auf einen freien Moderator', () => {
+  const g = ready(4);
+  g.spawn('sneeze'); hurt(g.s, 'fan'); run(g, 1);
+  assert.equal(g.s.standin, null);
+  g.s.mishaps = [];
+  run(g, 27);
+  if (g.s.standin) return;
+  run(g, 30);
+  assert.equal(g.s.standin, null, 'nicht mitten im Kochen');
+});
+test('Einspringen: Ist der Umbau schon fertig, geht es nach der Rückkehr sofort weiter', () => {
+  const g = ready(4, ['intro', 'cooking', 'change', 'shopping', 'finale']), seg = g.s.rundown[2];
+  while (g.s.t < seg.from + 500 || g.s.host.at !== 'desk') { g.s.rating = 90; g.tick(100); }
+  leaves(g); takeOver(g);
+  g.s.sets.forEach((k) => { k.at = k.id === 'stand' ? 'stage' : 'depot'; });
+  g.tick(100);
+  assert.equal(g.s.change.phase, 'done');
+  assert.equal(segmentAt(g.s.rundown, g.s.t).id, 'change');
+  g.leave('p0');
+  run(g, 6);
+  assert.equal(g.s.standin, null);
+  assert.equal(segmentAt(g.s.rundown, g.s.t).id, 'shopping');
+});
+test('Einspringen: Superfan, Suppe und Feuer kränken ihn', () => {
+  const g = ready(3);
+  g.spawn('fire'); run(g, 40);
+  assert.ok(g.s.leaving?.why === 'fire' || g.s.standin?.why === 'fire');
+  const h = ready(3), m = { type: 'fan', x: 0, z: 0, held: 0, cling: true };
+  h.s.mishaps.push(m);
+  Object.assign(m, near(h.s.host));
+  for (let i = 0; i < 101; i++) grope({ s: h.s, score() {}, tune: { bad: 1 } }, m, 100);
+  assert.equal(h.s.leaving.why, 'fan');
+});
+test('Einspringen: Wer sieht was? Die Geste steht nur in der Regie, sonst spät auf dem Teleprompter', () => {
+  const g = ready(3);
+  leaves(g); takeOver(g);
+  const e = EMOTES[g.s.standin.emote].name, text = (id, here) => standCard(g.view(), id, here).text;
+  assert.ok(text('p1', 'control').includes(e) && !text('p0', 'studio').includes(e) && !text('p1', 'studio').includes(e));
+  g.move('p1', { x: -6, z: -3, yaw: 0 });
+  run(g, 2.5);
+  assert.ok(!text('p0', 'studio').includes(e), 'die Regie ist besetzt');
+  g.move('p1', { x: 5, z: 2, yaw: 0 });
+  assert.ok(text('p0', 'studio').includes(e));
+});
+test('Einspringen: Die Sätze stehen in lines.json', async () => {
+  const lines = JSON.parse(await readFile(new URL('./speech/lines.json', import.meta.url)));
+  assert.equal(lines.hostOut.length, Object.keys(WHY).length);
+  assert.equal(lines.hostBack.length, 6);
+});
+
+// ---------- Außenreporter ----------
+const street = (n, seed = 5) => {
+  const g = createGame(rng(seed), { events: false, rundown: ['intro', 'outside', 'finale'], act: null, spots: false, acting: false, standins: false });
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i);
+  g.start();
+  while (!g.s.stage) { g.tick(100); g.s.rating = 50; }
+  return g;
+};
+const go = (g, id, at, yaw = 0) => g.move(id, { x: at.x, z: at.z, yaw });
+const gearUp = (g) => {
+  const { rep, op } = g.s.stage;
+  go(g, rep, L.CASE); g.act(rep, 'mic'); g.tick(50); assert.equal(g.s.stage.phase, 'call', 'erst muss das Mikro nach draußen'); go(g, rep, { x: L.FIELD_HOME.x - 2, z: 2.4 });
+  if (op) { go(g, op, L.CAM_RACK, Math.PI); g.act(op, 'shoulder'); g.tick(50); assert.equal(g.s.stage.phase, 'call', 'erst muss die Kamera nach draußen'); go(g, op, L.FIELD_HOME, Math.PI); }
+  g.tick(50);
+  return g.s.stage;
+};
+const beside = (i) => ({ x: L.PASSERS[i].x - 0.85, z: L.PASSERS[i].z - 0.3 });
+const stop = (g, i = wanted(g.s.stage)) => { go(g, g.s.stage.rep, beside(i)); g.act(g.s.stage.rep, 'ask' + i); };
+// Die Kameraperson stellt sich passend hin
+const aimAt = (g) => { const st = g.s.stage, at = L.PASSERS[st.asked ?? wanted(st)]; if (st.op) { go(g, st.op, { x: at.x - 0.4, z: 1.4 }, Math.PI); g.s.field.yaw = Math.PI; } };
+
+test('Außenreporter: Die offene Tür führt auf die Straße, und alle Plätze dort sind erreichbar', () => {
+  const free = (x, z) => { const p = L.collide({ x, z }, 0.3, [], ['studio', 'dressing']); return Math.hypot(p.x - x, p.z - z) < 0.01; };
+  const seen = new Set(), queue = [[9, 0.75]];
+  while (queue.length) { const [x, z] = queue.pop(), key = `${x},${z}`; if (seen.has(key) || !free(x, z)) continue; seen.add(key); queue.push([x + 0.25, z], [x - 0.25, z], [x, z + 0.25], [x, z - 0.25]); }
+  const spots = [...seen].map((k) => k.split(',').map(Number)), road = spots.filter(([x, z]) => L.isStreet(x, z));
+  assert.ok(road.length > 200 && road.every(([x, z]) => x < L.KIOSK[2] + 0.3 && z < 6.3), 'niemand läuft auf die Fahrbahn');
+  assert.ok(spots.some(([x, z]) => L.isHall(x, z)) && L.PASSERS.every((p) => L.distance(p, L.EXIT) > 9), 'erst kommt der Flur, dann die Straße');
+  // Vom Studio aus sieht man keinen Fleck Straße: Jede Sichtlinie durch die Tür endet an einer Wand
+  const blocked = (a, b) => { for (let i = 1; i < 400; i++) { const x = a[0] + (b[0] - a[0]) * i / 400, z = a[1] + (b[1] - a[1]) * i / 400; if (L.WALLS.some(([x1, z1, x2, z2]) => x > x1 && x < x2 && z > z1 && z < z2)) return true; } return false; };
+  for (let z = -6; z <= 6; z += 0.5) for (const x of [4, 8, 12.9]) for (let q = 3.8; q < 5.25; q += 0.1) assert.ok(blocked([x, z], [L.FRONT, q]), `${x}/${z} sieht hinaus`);
+  assert.ok(L.roomOf(L.CASE.x, L.CASE.z) === 'booth' && L.roomOf(L.CAM_RACK.x, L.CAM_RACK.z) === 'control');
+  for (const t of [L.FIELD_HOME, ...L.PASSERS, { x: L.PASSERS[1].x + L.PRANK.dx, z: L.PRANK.z }]) assert.ok(road.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 1), JSON.stringify(t));
+  const g = street(3);
+  assert.ok(doorOpen(g.s));
+  g.s.stage = null; assert.ok(!doorOpen(g.s));
+  const out = { x: 14, z: 0.75 }, barred = () => L.distance(L.collide({ x: 13.1, z: 0.75 }, 0.3, [], openDoors(g.s)), { x: 13.1, z: 0.75 }) > 0.1;
+  Object.assign(g.s.host, L.HOST); go(g, 'p0', out); assert.ok(barred()); g.act('p0', 'doorstudio'); assert.ok(!barred(), 'niemand wird ausgesperrt');
+  go(g, 'p0', { x: 13.1, z: 0.75 }); g.act('p0', 'doorstudio'); assert.ok(g.s.doors.studio, 'nicht, solange jemand in der Tür steht');
+  go(g, 'p0', { x: 5, z: 0 }); g.act('p0', 'doorstudio'); assert.ok(g.s.doors.studio, 'zu weit weg');
+  go(g, 'p0', { x: 12, z: 0.75 }); g.act('p0', 'doorstudio'); assert.ok(barred());
+});
+test('Außenreporter: drei gute Interviews mit Kameraperson', () => {
+  const g = street(5), first = g.s.stage;
+  assert.ok(first.rep && first.op && first.rep !== first.op);
+  g.act(first.rep, 'mic'); assert.ok(!g.s.players.some((p) => p.item), 'zu weit weg');
+  const st = gearUp(g);
+  assert.equal(st.phase, 'find'); assert.equal(g.s.speaker === 'field' || st.speaker === 'field', true);
+  g.act('p0', 'cut3'); assert.equal(g.s.live, 3);
+  for (let n = 1; n <= 3; n++) {
+    assert.equal(st.n, n);
+    aimAt(g); stop(g); aimAt(g);
+    assert.equal(st.phase, 'talk');
+    run(g, 0.5); assert.ok(shooting(g.s).includes(3), 'gutes Bild'); assert.ok(!g.s.trouble.picture);
+    assert.equal(g.s.line.pool, 'ask', 'der Reporter fragt mit eigener Stimme'); assert.equal(g.s.line.i, st.questions[n - 1] * 4 + g.s.players.find((p) => p.id === st.rep).voice);
+    while (st.turn === 'rep') g.tick(50);
+    assert.equal(g.s.line.pool, 'street'); assert.equal(g.s.line.i, answerOf(st));
+    g.act(st.rep, 'turn');
+    if (st.prank) { const q = g.s.players.find((p) => ![st.rep, st.op].includes(p.id)); go(g, q.id, st.prank); g.act(q.id, 'shoo'); assert.equal(st.prank, null); }
+    while (st.phase === 'talk') g.tick(50);
+    assert.equal(st.log.at(-1), true, `Interview ${n}: ${st.wrong} ${st.off}`);
+    assert.equal(g.s.line.pool, 'hostStreetReply', 'der Moderator reagiert'); assert.equal(g.s.line.i, answerOf(st));
+    while (st.phase === 'pause') g.tick(50);
+  }
+  assert.equal(st.phase, 'home');
+  const before = g.s.rating;
+  g.act('p0', 'cut1'); g.tick(50);
+  assert.ok(g.s.rating > before + 1.5 && st.phase === 'done');
+  while (g.s.stage) { g.tick(100); g.s.rating = 50; }
+  assert.ok(g.s.players.every((p) => !p.item) && !g.s.field.by);
+});
+test('Außenreporter: falsche Person, Mikro beim Falschen, niemand gefragt', () => {
+  const g = street(3), st = gearUp(g), wrong = [0, 1, 2].find((i) => i !== wanted(st));
+  assert.equal(st.op, null, 'zu dritt steht sie auf dem Stativ');
+  let before = g.s.rating;
+  stop(g, wrong); assert.equal(g.s.rating, before - 3); assert.equal(st.phase, 'find');
+  stop(g, wrong); assert.equal(g.s.rating, before - 3, 'nur einmal je Person');
+  stop(g); assert.equal(st.phase, 'talk');
+  while (st.phase === 'talk') g.tick(50);
+  assert.equal(st.log[0], false, 'Mikro nie hinübergehalten'); assert.notEqual(g.s.line.pool, 'hostStreetReply', 'was man nicht hört, kommentiert er nicht');
+  while (st.phase !== 'find') g.tick(50);
+  while (st.phase === 'find') g.tick(50);
+  assert.deepEqual(st.log, [false, false]);
+});
+test('Außenreporter: Das Stativ schwenkt von selbst auf das Gespräch', () => {
+  const g = street(2), st = gearUp(g);
+  g.act('p0', 'cut3');
+  for (let n = 0; n < 3; n++) { stop(g); run(g, 2.5); assert.ok(framed(g.s), `Platz ${st.asked}`); g.act(st.rep, 'turn'); while (st.phase === 'talk') g.tick(50); assert.equal(st.log[n], true); while (st.phase === 'pause') g.tick(50); }
+});
+test('Außenreporter: Kommt niemand, geht Frau Krawuttke, und es gibt keine Punkte', () => {
+  const g = street(5), { rep } = g.s.stage;
+  for (let i = 0; i < 262; i++) { g.tick(100); g.s.rating = 50; }
+  const st = g.s.stage;
+  assert.equal(st.rep, 'lady'); assert.equal(st.op, null); assert.equal(st.phase, 'find');
+  assert.ok(!onChairOrBound(g, rep));
+  while (['find', 'talk', 'pause'].includes(st.phase)) { g.tick(50); g.s.rating = 50; }
+  assert.deepEqual(st.log, [false, false, false]);
+  while (g.s.stage) { g.tick(50); g.s.rating = 50; }
+});
+const onChairOrBound = (g, id) => { const p = g.s.players.find((q) => q.id === id), x = p.x; g.move(id, { x: x + 1, z: p.z, yaw: 0 }); return p.x === x; };
+test('Außenreporter: Reporter oder Kameraperson verlassen das Spiel mitten im Gespräch', () => {
+  const g = street(5), st = gearUp(g);
+  stop(g); aimAt(g); run(g, 1);
+  g.leave(st.op); run(g, 0.2);
+  assert.equal(st.op, null); assert.equal(g.s.field.by, null);
+  g.leave(st.rep); run(g, 1);
+  assert.equal(st.rep, 'lady');
+  while (g.s.stage) { g.tick(50); g.s.rating = 50; }
+  const h = street(4); h.leave(h.s.stage.rep); h.tick(50);
+  assert.equal(h.s.stage.rep, 'lady'); assert.equal(h.s.stage.phase, 'find');
+});
+test('Außenreporter: Der Bus macht es laut und danach zu leise', () => {
+  const g = street(3), st = gearUp(g);
+  while (st.n - 1 !== st.busAt) { if (st.phase === 'find') stop(g); g.tick(50); }
+  g.s.level = 0; stop(g); run(g, 1);
+  assert.ok(g.s.level > 0.45, `${g.s.level}`);
+  g.s.level = 0; run(g, 5.4);
+  assert.ok(g.s.level < -0.3, `${g.s.level}`);
+  assert.equal(st.bus, null);
+});
+test('Außenreporter: Der Störenfried kostet, wenn er auf Sendung winkt', () => {
+  const g = street(2, 9), st = gearUp(g);
+  g.act('p0', 'cut3');
+  while (st.n - 1 !== st.prankAt) { if (st.phase === 'find') stop(g); g.tick(50); }
+  stop(g); assert.ok(st.prank);
+  const before = g.s.news[0]?.id;
+  while (st.prank && st.phase === 'talk') g.tick(50);
+  assert.ok(g.s.news.some((x) => x.id > before && x.text.includes('Mutter')), 'er war im Bild');
+});
+test('Außenreporter: Kamera 4 gibt es nur in dieser Rubrik, danach fällt sie aus', () => {
+  const g = street(3);
+  gearUp(g); g.act('p0', 'cut3'); assert.equal(g.s.live, 3);
+  const before = [g.s.rundown[1].until];
+  while (g.s.t < before[0] - 100) { g.tick(100); g.s.rating = 50; }
+  while (g.s.stage) g.tick(50);
+  assert.equal(g.s.live, 1);
+  g.act('p0', 'cut3'); assert.equal(g.s.live, 1);
+});
+test('Außenreporter: Nur die Regie weiß, wer befragt wird', () => {
+  const g = street(4), st = gearUp(g);
+  g.act('p0', 'cut3');
+  const text = PEOPLE[st.people[wanted(st)]].text, of = (id, here) => outCard(g.view(), id, here)?.text ?? '';
+  assert.ok(of('x', 'control').includes(text));
+  for (const [id, here] of [[st.rep, 'street'], [st.op, 'street'], ['x', 'booth'], ['x', 'studio']]) assert.ok(!of(id, here).includes(text));
+});
+test('Außenreporter: Das Mikro lässt sich nicht weitergeben', () => {
+  const g = street(3), { rep } = gearUp(g), q = g.s.players.find((p) => p.id !== rep);
+  go(g, q.id, L.CASE); g.act(rep, 'give', q.id);
+  assert.equal(q.item, null);
+});
+test('Außenreporter: Die Antworten stehen genauso in lines.json', async () => {
+  const lines = JSON.parse(await readFile(new URL('./speech/lines.json', import.meta.url)));
+  assert.deepEqual(lines.street, ANSWERS.flat());
+  assert.equal(lines.hostStreetReply.length, lines.street.length, 'auf jede Antwort eine Reaktion');
+  if (lines.ask) assert.deepEqual(lines.ask, STREET_QUESTIONS.flatMap((q) => Array(4).fill(q)));
+  if (lines.askLady) assert.deepEqual(lines.askLady, STREET_QUESTIONS);
+  assert.equal(lines.hostStreetCall.length, 2); assert.equal(lines.hostStreetEnd.length, 2);
+});
+
+// ---------- Testraum ----------
+const testRoom = (id) => {
+  const g = createGame(rng(5), { events: false, standins: true }), scene = sandbox.SCENES.find((x) => x.id === id);
+  g.join(sandbox.ME, 'Ich'); sandbox.MATES.slice(0, 3).forEach((m) => g.join(m, m));
+  sandbox.launch(g, scene);
+  return { g, go(sec) { for (let t = 0; t < sec * 1000; t += 50) { sandbox.hold(g.s, 50); sandbox.help(g, sandbox.ME); g.tick(50); } } };
+};
+test('Testraum: Ohne Zeitdruck wartet jede Szene minutenlang, und nichts wird abgesetzt', () => {
+  for (const scene of sandbox.SCENES) {
+    const { g, go } = testRoom(scene.id);
+    go(1);
+    const kind = g.s.stage?.kind, who = JSON.stringify(g.s.stage?.who), step = g.s.stage?.phase;
+    go(120);
+    assert.equal(g.s.phase, 'running', scene.id);
+    if (scene.group === 'Studiogast') assert.equal(g.s.stage.phase, 'call', scene.id);
+    if (['quiz', 'cooking', 'reporter', 'camera4'].includes(scene.id)) assert.deepEqual([g.s.stage.kind, JSON.stringify(g.s.stage.who), g.s.stage.phase], [kind, who, step], scene.id);
+    if (scene.id === 'standin') assert.equal(g.s.standin.phase, 'call');
+    if (scene.mishap && !['curse', 'boss', 'sneeze', 'fan'].includes(scene.mishap)) assert.ok(g.s.mishaps.some((m) => m.type === scene.mishap), scene.id);
+  }
+});
+test('Testraum: Man selbst ist zuerst dran', () => {
+  for (const id of ['magicAct', 'cooking']) { const { g, go } = testRoom(id); go(0.2); assert.equal(g.s.stage.who, sandbox.ME, id); }
+  const { g, go } = testRoom('quiz'); go(0.2); assert.ok(g.s.stage.who.includes(sandbox.ME));
+});
+test('Testraum: In der Regie machen die Kollegen draußen das Interview allein', () => {
+  const { g, go } = testRoom('control');
+  go(3);
+  assert.equal(g.s.stage.phase, 'find');
+  g.act(sandbox.ME, 'cut3');
+  go(54);
+  assert.ok(g.s.stage.log.length >= 3 && g.s.stage.log.every(Boolean), JSON.stringify(g.s.stage.log));
+});
+
+// ---------- Vorlauf ----------
+test('Vorlauf: Alle Zuschauer finden ihren Platz und laufen dabei durch nichts hindurch', () => {
+  assert.equal(L.CROWD.length, 23);
+  for (const k of L.CROWD.keys()) {
+    assert.equal(L.crowdAt(k, 0), null);
+    assert.ok(L.crowdAt(k, L.CROWD_SEATED).seated);
+    for (let t = 0; t < L.CROWD_SEATED; t += 60) {
+      const p = L.crowdAt(k, t);
+      if (!p || p.seated || p.z > 3.6 || p.x > 12.6) continue; // auf den Rängen und in der Tür wird es eng
+      const free = L.collide({ x: p.x, z: p.z }, 0.25); assert.ok(L.distance(free, p) < 1e-6, `${k} stößt an bei ${p.x.toFixed(1)}/${p.z.toFixed(1)}`);
+    }
+  }
+});
+test('Vorlauf: Die Crew beginnt in der Garderobe, der Moderator geht ihr voraus an den Tisch', () => {
+  const g = createGame(rng(3), { events: false, pre: true }); for (const id of 'abcdefgh') g.join(id, id);
+  g.start();
+  const walk = (from) => { // jeder Platz, den man bei offener Tür zu Fuß erreicht
+    const free = (x, z) => { const p = L.collide({ x, z }, 0.3, [], ['studio', 'dressing']); return Math.hypot(p.x - x, p.z - z) < 0.01; }, seen = new Set(), queue = [from];
+    while (queue.length) { const [x, z] = queue.pop(), key = `${x.toFixed(2)},${z.toFixed(2)}`; if (seen.has(key) || !free(x, z)) continue; seen.add(key); queue.push([x + 0.25, z], [x - 0.25, z], [x, z + 0.25], [x, z - 0.25]); }
+    return [...seen].map((k) => k.split(',').map(Number));
+  };
+  assert.equal(new Set(g.s.players.map((p) => `${p.x}/${p.z}`)).size, 8);
+  for (const p of g.s.players) { assert.ok(p.z > 1.8 && L.isHall(p.x, p.z) && L.distance(L.collide({ x: p.x, z: p.z }), p) < 0.01); assert.ok(walk([p.x, p.z]).some(([x, z]) => L.distance({ x, z }, L.HOST) < 3), `${p.id} kommt ins Studio`); }
+  assert.ok(L.isHall(g.s.host.x, g.s.host.z) && openDoors(g.s).includes('studio') && !g.s.doors.dressing);
+  for (let i = 0; i < 240; i++) { g.tick(50); const p = g.s.host; if (p.x > 12.6 && p.x < 13.6) continue; assert.ok(L.distance(L.collide({ x: p.x, z: p.z }, 0.25, [], ['studio', 'dressing']), p) < 1e-6, `stößt an bei ${p.x.toFixed(1)}/${p.z.toFixed(1)}`); }
+  assert.ok(!g.s.host.moving && L.distance(g.s.host, L.HOST) < 0.01);
+  while (g.s.pre) g.tick(50);
+  assert.deepEqual([g.s.host.at, g.s.host.x, g.s.host.z], ['desk', L.HOST.x, L.HOST.z]);
+});
+test('Vorlauf: Sind alle bereit und sitzt der Saal, beginnt der Countdown, sonst nach der Zeit', () => {
+  const make = () => { const g = createGame(rng(3), { events: false, pre: true }); g.join('a', 'A'); g.join('b', 'B'); return g; };
+  const g = make(); g.start();
+  assert.ok(g.s.pre && g.s.phase === 'running');
+  g.act('a', 'emote', 1); g.act('b', 'emote', 0); g.act('a', 'cut0'); g.act('a', 'quieter');
+  assert.deepEqual(g.s.pre.ready, ['a'], 'nur Daumen hoch zählt');
+  run(g, 3); g.act('b', 'emote', 1);
+  assert.ok(!g.s.pre.go, 'erst muss der Saal sitzen');
+  while (!g.s.pre.go) g.tick(50);
+  assert.ok(g.s.pre.at < 30_000 && g.s.t === 0);
+  while (g.s.pre) g.tick(50);
+  assert.ok(g.s.t < 100 && g.s.live === 1 && Math.abs(g.s.level) < 0.05 && Math.abs(g.s.rating - 50) < 1);
+  const h = make(); h.start(); run(h, 36.2); assert.ok(h.s.pre.go, 'niemand meldet sich'); run(h, 5.2); assert.equal(h.s.pre, null);
+  const q = make(); q.setPlan({ count: 2, pre: false }); q.start(); assert.equal(q.s.pre, null, 'abgewählt');
 });

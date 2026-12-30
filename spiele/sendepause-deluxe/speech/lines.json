@@ -86,18 +86,18 @@
   ],
   "duck": [
     "Diese Ente ist unser neuer Programmchef. Immer oben auf, und innen ganz hohl.",
-    "Fragt mich die Ente: Warum so angespannt? Sag ich: Du hast gut reden, du musst nur baden gehen. Ich auch, aber live!"
+    "Diese Ente hat mehr Fernseherfahrung als ich. Dreimal Schaumbad, einmal Talkshow, und nie den Text vergessen."
   ],
   "fish": [
     "Darf ich vorstellen: unser Intendant. Der stinkt auch vom Kopf her.",
-    "Meine Frau wollte etwas Glitzerndes zum Hochzeitstag. Jetzt schläft sie bei ihrer Schwester, und ich beim Fisch."
+    "Dieser Fisch hat sich bei uns beworben. Er kann nichts und riecht streng. Ab Montag ist er Abteilungsleiter."
   ],
   "crown": [
     "Endlich eine Krone! Die Krankenkasse wollte sie ja nicht bezahlen.",
     "Verneigt euch vor dem König der Abendunterhaltung! Das Volk hat leider umgeschaltet."
   ],
   "pineapple": [
-    "Außen stachelig, innen süß, und oben stehen die Haare ab. Meine Damen und Herren, mein Passfoto!",
+    "Eine Ananas braucht zwei Jahre, bis sie reif ist. Diese Sendung versucht es schon seit zwölf.",
     "Die einen sagen, sie gehört nicht auf die Pizza. Die anderen sagen, ich gehöre nicht ins Fernsehen."
   ],
   "wrongProp": [
@@ -194,5 +194,248 @@
     "Huch!",
     "Hey!",
     "Hey!"
+  ],
+  "hostShop": [
+    "Und jetzt zu den schönen Dingen des Lebens. Leider haben wir nur diese hier.",
+    "Rufen Sie jetzt an! Oder später. Eigentlich ist immer jemand frei.",
+    "Dieses Produkt hat mein Leben verändert. Seitdem wohne ich allein.",
+    "Nur noch wenige Stück auf Lager. Genau genommen eins.",
+    "Umtausch ist ausgeschlossen. Wir wollen es auch nicht zurück."
+  ],
+  "hostClip": [
+    "Und jetzt ein kurzer Film. Ich gehe so lange etwas trinken.",
+    "Schauen Sie mal, was wir für wenig Geld gedreht haben."
+  ],
+  "clip1": [
+    "Miau Royal. Das Katzenfutter für Genießer.",
+    "Unser Senderchef isst es täglich. Freiwillig.",
+    "Miau Royal. Auch ohne Katze."
+  ],
+  "clip2": [
+    "Fit mit Ziege! Heute: Springen ohne Grund.",
+    "Und jetzt alle rückwärts!",
+    "Wer jetzt liegt, macht alles richtig."
+  ],
+  "clip3": [
+    "Ihr Sender sucht Personal. Dringend.",
+    "Wir bieten ein warmes Arbeitsumfeld.",
+    "Bewerben Sie sich jetzt. Bitte. Schnell."
+  ],
+  "hostQuiz": [
+    "Haben Sie eigentlich Haustiere?",
+    "Wer wartet zu Hause auf Sie?",
+    "Wen füttern Sie jeden Morgen?",
+    "Weswegen waren Sie vor Gericht?",
+    "Was steht in Ihrem Führungszeugnis?",
+    "Wofür haben Sie damals gesessen?",
+    "Wovor haben Sie am meisten Angst?",
+    "Was lässt Sie nachts nicht schlafen?",
+    "Wovor laufen Sie schreiend weg?",
+    "Was essen Sie am liebsten?",
+    "Was kommt bei Ihnen sonntags auf den Tisch?",
+    "Wofür würden Sie nachts aufstehen und kochen?",
+    "Was machen Sie in Ihrer Freizeit?",
+    "Womit verbringen Sie Ihre Wochenenden?",
+    "Was können Sie besser als alle anderen?",
+    "Was weiß Ihre Mutter bis heute nicht?",
+    "Was wollten Sie noch nie im Fernsehen sagen?",
+    "Was verschweigen Sie uns?"
+  ],
+  "hostCall": [
+    "Unser heutiger Gast ist … Moment. Sie da! Ja, genau Sie. Nehmen Sie Platz!",
+    "Begrüßen Sie mit mir einen Gast, der noch nichts davon weiß. Sie da hinten!",
+    "Mein Gast ist heute jemand ganz Besonderes. Nämlich der, der am nächsten steht.",
+    "Der Sessel ist leer, und das macht mich nervös. Sie! Hinsetzen!"
+  ],
+  "hostMissing": [
+    "Er kommt nicht. Gut, dann nehmen wir wieder Frau Krawuttke.",
+    "Niemand will mit mir reden. Außer Frau Krawuttke. Kommen Sie rein!"
+  ],
+  "hostMagic": [
+    "Und jetzt wird gezaubert! Ich sage gleich dazu: Der Hut ist geliehen.",
+    "Unser Gast beherrscht die Magie. Hat er jedenfalls behauptet.",
+    "Schauen Sie genau hin. Oder besser nicht."
+  ],
+  "hostTower": [
+    "Unser Gast baut jetzt einen Turm. Eine Genehmigung haben wir nicht.",
+    "Vier Dinge übereinander! Das ist hier die Königsklasse.",
+    "Wenn das gleich umfällt, war es Kunst."
+  ],
+  "hostJuggle": [
+    "Unser Gast jongliert jetzt. In der ersten Reihe bitte die Köpfe einziehen.",
+    "Drei Dinge in der Luft und kein Plan. Wie bei uns in der Redaktion.",
+    "Er jongliert mit einem Fisch. Dafür zahlen Sie Rundfunkbeitrag."
+  ],
+  "hostSpot": [
+    "Moment mal. Und wer sind Sie?",
+    "Entschuldigung, Sie stehen in meiner Sendung.",
+    "Ach, wir haben noch einen Gast! Zeigen Sie doch mal, was Sie können.",
+    "Sie da! Wenn Sie schon hier stehen, dann machen Sie auch was."
+  ],
+  "hostPraise": [
+    "Großartig! Das war mit Abstand das Beste heute.",
+    "Danke. Jetzt bitte wieder an die Arbeit.",
+    "Das üben wir noch mal. Aber ohne mich."
+  ],
+  "hostChange": [
+    "Wir bauen kurz um. Das ist hier der ehrlichste Teil der Sendung.",
+    "Beachten Sie nicht die Leute mit den Möbeln. Die gehören nicht zu mir.",
+    "Während hinter mir etwas umfällt, erzähle ich Ihnen von früher.",
+    "Gleich geht es weiter. Sobald wir wissen, womit."
+  ],
+  "hostSky": [
+    "Und nun zum Wetter. Es ist draußen, mehr weiß ich nicht.",
+    "Unsere Wetterkarte ist von letzter Woche, aber da war auch Wetter.",
+    "Nehmen Sie einen Schirm mit. Oder lassen Sie es, ich bin nicht Ihre Mutter.",
+    "Alle Angaben ohne Gewähr und ohne Ahnung."
+  ],
+  "hostWeather": [
+    "Und nun nach Wanne-Eickel! Wie sieht es dort aus?",
+    "Wir schalten nach Bad Seltsam. Dort regnet es angeblich von unten.",
+    "Buxtehude, bitte melden! Die Hunde schauen schon nervös nach oben.",
+    "Klein Nirgendwo! Ja, das gibt es. Und Wetter haben sie auch.",
+    "Weiter nach Oberunterberg. Oder Unteroberberg, ich verwechsle das immer.",
+    "Nächster Halt: Castrop-Rauxel. Bitte nehmen Sie die Wäsche rein.",
+    "Bielefeld, meine Damen und Herren. Falls es das gibt, hat es auch Wetter.",
+    "Und nun Sankt Zugluft. Dort trägt selbst der Bürgermeister zwei Schals."
+  ],
+  "hostDesk": [
+    "Willkommen beim Quiz! Die Fragen sind echt, die Antworten auch, nur passen sie nicht zusammen.",
+    "Unsere Kandidaten haben sich nicht vorbereitet. Wir auch nicht.",
+    "Dem Sieger winkt ewiger Ruhm. Er gilt bis Ende der Sendung.",
+    "Vorsagen ist verboten. Ich sage das nur, weil es hier steht."
+  ],
+  "hostContest": [
+    "Was macht der Pförtner um Mitternacht?",
+    "Warum klatscht das Publikum?",
+    "Wie begrüßt man einen Kaktus?",
+    "Was macht eine Gurke beruflich?",
+    "Wer hat den Käse erfunden?",
+    "Was sagt eine Ziege am Telefon?",
+    "Wohin gehen Socken in der Waschmaschine?",
+    "Wie lange dauert ein Moment?",
+    "Was ist das Gegenteil von Suppe?",
+    "Warum trägt der Moderator eine Krawatte?",
+    "Was passiert, wenn man im Fahrstuhl springt?",
+    "Wer wohnt im Kühlschrank und macht das Licht aus?"
+  ],
+  "hostRight": [
+    "Richtig! Ich bin genauso überrascht wie Sie.",
+    "Das stimmt. Sagt jedenfalls meine Karte.",
+    "Korrekt! Und niemand hat vorgesagt. Niemand."
+  ],
+  "hostWrong": [
+    "Falsch. Aber schön, dass wir darüber gesprochen haben.",
+    "Nein. Ich hätte das auch nicht gewusst, aber ich muss ja nicht.",
+    "Leider nein. Die Ziege hätte es gewusst."
+  ],
+  "hostLost": [
+    "Hallo? Ich rede hier. Falls mich jemand filmen möchte.",
+    "Ich sehe drei Kameras, und keine davon sieht mich.",
+    "Ich winke jetzt. Man sieht es nur nicht."
+  ],
+  "hostChef": [
+    "Heute kocht unser Mann aus der Kantine. Er ist freiwillig hier. Fast.",
+    "Applaus für den Koch! Er hat sogar schon mal ein Rezept gesehen."
+  ],
+  "hostCookCall": [
+    "Heute kocht jemand aus der Crew. Die BG schaut kurz weg.",
+    "Wir haben spontan jemanden an den Herd gestellt. Sehr spontan."
+  ],
+  "hostSeller": [
+    "Heute steht jemand Neues am Stand. Die Provision behalte trotzdem ich.",
+    "Begrüßen Sie unsere neue Verkaufskraft! Sie weiß noch nicht, was es gibt."
+  ],
+  "hostFrog": [
+    "Das Wetter macht heute jemand, der eben noch Kabel getragen hat.",
+    "Und nun das Wetter, vorgetragen von jemandem, der davon nichts versteht."
+  ],
+  "hostTaste": [
+    "Ich probiere. Hm. Ich spüre meine Zunge nicht mehr.",
+    "Das ist also Suppe. Man hat mir davon erzählt.",
+    "Man kann das essen. Man muss aber nicht.",
+    "Solide. Schmeckt wie Kantine an einem guten Tag.",
+    "Köstlich! Ich bin verwirrt, und mir schmeckt es.",
+    "Wunderbar! Dafür würde ich sogar selbst abwaschen."
+  ],
+  "hostOut": [
+    "So kann ich nicht arbeiten! Ich gehe jetzt an die frische Luft.",
+    "Dieser Mensch hat an mir gerochen. Ich brauche frische Luft und eine neue Jacke.",
+    "Mir ist schlecht. Das war die Suppe. Machen Sie ohne mich weiter.",
+    "Meine Augenbrauen sind verbrannt! So gehe ich nicht auf Sendung!"
+  ],
+  "hostBack": [
+    "Ich bin wieder da. Von draußen sah es noch schlimmer aus.",
+    "Was war das denn bitte? Da hätte ich ja einen Besen hinstellen können.",
+    "So, ich bin wieder da. Hat jemand etwas gemerkt?",
+    "Danke für die Vertretung. Es war fast erträglich.",
+    "Das war gut. Ein bisschen zu gut. Bitte nie wieder.",
+    "Vielen Dank! Und jetzt runter von meinem Platz, bevor der Chef Sie einstellt."
+  ],
+  "hostStreet": [
+    "Und jetzt fragen wir Leute, die unsere Sendung nicht sehen. Also fast alle.",
+    "Ich bleibe so lange hier am Tisch. Mir ist es draußen zu ehrlich."
+  ],
+  "hostStreetCall": [
+    "Draußen steht jemand von uns mit einem Mikrofon. Bitte nicht weglaufen.",
+    "Jetzt fragen wir die Menschen auf der Straße. Die können sich nicht wehren."
+  ],
+  "hostStreetEnd": [
+    "Zurück im Studio. Hier riecht es besser als draußen. Etwas.",
+    "Danke nach draußen! Schicken Sie die Leute bitte wieder nach Hause."
+  ],
+  "street": [
+    "Nein. Ich wollte nur zum Bus.",
+    "Der Herr mit den Haaren? Furchtbar.",
+    "Mehr Pausen. Und zwar längere.",
+    "Ja, leider. Meine Fernbedienung ist weg.",
+    "Der schuldet mir noch zwanzig Euro.",
+    "Fußball. Oder einfach das Testbild.",
+    "Ist das so was wie Radio?",
+    "Meine Oma findet den süß.",
+    "Mach mal was mit Explosionen, Digga."
+  ],
+  "hostStreetReply": [
+    "Verständlich. Der Bus kommt auch öfter als unsere guten Ideen.",
+    "Gnädige Frau, diese Haare sind echt. Jedenfalls waren sie es einmal.",
+    "Daran arbeiten wir. Nach dieser Sendung kommt eine sehr lange.",
+    "Dann suchen Sie bitte nicht weiter. Wir brauchen jeden Zuschauer.",
+    "Diesen Mann habe ich noch nie gesehen. Und es waren nur fünfzehn.",
+    "Für Fußball fehlt uns das Geld. Das Testbild können Sie haben.",
+    "So ähnlich. Beim Radio müsste ich mich nur nicht kämmen.",
+    "Endlich! Richten Sie ihr aus, ich bin noch zu haben.",
+    "Explosionen haben wir reichlich. Bei uns heißt das Kochsendung."
+  ],
+  "ask": [
+    "Kennen Sie unseren Sender?",
+    "Kennen Sie unseren Sender?",
+    "Kennen Sie unseren Sender?",
+    "Kennen Sie unseren Sender?",
+    "Was halten Sie vom Moderator?",
+    "Was halten Sie vom Moderator?",
+    "Was halten Sie vom Moderator?",
+    "Was halten Sie vom Moderator?",
+    "Was wünschen Sie sich im Programm?",
+    "Was wünschen Sie sich im Programm?",
+    "Was wünschen Sie sich im Programm?",
+    "Was wünschen Sie sich im Programm?"
+  ],
+  "askLady": [
+    "Kennen Sie unseren Sender?",
+    "Was halten Sie vom Moderator?",
+    "Was wünschen Sie sich im Programm?"
+  ],
+  "hostWarm": [
+    "Kommen Sie rein, kommen Sie rein! Es ist für alle Platz. Leider.",
+    "Handys aus, Gesichter an. Gleich schaut uns das halbe Dorf zu.",
+    "Der Notausgang ist hinten links. Bitte erst benutzen, wenn ich fertig bin.",
+    "Wenn das Schild leuchtet, wird geklatscht. Wir üben das einmal. Und bitte!",
+    "Crew, alles bereit? Dann los, bevor der Senderchef aufwacht!"
+  ],
+  "crowdWish": [
+    "Die Ente! Die Ente!",
+    "Den Fisch! Den Fisch!",
+    "Die Krone! Die Krone!",
+    "Ananas! Ananas!"
   ]
 }

@@ -1,5 +1,5 @@
 # Spricht alle fehlenden Sätze aus speech/lines.json mit festen Stimmen: ausgabe/speech/<gruppe>-<n>.wav
-# Vorbild sind stimmen/*.wav, was darin gesagt wird, steht in stimmen/texte.json. Neu sprechen: Datei löschen, SEED ändern.
+# Vorbild sind stimmen/*.wav, was darin gesagt wird, steht in stimmen/texte.json. Neu sprechen: MP3 im Spiel und wav löschen, SEED ändern.
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # /projekt im Container, Repo-Wurzel auf dem Host
 import json, os, sys, time, torch, soundfile as sf
@@ -11,8 +11,9 @@ OUT, VOICES = ROOT + "/tonwerkstatt/ausgabe/speech", ROOT + "/tonwerkstatt/stimm
 CREW = dict(wave="froh", thumbs="froh", bow="froh", offer="froh", facepalm="genervt", help="schreck", push="schreck")  # reihum von den vier Crew-Stimmen, je mit passendem Vorbild (ohne eigenes "genervt" gilt "schreck")
 os.makedirs(OUT, exist_ok=True)
 lines, said = json.load(open(ROOT + "/spiele/sendepause-deluxe/speech/lines.json")), json.load(open(f"{VOICES}/texte.json"))
-jobs = [(f"{pool}-{n}", l["text"] if isinstance(l, dict) else l, "guest" if pool == "guest" else f"crew{(n - 1) % 4 + 1}-{CREW[pool]}" if pool in CREW else "host") for pool, all in lines.items() for n, l in enumerate(all, 1)]
-jobs = [j for j in jobs if not os.path.exists(f"{OUT}/{j[0]}.wav") and (len(sys.argv) < 2 or j[0] in sys.argv[1:] or j[0].split("-")[0] in sys.argv[1:])]
+jobs = [(f"{pool}-{n}", l["text"] if isinstance(l, dict) else l, "guest" if pool in ("guest", "askLady") else f"crew{(n - 1) % 4 + 1}" if pool == "ask" else "werbung" if pool.startswith("clip") else ("passantin", "passant", "teen")[(n - 1) // 3] if pool == "street" else f"crew{(n - 1) % 4 + 1}-{CREW[pool]}" if pool in CREW else "host") for pool, all in lines.items() for n, l in enumerate(all, 1) if pool != "crowdWish"]  # die Rufe aus dem Saal macht chor.py
+done = lambda n: os.path.exists(f"{OUT}/{n}.wav") or os.path.exists(f"{ROOT}/spiele/sendepause-deluxe/speech/{n}.mp3")  # was schon im Spiel ist, bleibt
+jobs = [j for j in jobs if not done(j[0]) and (len(sys.argv) < 2 or j[0] in sys.argv[1:] or j[0].split("-")[0] in sys.argv[1:])]
 jobs.sort(key=lambda j: len(j[1]))  # ähnlich lange zusammen, das spart Rechenzeit
 torch.set_num_threads(12); torch.manual_seed(int(os.environ.get("SEED", 7)))
 model = Qwen3TTSModel.from_pretrained(ROOT + "/models/qwen3-tts-base", device_map=GPU or "cpu", dtype=torch.float16 if GPU else torch.float32)
