@@ -8,6 +8,9 @@ import * as L from './layout.js';
 import { COLORS, PROPS } from './mishaps.js';
 import { segmentAt } from './rundown.js';
 import { EMOTES } from './emotes.js';
+import { BOARD } from './soundboard.js';
+import { memePose } from './memeposes.js';
+import { MOUTH_RATE } from './memes.js';
 import { goat as makeGoat, HAIRS, idle, item, life, mat, pose, mesh, person, rbox, reach, settle, sit, SKINS, walk } from './people.js';
 import { reflections } from './textures.js';
 import { decorate } from './decor.js';
@@ -653,8 +656,14 @@ export function createWorld(canvas) {
     }
     return icons.get(icon);
   };
-  const GESTURES = { ...Object.fromEntries(EMOTES.map((e) => [e.id, e])), offer: { icon: '✋', time: 3 }, five: { icon: '✨', time: 0.8 }, push: { time: 0.4 }, toss: { time: 0.7 }, stumble: { time: 0.6 } };
-  const gestures = new Map(); // Spieler-ID -> { kind, at }
+  const GESTURES = { ...Object.fromEntries(EMOTES.map((e) => [e.id, e])), offer: { icon: '✋', time: 3 }, five: { icon: '✨', time: 0.8 }, push: { time: 0.4 }, toss: { time: 0.7 }, stumble: { time: 0.6 }, laughing: { icon: '😂', time: 2.6 }, slapped: { time: 1.6 } };
+  const gestures = new Map(); // Spieler-ID -> { kind, at, def }
+  // Soundboard-Posen heißen 'meme:<id>' und dauern so lange wie der Ton
+  const gestureOf = (kind, { seconds, cues, mouth } = {}) => {
+    if (!kind.startsWith('meme:')) return GESTURES[kind];
+    const entry = BOARD.find((b) => b.id === kind.slice(5));
+    return entry && { icon: entry.icon, meme: entry.id, cues: cues ?? entry.cues ?? [], mouth, time: Math.max(1.8, Math.min(9.8, (seconds ?? entry.seconds ?? 2.5) + 0.3)) };
+  };
 
   let time = 0, frame = 0, crowdCheer = 0, lastMood = 1, lastNews = 0, hostTurn = 0, shake = 0, power = 1, lastDt = 0, lastChef = null;
   const pressed = {};
@@ -1018,17 +1027,18 @@ export function createWorld(canvas) {
       }
       moveModel(a, x, z, dt, p.yaw + Math.PI);
       const chair = running && onChair(v) === p.id, seated = chair || (running && v.seat === p.id); if (seated) sit(a); a.userData.low = p.low && !seated;
-      const act = gestures.get(p.id), k = act ? time - act.at : 0, gesture = act && k < GESTURES[act.kind].time ? GESTURES[act.kind] : null;
-      pose(a, gesture ? act.kind : null, k);
+      const act = gestures.get(p.id), k = act ? time - act.at : 0, gesture = act && k < act.def.time ? act.def : null;
+      pose(a, gesture && !gesture.meme ? act.kind : null, k);
+      if (gesture?.meme) memePose(a, gesture.meme, k, gesture.time, gesture.cues);
       if (!gesture && !seated && !p.low && !reduced.matches) idle(a, time, Math.max(0, 1 - (a.userData.pace ?? 0) * 2));
       const asks = running && stageNow?.kind === 'outside' && stageNow.rep === p.id && stageNow.phase === 'talk' && stageNow.turn === 'rep';
-      a.userData.mouth.scale.y = gesture && ['dance', 'help', 'stumble', 'five'].includes(act.kind) ? 0.7 : asks ? 0.3 + Math.abs(Math.sin(time * 10)) * 0.6 : 0.2;
+      a.userData.mouth.scale.y = gesture?.meme ? 0.2 + (gesture.mouth?.[Math.floor(k * MOUTH_RATE)] ?? 0) * 0.85 : gesture && ['dance', 'help', 'stumble', 'five'].includes(act.kind) ? 0.7 : asks ? 0.3 + Math.abs(Math.sin(time * 10)) * 0.6 : 0.2;
       if (p.item === 'mic') { const far = stageNow?.mic === 'passer'; if (!gesture) reach(a, 1, 0.1, 1.34, far ? 0.6 : 0.26, { shape: 'grip' }); a.userData.hold.group.position.lerp(v1.set(0.1, 1.36, far ? 0.62 : 0.3), 1 - Math.exp(-12 * dt)); } else if (!gesture && p.item === 'cam') { reach(a, 1, 0.3, 1.42, 0.3, { shape: 'grip' }); reach(a, 0, 0.12, 1.45, 0.36, { shape: 'grip' }); } else a.userData.hold.group.position.set(0.17, 1.02, 0.44);
       if (!gesture && p.item && p.item !== 'mic' && p.item !== 'cam') { reach(a, 1, 0.21, 1.02, 0.4, { shape: 'grip' }); if (p.item === 'extinguisher') reach(a, 0, 0.02, 1.2, 0.36, { shape: 'grip' }); }
       const pushed = running && !gesture && heldBy(v, p.id);
       if (pushed) { const g = sets.groups[pushed.id].position, dx = g.x - a.position.x, dz = g.z - a.position.z; a.rotation.y = turn(a.rotation.y, Math.atan2(dx, dz), 14, dt); for (const i of [0, 1]) reach(a, i, i ? 0.2 : -0.2, 1.02, 0.42, { shape: 'open', twist: 1.2 }); }
       if (!gesture && holder && holder === p.id) for (const i of [0, 1]) reach(a, i, i ? 0.1 : -0.02, 0.98 + i * 0.05, 0.42, { shape: 'fist' });
-      settle(a, dt, `${gesture && act.kind}${p.item}${p.item === 'mic' && stageNow?.mic}${holder === p.id}${seated}${!!pushed}`, !!gesture && ['five', 'push', 'stumble', 'toss'].includes(act.kind));
+      settle(a, dt, `${gesture && act.kind}${p.item}${p.item === 'mic' && stageNow?.mic}${holder === p.id}${seated}${!!pushed}`, !!gesture && (!!gesture.meme || ['five', 'push', 'stumble', 'toss', 'slapped'].includes(act.kind)));
       const crouch = a.userData.crouch = damp(a.userData.crouch ?? 0, p.low && !seated ? 1 : 0, 12, dt), up = a.userData.up = damp(a.userData.up ?? 0, seated ? 0 : p.y ?? 0, 18, dt);
       a.userData.legs.forEach((l, i) => { l.rotation.x -= crouch; a.userData.knees[i].rotation.x += crouch * 2; a.userData.feet[i].rotation.x -= crouch; });
       a.position.y += chair ? -0.2 : seated ? -0.26 : up - 0.84 * (1 - Math.cos(crouch)); // pose setzt position.y in jedem Bild zurück, deshalb darf hier addiert werden
@@ -1076,7 +1086,7 @@ export function createWorld(canvas) {
       else { camera.position.set(3.6 + sway * 0.5, 1.75, -1.1); camera.lookAt(wide ? 3.3 : 5, 1.5, -5.4); }
     }
     const mine = me && !me.lobby && running ? v.players.find((p) => p.id === me.id) : null, my = mine && gestures.get(me.id), myAge = my ? time - my.at : 0;
-    myHands.update(mine ? { ...looks(mine), item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my && myAge < GESTURES[my.kind].time ? my.kind : null, k: myAge, speed: me.speed, stride: me.stride } : null, dt);
+    myHands.update(mine ? { ...looks(mine), item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my && myAge < my.def.time ? my.kind : null, cues: my?.def.cues, k: myAge, speed: me.speed, stride: me.stride } : null, dt);
     if (my?.kind === 'bow' && myAge < 1.8 && !reduced.matches) { const b = Math.sin(myAge / 1.8 * Math.PI); camera.rotation.x -= b * 0.6; camera.position.y -= b * 0.18; } // der Kopf geht mit
     const menu = !me || me.lobby, fov = menu ? 50 : playerFov;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
@@ -1171,7 +1181,7 @@ export function createWorld(canvas) {
   return {
     doorOpen: () => doorWide,
     camera,
-    gesture(id, kind) { if (GESTURES[kind]) gestures.set(id, { kind, at: time }); },
+    gesture(id, kind, more) { const def = gestureOf(kind, more); if (def) gestures.set(id, { kind, at: time, def }); },
     press(name) { pressed[name] = 0.12; myHands.tap(); },
     setFov(f) { playerFov = f; },
     setFinder(box) { finderBox = box; },

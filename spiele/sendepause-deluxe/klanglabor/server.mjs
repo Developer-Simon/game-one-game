@@ -2,12 +2,16 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { BOARD } from '../soundboard.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), folder = path.join(root, 'recordings'), listFile = path.join(folder, 'list.json');
 // Vom Klangmodell erzeugte Vorschläge, siehe tonwerkstatt/ton.sh
 const ideas = path.resolve(root, '../../tonwerkstatt/ausgabe'), IDEA = /^sfx_([a-zA-Z]+)_(\d+)\.wav$/;
 const PORT = Number(process.env.PORT ?? 8090), HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
+// Lokale Erweiterung, liegt nicht im Repo: <lokal>/schnittplatz/server.mjs beantwortet alles unter /schnittplatz/
+const lokal = path.resolve(process.env.LOKAL ?? path.join(root, 'lokal'));
+const extension = await import(pathToFileURL(path.join(lokal, 'schnittplatz', 'server.mjs'))).then((m) => m.default).catch(() => null);
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' };
 const MAX = 20_000_000;
 
@@ -92,12 +96,14 @@ http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       if (req.headers.origin !== url.origin) return send(403, 'text/plain', 'Nur lokal');
+      if (extension && url.pathname.startsWith('/schnittplatz/')) return await extension(req, url, { send, body, board: BOARD });
       const q = url.searchParams;
       const job = queue.then(() => url.pathname === '/veto' ? veto(q.get('line') ?? '', q.get('reason'))
         : url.pathname === '/abnahme' ? approve(q.getAll('line'), q.get('ok') === '1') : change(req, url));
       queue = job.catch(() => {});
       return send(200, TYPES['.json'], JSON.stringify(await job));
     }
+    if (extension && url.pathname.startsWith('/schnittplatz/')) return await extension(req, url, { send, body, board: BOARD });
     if (url.pathname === '/ideas/') return send(200, TYPES['.json'], JSON.stringify(await listIdeas()));
     const idea = url.pathname.match(/^\/ideas\/([^/]+)$/)?.[1];
     if (idea) return IDEA.test(idea) ? send(200, TYPES['.wav'], await fs.readFile(path.join(ideas, idea))) : send(404, 'text/plain', 'Unbekannt');

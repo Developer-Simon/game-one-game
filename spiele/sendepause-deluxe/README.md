@@ -56,6 +56,9 @@ Kein Build-Schritt.
 | `spot.js` | Aus Versehen im Bild: was die Kameras sehen und wen der Moderator holt |
 | `rules.js` | Spielregeln, laufen nur beim Host |
 | `emotes.js` | Emotes auf den Tasten 1 bis 6 |
+| `soundboard.js`, `memes.js`, `boardui.js` | Soundboard: Knöpfe, selbst geladene Sounds, Brett und Ladefenster |
+| `wheel.js` | Kategorien und Zielgeometrie des Emote-Rads |
+| `memeposes.js` | Zu jedem Soundboard-Knopf eine Pose |
 | `layout.js` | Raumplan, Hindernisse, Positionen |
 | `world.js`, `decor.js` | 3D-Studio und Ausstattung |
 | `sets.js` | Kulissen, Requisitenraum und Wettereffekte in 3D |
@@ -75,6 +78,16 @@ Kein Build-Schritt.
 
 WASD laufen, Maus umschauen, E oder Klick benutzen (manches gedrückt halten), Esc Einstellungen.
 1 bis 6 Emotes (Liste mit Q). Schaut man jemanden an: E für High five oder zum Weitergeben, F zum Schubsen.
+Q halten öffnet das Emote-Rad: aus der Mitte in eine Kategorie ziehen, dahinter klappt in Zugrichtung ein Fächer auf, weiterziehen und loslassen. Vor dem Senderchef ist das so unklug wie jedes Emote.
+
+## Soundboard
+
+Die Tondateien gehören nicht zum Spiel. Jeder lädt sie einmal selbst („Sounds laden“ in der Lobby oder im Esc-Menü, alle Dateien auf einmal oder hineinziehen). Der Browser merkt sie sich, übers Netz geht nur, welcher Knopf gedrückt wurde. Eine Datei heißt wie ihr Knopf, etwa `stop-it.mp3`; die Kennungen stehen in `soundboard.js`.
+
+Wem eine Datei fehlt, der hört eine nachgesprochene Fassung in der Stimme der Figur (`speech/board-<id>-<1 bis 4>.mp3`, Texte in `speech/board.json`, erzeugt mit `tonwerkstatt/memes.py` im Ordner darüber).
+
+Der Ordner `lokal/` ist nicht im Git. Er enthält die Originale (`lokal/memes/`), die fertigen Schnipsel zum Teilen (`lokal/schnipsel/`) und den Schnittplatz (`lokal/schnittplatz/`). Liegt er da, bedient `npm run klanglabor` zusätzlich http://localhost:8090/schnittplatz/. Ein Ordner an anderer Stelle geht mit `LOKAL=/pfad npm run klanglabor`.
+
 Ein High five klappt nur, wenn beide kurz nacheinander drücken, und macht beide kurz schneller.
 Leertaste springt, C duckt sich, solange man C gedrückt hält. Im Publikum gibt es einen freien Platz. Wer dort sitzt, fällt dem Senderchef nicht auf.
 Beim Umbau packt E eine Kulisse an und lässt sie wieder los. Zu zweit rollt sie fast doppelt so schnell. Vorher muss der Vorhang vor dem Requisitenraum auf (E am Seil neben dem Tor), danach wieder zu: Ist der offene Raum auf Sendung, kostet das Quote.

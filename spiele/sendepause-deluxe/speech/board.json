@@ -1,0 +1,331 @@
+{
+ "kaufland": {
+  "text": "Hier wird gleich alles geklaut. Gleich... uh... Paoh!",
+  "mood": "froh",
+  "cues": [
+   [
+    2.86
+   ],
+   [
+    3.18
+   ],
+   [
+    3.02
+   ],
+   [
+    3.7
+   ]
+  ]
+ },
+ "geil-gemacht": {
+  "text": "Geil gemacht!",
+  "mood": "froh"
+ },
+ "brotaufstrich": {
+  "text": "Nee! Brotaufstrich?!",
+  "mood": "genervt",
+  "cues": [
+   [
+    0.66
+   ],
+   [
+    0.84
+   ],
+   [
+    0.62
+   ],
+   [
+    0.92
+   ]
+  ]
+ },
+ "man": {
+  "text": "Mann!",
+  "mood": "genervt",
+  "cues": [
+   [
+    0.25
+   ],
+   [
+    0.25
+   ],
+   [
+    0.25
+   ],
+   [
+    0.25
+   ]
+  ]
+ },
+ "hammerschmidt": {
+  "text": "Hammerschmidt!",
+  "mood": "froh"
+ },
+ "stop-it": {
+  "text": "Stop it. Get some help.",
+  "mood": "genervt",
+  "lang": "English",
+  "cues": [
+   [
+    0.72
+   ],
+   [
+    0.68
+   ],
+   [
+    0.72
+   ],
+   [
+    0.72
+   ]
+  ]
+ },
+ "nicht-so-gut-gelaufen": {
+  "text": "Guten Morgen. Das ist ja gestern nicht so gut gelaufen. Aber lass dich dadurch nicht entmutigen.",
+  "mood": "froh",
+  "cues": [
+   [
+    2.94
+   ],
+   [
+    2.82
+   ],
+   [
+    2.96
+   ],
+   [
+    3.24
+   ]
+  ]
+ },
+ "habicht": {
+  "text": "Habicht! Habicht hat zwei H!",
+  "mood": "schreck",
+  "cues": [
+   [
+    0.72,
+    1.54
+   ],
+   [
+    0.78,
+    1.66
+   ],
+   [
+    0.68,
+    1.34
+   ],
+   [
+    0.74,
+    1.42
+   ]
+  ]
+ },
+ "180": {
+  "text": "Alter, ich komm hier mit hundert Sachen, achtzig!",
+  "mood": "schreck"
+ },
+ "in-der-tat": {
+  "text": "In der Tat.",
+  "mood": "froh"
+ },
+ "unfall": {
+  "text": "Und dann machen so, Auto so machen, ich machen so, aber Unfall!",
+  "mood": "schreck"
+ },
+ "combi": {
+  "text": "Was ist denn mit dem Kombi los? Das geht ja wie Sau.",
+  "mood": "schreck",
+  "cues": [
+   [
+    0.38,
+    1.5
+   ],
+   [
+    0.42,
+    1.64
+   ],
+   [
+    0.48,
+    2.04
+   ],
+   [
+    0.52,
+    1.84
+   ]
+  ]
+ },
+ "bauer-hermann": {
+  "text": "Scheiße, doch! Scheiße! Leck mir los!",
+  "mood": "genervt"
+ },
+ "saui": {
+  "text": "Saui, Leute. Leider kein GTA.",
+  "mood": "genervt",
+  "cues": [
+   [
+    1.4
+   ],
+   [
+    1.28
+   ],
+   [
+    1.18
+   ],
+   [
+    1.42
+   ]
+  ]
+ },
+ "leck-mich-doch": {
+  "text": "Leck mich doch am Arsch! Der Moment ist überhaupt nicht gekommen, wo ich dir in die Fresse haue! Was?",
+  "mood": "schreck",
+  "cues": [
+   [
+    1.26
+   ],
+   [
+    1.62
+   ],
+   [
+    1.3
+   ],
+   [
+    1.8
+   ]
+  ]
+ },
+ "du-dumme-sau": {
+  "text": "Das hat er gemacht! Du dumme Sau!",
+  "mood": "genervt"
+ },
+ "wie-alt-bist-du": {
+  "text": "Wie alt bist du denn? Ich bin acht.",
+  "mood": "froh",
+  "cues": [
+   [
+    0.96
+   ],
+   [
+    1.36
+   ],
+   [
+    1.04
+   ],
+   [
+    1.1
+   ]
+  ]
+ },
+ "oryls": {
+  "text": "Wir sind mal wieder Duo-Botlane mit Sheniboy!",
+  "mood": "froh"
+ },
+ "haha-nein": {
+  "text": "Haha. Nein.",
+  "mood": "genervt"
+ },
+ "guck-dir-die-scheisse-an": {
+  "text": "Jetzt komme ich hier hoch, jetzt guck dir die Scheiße an.",
+  "mood": "genervt"
+ },
+ "aufgabenverweigerung": {
+  "text": "Die Leute kommen einfach ihrer Arbeit nicht nach, das ist das Problem.",
+  "mood": "genervt"
+ },
+ "hast-du-n-problem": {
+  "text": "Hast du ein Problem? Geh weiter! Noch ein Problem? Besser ist es.",
+  "mood": "genervt",
+  "cues": [
+   [
+    1.69,
+    2.04
+   ],
+   [
+    2.09,
+    2.44
+   ],
+   [
+    1.65,
+    2.0
+   ],
+   [
+    2.43,
+    2.78
+   ]
+  ]
+ },
+ "forza": {
+  "text": "Das glaube ich dir gerne. So Leute, Forza ist fertig runtergeladen. Wollen wir mal eine Runde starten?",
+  "mood": "froh",
+  "cues": [
+   [
+    1.46
+   ],
+   [
+    1.36
+   ],
+   [
+    1.58
+   ],
+   [
+    1.92
+   ]
+  ]
+ },
+ "here-we-go-again": {
+  "text": "Ah shit, here we go again.",
+  "mood": "genervt",
+  "lang": "English"
+ },
+ "uwe": {
+  "text": "Uwe! Manfred!",
+  "mood": "schreck"
+ },
+ "brennende-schiffe": {
+  "text": "Und ich habe Dinge gesehen, die ihr Menschen nie zuvor gesehen habt. Brennende Schiffe, draußen vor der Schulter des Orion, vor dem Tannhäuser Tor.",
+  "mood": "froh"
+ },
+ "flammkuchen": {
+  "text": "Ah, unterschätzt das man nicht. Auch im Norden isst man Flammkuchen.",
+  "mood": "froh"
+ },
+ "ok-garmin": {
+  "text": "Okay, Garmin, Video speichern.",
+  "mood": "froh"
+ },
+ "das-war-rot": {
+  "text": "Ja, das war rot, gute Frau.",
+  "mood": "genervt"
+ },
+ "knabemalz": {
+  "text": "Erst knackt's, dann knallt's. Knabe Malz!",
+  "mood": "froh",
+  "cues": [
+   [
+    0.22,
+    1.18,
+    1.96
+   ],
+   [
+    0.26,
+    0.94,
+    1.74
+   ],
+   [
+    0.2,
+    1.02,
+    2.02
+   ],
+   [
+    0.3,
+    1.26,
+    2.06
+   ]
+  ]
+ },
+ "half-horse-half-man": {
+  "text": "Half horse, half man! Half horse, half man!",
+  "mood": "froh",
+  "lang": "English"
+ }
+}

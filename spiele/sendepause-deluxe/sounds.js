@@ -167,6 +167,8 @@ export const SOUNDS = {
   lever: (c, o, t) => { noise(c, o, t, { time: 0.16, freq: 900, to: 2200, q: 4, gain: 0.4 }); thump(c, o, t + 0.15, 0.8, 210, 90, 0.12); noise(c, o, t + 0.15, { time: 0.05, freq: 2600, gain: 0.8 }); bell(c, o, t + 0.15, 420, 0.06, 0.3); },
   snip: (c, o, t) => { noise(c, o, t, { time: 0.07, freq: 3500, to: 7500, q: 5, gain: 0.8 }); noise(c, o, t + 0.08, { time: 0.03, freq: 5200, q: 2, gain: 1 }); bell(c, o, t + 0.08, 2900, 0.05, 0.16); },
   pickup: (c, o, t) => { tone(c, o, t, { from: 380, to: 760, time: 0.12, type: 'triangle', gain: 0.25 }); noise(c, o, t, { time: 0.09, freq: 1200, gain: 0.35 }); },
+  slap: (c, o, t) => { noise(c, o, t, { time: 0.045, freq: 2100, q: 0.9, gain: 1.4 }); noise(c, o, t, { time: 0.09, freq: 420, q: 1.2, gain: 0.9 }); },
+  thud: (c, o, t) => { noise(c, o, t, { time: 0.16, freq: 140, to: 80, q: 1.6, gain: 1.6 }); noise(c, o, t, { time: 0.04, freq: 900, q: 0.8, gain: 0.5 }); },
   clap: (c, o, t) => { noise(c, o, t, { time: 0.05, freq: 1250, q: 1.4, gain: 1.3 }); noise(c, o, t + 0.009, { time: 0.07, freq: 1900, q: 0.8, gain: 0.6 }); },
   rattle: (c, o, t) => { for (let i = 0; i < 9; i++) { noise(c, o, t + i * 0.13 + rnd(0, 0.04), { time: 0.05, freq: rnd(700, 1900), q: 6, gain: 0.9 }); tone(c, o, t + i * 0.13, { from: rnd(150, 230), time: 0.05, gain: 0.2, type: 'triangle' }); } },
   spray: (c, o, t) => { noise(c, o, t, { time: 1.4, freq: 5200, to: 2600, q: 0.5, gain: 0.55, attack: 0.04, hold: 0.9 }); noise(c, o, t, { time: 1.4, freq: 600, q: 0.7, gain: 0.3, attack: 0.05, hold: 0.8 }); },
@@ -336,7 +338,7 @@ const applause = (c) => recordings.clap ? buffer(c, 'applause', 9, (d, rate) => 
 const HANDS = { ovation: [1, 8], cheer: [0.65, 3] }; // unter diese Aufnahmen wird geklatscht: Lautstärke, Sekunden
 
 // Die Musik macht Platz: ein wenig für Sprache, deutlich für Hinweise und Einspieler. [Pegel, Sekunden]
-const DUCK = { speech: [0.6], jingle: [0, 1.5], finale: [0, 4], phrase: [0.78, 1.6], guest: [0.78, 1.6], mumble: [0.7, 0.7], rude: [0.35, 0.5], beep: [0.35, 0.5], goat: [0.6, 0.9], squeal: [0.65], inhale: [0.55, 0.6], sneeze: [0.35, 1], ring: [0.35, 1.5], bossStep: [0.4, 0.7], flicker: [0.4, 1], ovation: [0.6, 4], burp: [0.45, 0.8], shout: [0.4, 1], tick: [0.75, 0.3] };
+const DUCK = { meme: [0.35], speech: [0.6], jingle: [0, 1.5], finale: [0, 4], phrase: [0.78, 1.6], guest: [0.78, 1.6], mumble: [0.7, 0.7], rude: [0.35, 0.5], beep: [0.35, 0.5], goat: [0.6, 0.9], squeal: [0.65], inhale: [0.55, 0.6], sneeze: [0.35, 1], ring: [0.35, 1.5], bossStep: [0.4, 0.7], flicker: [0.4, 1], ovation: [0.6, 4], burp: [0.45, 0.8], shout: [0.4, 1], tick: [0.75, 0.3] };
 let duckUntil = 0, duckLevel = 1;
 function makeRoom(name, t, length) {
   const [level, time = length] = DUCK[name] ?? [];
@@ -393,6 +395,25 @@ export function play(name, at, gain = 1) {
   makeRoom(name, t, time || 0.5);
   setTimeout(close, Math.max(9500, time * 1000 + 500));
   return time * 1000;
+}
+
+// ---------- Soundboard: je Spieler nur ein Spruch, ein neuer bricht den alten ab ----------
+const memeVoices = new Map();
+let memeVolume = saved('memes', 80);
+export const getMemeVolume = () => memeVolume;
+export function setMemeVolume(v) { memeVolume = v; localStorage.setItem('memes', v); }
+export function hushMemes() { for (const stop of [...memeVoices.values()]) stop(); }
+export function playMeme(who, buffer, at) {
+  memeVoices.get(who)?.();
+  if (ctx?.state !== 'running' || volume <= 0 || memeVolume <= 0) return;
+  const { out, close } = channel(at, memeVolume / 80), s = ctx.createBufferSource();
+  const stop = () => { s.onended = null; s.stop(); memeVoices.delete(who); setTimeout(close, 2000); };
+  s.buffer = buffer;
+  s.connect(out);
+  s.start();
+  s.onended = stop;
+  memeVoices.set(who, stop);
+  makeRoom('meme', ctx.currentTime, buffer.duration);
 }
 
 // ---------- Gesprochene Texte: speech/lines.json, vorab erzeugt mit tonwerkstatt/ton.sh ----------

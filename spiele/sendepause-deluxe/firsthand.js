@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { makeHand, mat, mesh, moveHand } from './people.js';
 import { metres } from './textures.js';
+import { memeHands } from './memeposes.js';
 
 const UPPER = 0.3, LOWER = 0.27, SHOULDER = [0.19, -0.27, 0.06], PALM = 0.05; // PALM: Handgelenk bis Handmitte
 // p Handmitte, f Richtung der Finger, n Richtung der Handfläche. Für die rechte Hand gedacht, links wird gespiegelt.
@@ -40,8 +41,9 @@ export function createHands(camera) {
     }
   };
 
-  function goals({ target = '', item, goat, offer, gesture, k, hold }) {
+  function goals({ target = '', item, goat, offer, gesture, cues, k, hold }) {
     const wag = Math.sin(k * 10), both = (g) => [g, g], bump = (speed) => Math.sin(Math.min(1, k * speed) * Math.PI);
+    if (gesture?.startsWith('meme:')) return memeHands(gesture.slice(5), k, cues);
     if (gesture === 'wave') return [{ ...RAISED, p: [0.27 + wag * 0.035, -0.08, -0.35], f: [0.05 + wag * 0.32, 1, -0.15] }];
     if (gesture === 'thumbs') return [{ p: [0.13, -0.12 + Math.sin(k * 7) * 0.012, -0.38], f: [-0.45, 0.15, -1], n: [-1, 0, 0.45], shape: 'thumb' }];
     if (gesture === 'dance') return [1, -1].map((d) => { const b = Math.sin(k * 7.5) * d; return { p: [0.21, -0.14 + b * 0.06, -0.36], f: [-0.2, 0.9, -0.5], n: [-1, -0.2, 0.1], shape: b > 0 ? 'point' : 'fist' }; });
@@ -82,7 +84,7 @@ export function createHands(camera) {
       const now = `${state.gesture ?? state.target?.replace(/\d/, '')}${state.item}${state.goat}${state.offer}`;
       if (now !== doing) { doing = now; since = 0; }
       since += dt;
-      const ramp = Math.min(1, since / 0.6), rate = tap ? 26 : FAST.includes(state.gesture) ? 15 : 1.5 + 11.5 * ramp * ramp;
+      const ramp = Math.min(1, since / 0.6), rate = tap ? 26 : FAST.includes(state.gesture) || state.gesture?.startsWith('meme:') ? 15 : 1.5 + 11.5 * ramp * ramp;
       const list = goals(state), k = 1 - Math.exp(-rate * dt), sway = Math.min(1, state.speed / 4) * 0.02;
       arms.forEach((arm, i) => {
         const { side, wrist, fore, upper, shoulder, hand } = arm, g = list[i] ?? REST, step = Math.sin(state.stride * 2.5 + i * Math.PI) * sway;
