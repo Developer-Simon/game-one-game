@@ -1,10 +1,10 @@
 {
-  "name": "sendepause",
+  "name": "spielekiste",
   "private": true,
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test \"spiele/**/*.test.js\"",
     "start": "python3 -m http.server 8080 --bind 127.0.0.1"
   }
 }
