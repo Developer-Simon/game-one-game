@@ -370,7 +370,7 @@ export function createWorld(canvas) {
     let shown = null;
     return (kind) => { if (kind === shown) return; shown = kind; g.clear(); if (kind) g.add(item(kind)); };
   };
-  const myHand = makeHand(camera, 0.19, -0.25, -0.58, 0.62), myHands = createHands(camera), drift = decorate(scene, { board, font });
+  const myHand = makeHand(camera, 0.19, -0.185, -0.43, 0.55), myHands = createHands(camera), drift = decorate(scene, { board, font });
 
   // ---------- Requisitenregal, Sicherungen, Kaffee ----------
   const wood = mat('#a86c3f', { tex: 'grain', roughness: 0.7 });
@@ -522,7 +522,7 @@ export function createWorld(canvas) {
       reach(guest, 0, -0.22 + Math.sin(time * 2.1) * 0.06, 1.14 + Math.sin(time * 2.7) * 0.09, 0.36, { shape: Math.sin(time * 1.3) > 0 ? 'open' : 'pinch', twist: -0.7 });
       reach(guest, 1, 0.22 + Math.cos(time * 1.9) * 0.06, 1.12 + Math.cos(time * 2.4) * 0.1, 0.36, { shape: Math.sin(time * 1.7) > 0 ? 'open' : 'relaxed', twist: -0.7 });
     } else sit(guest);
-    settle(guest, dt);
+    settle(guest, dt, guestTalks);
     life(guest, time, dt);
     const hostTalks = !quiet && (!guestTalks || curse);
     h.mouth.scale.y = hostTalks ? talking : 0.2;
@@ -540,7 +540,7 @@ export function createWorld(canvas) {
       reach(host, 1, 0.26 + Math.sin(time * 2.3) * 0.05, (hostTalks ? 1.24 : 1.08) + Math.cos(time * 2.9) * 0.06, 0.38, { shape: ['open', 'point', 'pinch', 'relaxed'][beat], twist: beat === 0 ? -0.8 : 0 });
     }
     cards.visible = !sneeze && !curse && !quiet;
-    settle(host, dt);
+    settle(host, dt, `${!!sneeze}${!!curse}${quiet}`);
     life(host, time, dt);
     faceMaterial.color.lerp(curse ? ANGRY : CALM, 1 - Math.exp(-4 * dt));
     const text = sneeze ? 'Ha … haa … haaa …' : curse ? 'Verd… also … grrr!' : on('goat') && theGoat.eaten > 0.15 ? 'Äh … ähm … tja …' : on('boss') ? 'Guten Abend, Chef!' : '';
@@ -669,7 +669,7 @@ export function createWorld(canvas) {
       reach(boss, 0, -0.2, 0.92, 0.2, { shape: 'fist', out: 2 });
       reach(boss, 1, 0.13, 1.42 + Math.sin(time * 3) * 0.01, 0.25, { shape: 'pinch' });
     }
-    settle(boss, dt);
+    settle(boss, dt, bossSpeed);
     life(boss, time, dt);
     const open = theBoss?.phase === 'on' || on('goat') || (goat.visible && !theGoat) || (fan.visible && (!theFan || theFan.left > theFan.total - 2500)) || boss.visible;
     door.position.z = damp(door.position.z, open ? 2.27 : 0.75, 6, dt);
@@ -730,7 +730,7 @@ export function createWorld(canvas) {
       a.userData.mouth.scale.y = gesture && ['dance', 'help', 'stumble', 'five'].includes(act.kind) ? 0.7 : 0.2;
       if (!gesture && p.item) { reach(a, 1, 0.21, 1.02, 0.4, { shape: 'grip' }); if (p.item === 'extinguisher') reach(a, 0, 0.02, 1.2, 0.36, { shape: 'grip' }); }
       if (!gesture && holder && holder === p.id) for (const i of [0, 1]) reach(a, i, i ? 0.1 : -0.02, 0.98 + i * 0.05, 0.42, { shape: 'fist' });
-      settle(a, dt);
+      settle(a, dt, `${gesture && act.kind}${p.item}${holder === p.id}`, !!gesture && ['five', 'push', 'stumble'].includes(act.kind));
       life(a, time, dt);
       a.userData.icon.visible = !!gesture?.icon;
       if (gesture?.icon) {
@@ -776,6 +776,7 @@ export function createWorld(canvas) {
     }
     const mine = me && !me.lobby && running ? v.players.find((p) => p.id === me.id) : null, my = mine && gestures.get(me.id), myAge = my ? time - my.at : 0;
     myHands.update(mine ? { ...looks(mine), item: mine.item, goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my && myAge < GESTURES[my.kind].time ? my.kind : null, k: myAge, speed: me.speed, stride: me.stride } : null, dt);
+    if (my?.kind === 'bow' && myAge < 1.8 && !reduced.matches) { const b = Math.sin(myAge / 1.8 * Math.PI); camera.rotation.x -= b * 0.6; camera.position.y -= b * 0.18; } // der Kopf geht mit
     const menu = !me || me.lobby, fov = menu ? 50 : playerFov;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
     for (const c of cams) c.body.parent.visible = !menu;

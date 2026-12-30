@@ -61,7 +61,7 @@ export function bake(group, keep = []) {
 const HANDS = {
   relaxed: [[0.25, 0.35], [0.32, 0.42], [0.4, 0.5], [0.48, 0.55], [0.65, 0.2]],
   flat: [[0.06, 0.08], [0.06, 0.08], [0.08, 0.1], [0.1, 0.12], [0.75, 0.05]],
-  open: [[-0.05, 0.03], [-0.05, 0.03], [-0.05, 0.03], [-0.05, 0.03], [1.1, 0]],
+  open: [[-0.05, 0.03], [-0.05, 0.03], [-0.05, 0.03], [-0.05, 0.03], [0.55, 0.05]],
   fist: [[1.45, 1.6], [1.5, 1.6], [1.5, 1.6], [1.5, 1.6], [0.45, 0.9]],
   thumb: [[1.45, 1.6], [1.5, 1.6], [1.5, 1.6], [1.5, 1.6], [1.6, -0.15]],
   point: [[0, 0.05], [1.4, 1.5], [1.5, 1.5], [1.5, 1.5], [0.45, 0.8]],
@@ -98,12 +98,12 @@ export function makeHand(side, skin, { simple } = {}) {
   return g;
 }
 export function moveHand(hand, dt, time = 0) {
-  const { fingers, shape, side } = hand.userData, goal = HANDS[shape] ?? HANDS.relaxed, k = 1 - Math.exp(-15 * dt);
+  const { fingers, shape, side } = hand.userData, goal = HANDS[shape] ?? HANDS.relaxed, k = 1 - Math.exp(-10 * dt);
   fingers.forEach(([a, b], i) => {
     const idle = shape === 'relaxed' || shape === 'open' ? Math.sin(time * 1.3 + i * 0.8 + side) * 0.06 : 0, [p, q] = goal[i];
     if (i < 4) {
       a.rotation.z += (-side * (p + idle) - a.rotation.z) * k;
-      a.rotation.x += ((shape === 'open' ? (i - 1.5) * 0.13 : 0) - a.rotation.x) * k;
+      a.rotation.x += ((shape === 'open' ? (i - 1.5) * 0.09 : 0) - a.rotation.x) * k;
       b.rotation.z += (-side * (q + idle) - b.rotation.z) * k;
     } else {
       a.rotation.x += (-p - idle - a.rotation.x) * k;
@@ -317,7 +317,7 @@ export function pose(p, kind, k) {
   head.rotation.x = head.rotation.z = p.rotation.x = p.position.y = 0;
   u.mood = 0;
   p.rotation.order = 'YXZ';
-  if (kind === 'wave') { reach(p, 1, 0.42 + wag * 0.09, 1.74, 0.16, { shape: 'open', out: 1.5, fingers: [0.1 + wag * 0.45, 1, 0], palm: FRONT }); head.rotation.z = -0.1; u.mood = 1; }
+  if (kind === 'wave') { reach(p, 1, 0.45 + wag * 0.07, 1.74, 0.16, { shape: 'open', out: 1.5, fingers: [0.1 + wag * 0.45, 1, 0], palm: FRONT }); head.rotation.z = -0.1; u.mood = 1; }
   if (kind === 'thumbs') { reach(p, 1, 0.2, 1.3 + Math.sin(k * 7) * 0.025, 0.42, { shape: 'thumb', fingers: [-0.35, 0, 1], palm: [-1, 0, -0.35] }); head.rotation.x = Math.sin(k * 7) * 0.07; u.mood = 1; }
   if (kind === 'dance') {
     const b = k * 7.5, s = Math.sin(b);
@@ -333,7 +333,7 @@ export function pose(p, kind, k) {
   if (kind === 'help') { // beide Arme rudern in eigenem Takt, seitlich und vor und zurück
     [[k * 10.5, k * 7.3], [k * 8.7 + 2, k * 9.1 + 1.2]].forEach(([a, b], i) => {
       const side = i ? 1 : -1, x = Math.sin(a), z = Math.sin(b);
-      reach(p, i, side * (0.32 + x * 0.13), 1.8 - Math.abs(z) * 0.05, 0.12 + z * 0.2, { shape: 'open', out: 1.5, fingers: [side * x * 0.4, 1, z * 0.5], palm: FRONT });
+      reach(p, i, side * (0.43 + x * 0.07), 1.76 - Math.abs(z) * 0.04, 0.12 + z * 0.17, { shape: 'open', out: 1.8, fingers: [side * (0.15 + x * 0.3), 1, z * 0.4], palm: FRONT });
     });
     head.rotation.z = Math.sin(k * 6) * 0.08; u.mood = -0.7;
   }
@@ -350,9 +350,13 @@ export function pose(p, kind, k) {
   if (kind === 'stumble') { p.rotation.x = -Math.sin(k / 0.6 * Math.PI) * 0.35; for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.5, 1.6 + Math.sin(k * 25 + i * 3) * 0.12, 0.25, { shape: 'open' }); u.mood = -1; }
 }
 
-// Macht aus harten Haltungswechseln weiche Bewegungen. Nach walk/pose/reach aufrufen, wenn die jedes Bild alles neu setzen
-export function settle(p, dt) {
-  const u = p.userData, joints = [...u.arms, ...u.elbows, ...u.wrists, ...u.legs, ...u.knees, u.head, u.rig, u.waist], k = 1 - Math.exp(-17 * dt);
+// Macht aus harten Haltungswechseln weiche Bewegungen. Nach walk/pose/reach aufrufen, wenn die jedes Bild alles neu setzen.
+// Ändert sich key, fährt die Figur sanft in die neue Haltung und folgt ihr danach enger. quick: für schnelle Gesten
+export function settle(p, dt, key = '', quick = false) {
+  const u = p.userData, joints = [...u.arms, ...u.elbows, ...u.wrists, ...u.legs, ...u.knees, u.head, u.rig, u.waist];
+  if (key !== u.key) { u.key = key; u.since = 0; }
+  u.since += dt;
+  const ramp = Math.min(1, u.since / 0.7), k = 1 - Math.exp(-(quick ? 15 : 1 + 12 * ramp * ramp) * dt);
   u.last ??= joints.map((j) => j.quaternion.clone());
   joints.forEach((j, i) => { u.last[i].slerp(j.quaternion, k); j.quaternion.copy(u.last[i]); });
 }
