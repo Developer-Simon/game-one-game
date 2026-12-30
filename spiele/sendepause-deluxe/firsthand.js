@@ -42,7 +42,7 @@ export function createHands(camera) {
     if (gesture === 'thumbs') return [{ p: [0.15, -0.17 + Math.sin(k * 7) * 0.015, -0.5], r: [0.15, 0.45, 0], shape: 'thumb' }];
     if (gesture === 'dance') return [1, -1].map((d) => { const b = Math.sin(k * 7.5) * d; return { p: [0.25, -0.22 + b * 0.12, -0.5], r: [0.7, 0.3, 0.2], shape: b > 0 ? 'point' : 'fist' }; });
     if (gesture === 'facepalm') return [{ p: [0.11, -0.13, -0.27], r: [1.2, 1.35, 0.35], shape: 'open' }];
-    if (gesture === 'help') return both({ p: [0.28 + Math.sin(k * 14) * 0.05, -0.08, -0.55], r: [UP[0], UP[1], Math.sin(k * 14) * 0.3], shape: 'open' });
+    if (gesture === 'help') return [[k * 10.5, k * 7.3], [k * 8.7 + 2, k * 9.1 + 1.2]].map(([a, b]) => ({ p: [0.28 + Math.sin(a) * 0.06, -0.08, -0.55 + Math.sin(b) * 0.1], r: [UP[0] + Math.sin(b) * 0.25, UP[1], Math.sin(a) * 0.3], shape: 'open' }));
     if (gesture === 'offer') return [{ p: [0.18, -0.12, -0.5], r: UP, shape: 'open' }];
     if (gesture === 'five') return [{ p: [0.1, -0.1, -0.5 - bump(4) * 0.2], r: UP, shape: 'open' }];
     if (gesture === 'push') return both({ p: [0.16, -0.18, -0.45 - bump(3) * 0.25], r: UP, shape: 'open' });

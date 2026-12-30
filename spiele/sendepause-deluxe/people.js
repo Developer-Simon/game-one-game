@@ -60,6 +60,7 @@ export function bake(group, keep = []) {
 // Zeigefinger bis kleiner Finger: [Grundgelenk, Mittelgelenk], dazu Daumen: [abspreizen, beugen]
 const HANDS = {
   relaxed: [[0.25, 0.35], [0.32, 0.42], [0.4, 0.5], [0.48, 0.55], [0.65, 0.2]],
+  flat: [[0.06, 0.08], [0.06, 0.08], [0.08, 0.1], [0.1, 0.12], [0.75, 0.05]],
   open: [[-0.05, 0.03], [-0.05, 0.03], [-0.05, 0.03], [-0.05, 0.03], [1.1, 0]],
   fist: [[1.45, 1.6], [1.5, 1.6], [1.5, 1.6], [1.5, 1.6], [0.45, 0.9]],
   thumb: [[1.45, 1.6], [1.5, 1.6], [1.5, 1.6], [1.5, 1.6], [1.6, -0.15]],
@@ -112,6 +113,22 @@ export function moveHand(hand, dt, time = 0) {
   });
 }
 
+// ---------- Schuhe ----------
+// Umriss von oben, Spitze nach vorn. Schuh und Sohle entstehen aus derselben Form.
+const footprint = (inset) => {
+  const w = 0.066 - inset, heel = 0.052 - inset, back = -0.082 + inset, front = 0.172 - inset, f = new THREE.Shape();
+  f.moveTo(0, back);
+  f.bezierCurveTo(heel * 0.9, back, heel, back + 0.03, heel, back + 0.06);
+  f.bezierCurveTo(heel, 0.03, w, 0.05, w, 0.095);
+  f.bezierCurveTo(w, front - 0.02, w * 0.6, front, 0, front);
+  f.bezierCurveTo(-w * 0.6, front, -w, front - 0.02, -w, 0.095);
+  f.bezierCurveTo(-w, 0.05, -heel, 0.03, -heel, back + 0.06);
+  f.bezierCurveTo(-heel, back + 0.03, -heel * 0.9, back, 0, back);
+  return f;
+};
+const shoeTop = () => geo('shoeTop', () => metres(new THREE.ExtrudeGeometry(footprint(0.02), { depth: 0.055, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 5, curveSegments: 10 }).rotateX(Math.PI / 2)));
+const shoeSole = () => geo('shoeSole', () => metres(new THREE.ExtrudeGeometry(footprint(0), { depth: 0.022, bevelEnabled: false, curveSegments: 10 }).rotateX(Math.PI / 2)));
+
 // ---------- Menschen ----------
 export const SKINS = ['#f0bd99', '#e3a47c', '#c98659', '#9a5f3c', '#6f422b', '#f6cdb0'];
 export const HAIRS = ['short', 'curly', 'bun', 'long', 'spiky'];
@@ -132,7 +149,7 @@ function hairdo(head, style, color) {
 export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hair = '#3a2a20', style = 'short', cloth = 'weave', jacket, headset, tie, bald, glasses, shadow = true, simple = false } = {}) {
   const g = new THREE.Group(), rig = new THREE.Group();
   g.add(rig);
-  const top = mat(shirt, { tex: cloth, roughness: 0.88 }), trousers = mat(pants, { tex: 'denim', roughness: 0.9 }), shoe = mat('#23211f', { tex: 'leather', roughness: 0.45 }), sole = mat('#a8a196', { roughness: 0.9 }), flesh = mat(skin, { tex: 'skin', roughness: 0.58 });
+  const top = mat(shirt, { tex: cloth, roughness: 0.88 }), trousers = mat(pants, { tex: 'denim', roughness: 0.9 }), shoe = mat('#23211f', { tex: 'leather', roughness: 0.45 }), sole = mat('#6f665b', { roughness: 0.9 }), flesh = mat(skin, { tex: 'skin', roughness: 0.58 });
   const joint = (x, y, z, parent) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
 
   const knees = [], feet = [], elbows = [], hands = [];
@@ -141,19 +158,20 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
     mesh(capsule(0.097, 0.24), trousers, 0, -0.16, 0, hip);
     mesh(capsule(0.078, 0.24), trousers, 0, -0.15, 0, knee);
     mesh(geo('cuff', () => metres(new THREE.CylinderGeometry(0.082, 0.086, 0.05, 16))), trousers, 0, -0.3, 0, knee);
-    mesh(rbox(0.13, 0.095, 0.25, 0.045), shoe, 0, -0.02, 0.045, foot);
-    mesh(rbox(0.14, 0.03, 0.275, 0.014), sole, 0, -0.064, 0.047, foot);
+    mesh(shoeTop(), shoe, 0, -0.003, 0, foot);
+    mesh(shoeSole(), sole, 0, -0.057, 0, foot);
     bake(knee);
     knees.push(knee); feet.push(foot);
     return hip;
   });
-  const chest = joint(0, 0.8, 0, rig);
+  // Alles über der Hüfte hängt an der Taille, damit sich der Oberkörper allein beugen kann
+  const waist = joint(0, 0.84, 0, rig), upper = joint(0, -0.84, 0, waist), chest = joint(0, 0.8, 0, upper), hips = joint(0, 0.8, 0, rig);
   const torso = mesh(lathe('torso', [[0.001, -0.06], [0.15, -0.04], [0.205, 0.04], [0.2, 0.16], [0.218, 0.3], [0.232, 0.42], [0.2, 0.52], [0.1, 0.575], [0.07, 0.59]]), top, 0, 0, 0, chest);
   torso.scale.z = 0.78;
-  mesh(lathe('pelvis', [[0.001, -0.09], [0.12, -0.08], [0.2, -0.02], [0.213, 0.05], [0.208, 0.075]]), trousers, 0, 0, 0, chest).scale.z = 0.8;
+  mesh(lathe('pelvis', [[0.001, -0.09], [0.12, -0.08], [0.2, -0.02], [0.213, 0.05], [0.208, 0.075]]), trousers, 0, 0, 0, hips).scale.z = 0.8;
   const details = joint(0, 0, 0, chest);
-  const belt = mesh(ring(0.207, 0.017), shoe, 0, 0.075, 0, details); belt.rotation.x = Math.PI / 2; belt.scale.y = 0.8;
-  mesh(rbox(0.05, 0.04, 0.02, 0.008), mat('#d9b24a', { metalness: 0.9, roughness: 0.25 }), 0, 0.075, 0.172, details);
+  const belt = mesh(ring(0.207, 0.017), shoe, 0, 0.06, 0, hips); belt.rotation.x = Math.PI / 2; belt.scale.y = 0.8;
+  mesh(rbox(0.05, 0.04, 0.02, 0.008), mat('#d9b24a', { metalness: 0.9, roughness: 0.25 }), 0, 0.06, 0.172, hips);
   mesh(geo('neck2', () => metres(new THREE.CylinderGeometry(0.068, 0.075, 0.13, 16))), flesh, 0, 0.62, 0, details);
   if (jacket || tie) {
     mesh(rbox(0.12, 0.33, 0.02, 0.01), mat('#f7f4ee', { tex: 'weave' }), 0, 0.37, 0.166, details).rotation.x = 0.02;
@@ -172,7 +190,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   bake(details);
 
   const arms = [-1, 1].map((s) => {
-    const shoulder = joint(s * 0.248, 1.29, 0, rig), elbow = joint(0, -UPPER, 0, shoulder), wrist = joint(0, -0.255, 0, elbow);
+    const shoulder = joint(s * 0.248, 1.29, 0, upper), elbow = joint(0, -UPPER, 0, shoulder), wrist = joint(0, -0.255, 0, elbow);
     mesh(ball(0.071), top, 0, 0, 0, shoulder);
     mesh(capsule(0.061, 0.2), top, 0, -0.14, 0, shoulder);
     mesh(capsule(0.056, 0.15), top, 0, -0.1, 0, elbow);
@@ -189,7 +207,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   });
 
   // Kopf: Das erste Kind ist das Gesicht, dessen Farbe die Welt beim Moderator ändert
-  const head = joint(0, 1.5, 0, rig);
+  const head = joint(0, 1.5, 0, upper);
   const face = mesh(ball(0.2), flesh, 0, 0.12, 0, head); face.scale.set(0.95, 1.08, 0.95);
   const nose = mesh(ball(0.032), flesh, 0, 0.09, 0.197, head); nose.scale.set(0.95, 0.9, 1);
   const extras = joint(0, 0, 0, head);
@@ -226,7 +244,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   bake(extras); bake(head, [face, nose, smile, ...brows]);
   if (shadow) g.traverse((o) => { if (o.isMesh) o.castShadow = !o.material.transparent; });
   g.traverse((o) => { if (o.isMesh) o.receiveShadow = shadow; });
-  g.userData = { rig, chest, legs, knees, feet, arms, elbows, hands, wrists: arms.map((a) => a.userData.wrist), head, face, mouth, nose, torso, eyes, lids, brows, smile, phase: 0, seed: Math.random() * 100, sleepy: 0, mood: 0 };
+  g.userData = { rig, waist, chest, legs, knees, feet, arms, elbows, hands, wrists: arms.map((a) => a.userData.wrist), head, face, mouth, nose, torso, eyes, lids, brows, smile, phase: 0, seed: Math.random() * 100, sleepy: 0, mood: 0 };
   walk(g, 0, 0);
   return g;
 }
@@ -262,34 +280,45 @@ export function walk(p, speed, dt) {
   });
   u.rig.position.set(0, Math.abs(c) * size * 0.05, 0);
   u.rig.rotation.set(size * 0.1, s * size * 0.12, 0);
+  u.waist.rotation.set(0, 0, 0);
 }
 
 // Führt die Hand zu einem Punkt (im Maß der Figur). Rechnet Schulter und Ellbogen aus.
-const A = new THREE.Matrix4(), B = new THREE.Matrix4(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3(), w1 = new THREE.Vector3(), w2 = new THREE.Vector3(), w3 = new THREE.Vector3();
-export function reach(p, i, x, y, z, { shape = 'relaxed', twist = 0, out = 0.6 } = {}) {
+// fingers und palm legen fest, wohin die Finger und die Handfläche zeigen. Ohne sie folgt die Hand dem Unterarm.
+const A = new THREE.Matrix4(), B = new THREE.Matrix4(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3(), w1 = new THREE.Vector3(), w2 = new THREE.Vector3(), w3 = new THREE.Vector3(), aim = new THREE.Vector3(), turned = new THREE.Quaternion();
+export function reach(p, i, x, y, z, { shape = 'relaxed', twist = 0, out = 0.6, fingers, palm } = {}) {
   const u = p.userData, shoulder = u.arms[i], elbow = u.elbows[i], side = i ? 1 : -1;
-  w1.set(x, y, z).sub(shoulder.position);
-  const d = Math.min(UPPER + LOWER - 0.012, Math.max(0.14, w1.length())), bend = Math.PI - Math.acos((UPPER ** 2 + LOWER ** 2 - d * d) / (2 * UPPER * LOWER));
+  const lower = fingers ? 0.255 : LOWER;
+  w1.set(x, y, z);
+  if (fingers) w1.addScaledVector(aim.set(...fingers).normalize(), -0.1); // bis zum Handgelenk statt bis zur Handmitte
+  w1.sub(shoulder.position);
+  const d = Math.min(UPPER + lower - 0.012, Math.max(0.14, w1.length())), bend = Math.PI - Math.acos((UPPER ** 2 + lower ** 2 - d * d) / (2 * UPPER * lower));
   w1.normalize();
-  e1.set(0, -UPPER - LOWER * Math.cos(bend), LOWER * Math.sin(bend)).normalize();
+  e1.set(0, -UPPER - lower * Math.cos(bend), lower * Math.sin(bend)).normalize();
   e2.set(0, -1, 0).addScaledVector(e1, e1.y).normalize();
   w2.set(side * out, -1, -0.35); w2.addScaledVector(w1, -w2.dot(w1)).normalize();
   A.makeBasis(e1, e2, e3.crossVectors(e1, e2));
   B.makeBasis(w1, w2, w3.crossVectors(w1, w2));
   shoulder.quaternion.setFromRotationMatrix(B.multiply(A.transpose()));
   elbow.rotation.set(-bend, 0, 0);
-  u.wrists[i].rotation.set(0, side * twist, 0);
+  if (fingers) {
+    e2.copy(aim).negate();
+    e1.set(...palm).addScaledVector(aim, -aim.dot(e1)).normalize().multiplyScalar(-side);
+    turned.setFromRotationMatrix(B.makeBasis(e1, e2, e3.crossVectors(e1, e2)));
+    u.wrists[i].quaternion.copy(shoulder.quaternion).multiply(elbow.quaternion).invert().multiply(turned);
+  } else u.wrists[i].rotation.set(0, side * twist, 0);
   u.hands[i].userData.shape = shape;
 }
 
 // Emotes und Gesten. k läuft in Sekunden seit Beginn, vorher setzt walk() Arme und Beine
+const FRONT = [0, 0, 1], UPWARD = [0, 1, 0];
 export function pose(p, kind, k) {
   const u = p.userData, { head, rig, legs, knees, hands, elbows } = u, wag = Math.sin(k * 11);
   head.rotation.x = head.rotation.z = p.rotation.x = p.position.y = 0;
   u.mood = 0;
   p.rotation.order = 'YXZ';
-  if (kind === 'wave') { reach(p, 1, 0.44 + wag * 0.1, 1.76, 0.12, { shape: 'open', twist: 1.5, out: 1.5 }); head.rotation.z = -0.1; u.mood = 1; }
-  if (kind === 'thumbs') { reach(p, 1, 0.2, 1.3 + Math.sin(k * 7) * 0.025, 0.42, { shape: 'thumb' }); head.rotation.x = Math.sin(k * 7) * 0.07; u.mood = 1; }
+  if (kind === 'wave') { reach(p, 1, 0.42 + wag * 0.09, 1.74, 0.16, { shape: 'open', out: 1.5, fingers: [0.1 + wag * 0.45, 1, 0], palm: FRONT }); head.rotation.z = -0.1; u.mood = 1; }
+  if (kind === 'thumbs') { reach(p, 1, 0.2, 1.3 + Math.sin(k * 7) * 0.025, 0.42, { shape: 'thumb', fingers: [-0.35, 0, 1], palm: [-1, 0, -0.35] }); head.rotation.x = Math.sin(k * 7) * 0.07; u.mood = 1; }
   if (kind === 'dance') {
     const b = k * 7.5, s = Math.sin(b);
     p.position.y = Math.abs(s) * 0.09;
@@ -299,18 +328,31 @@ export function pose(p, kind, k) {
     rig.rotation.z = Math.sin(b / 2) * 0.12; rig.rotation.y = Math.sin(b / 2) * 0.4;
     head.rotation.z = s * 0.2; u.mood = 1;
   }
-  if (kind === 'facepalm') { reach(p, 1, 0.05, 1.63, 0.235, { shape: 'open', twist: -0.1, out: 1.1 }); head.rotation.x = 0.28; head.rotation.y = Math.sin(k * 5) * 0.12; u.mood = -0.6; } else if (kind) head.rotation.y = 0;
-  if (kind === 'help') { const s = Math.sin(k * 14) * 0.14; reach(p, 0, -0.32 + s, 1.82, 0.08, { shape: 'open', twist: 1.5, out: 1.5 }); reach(p, 1, 0.32 + s, 1.82, 0.08, { shape: 'open', twist: 1.5, out: 1.5 }); u.mood = -0.7; }
-  if (kind === 'bow') { const b = Math.sin(Math.min(1, k / 1.8) * Math.PI); rig.rotation.x = 0; u.chest.rotation.x = 0; p.rotation.x = b * 0.55; reach(p, 1, -0.04, 1.12, 0.25, { shape: 'open' }); reach(p, 0, -0.5, 0.95, -0.15, { shape: 'open' }); u.mood = 1; }
-  if (kind === 'offer') { reach(p, 1, 0.3 + Math.sin(k * 5) * 0.03, 1.74, 0.28, { shape: 'open', twist: 1.5, out: 1.2 }); u.mood = 1; }
-  if (kind === 'five') { const q = Math.min(1, k * 5); reach(p, 1, 0.22, 1.75 - q * 0.15, 0.2 + q * 0.32, { shape: 'open', twist: 1.5, out: 1.2 }); u.mood = 1; }
-  if (kind === 'push') for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.16, 1.3, 0.55, { shape: 'open', twist: 1.5 });
+  if (kind === 'facepalm') { reach(p, 1, 0.015, 1.59, 0.262, { shape: 'flat', out: 1.1, fingers: [-0.55, 0.8, 0.23], palm: [0, 0.27, -1] }); head.rotation.x = 0.28; u.mood = -0.6; }
+  if (kind) head.rotation.y = 0;
+  if (kind === 'help') { // beide Arme rudern in eigenem Takt, seitlich und vor und zurück
+    [[k * 10.5, k * 7.3], [k * 8.7 + 2, k * 9.1 + 1.2]].forEach(([a, b], i) => {
+      const side = i ? 1 : -1, x = Math.sin(a), z = Math.sin(b);
+      reach(p, i, side * (0.32 + x * 0.13), 1.8 - Math.abs(z) * 0.05, 0.12 + z * 0.2, { shape: 'open', out: 1.5, fingers: [side * x * 0.4, 1, z * 0.5], palm: FRONT });
+    });
+    head.rotation.z = Math.sin(k * 6) * 0.08; u.mood = -0.7;
+  }
+  if (kind === 'bow') { // nur der Oberkörper beugt sich, die Beine bleiben stehen
+    const b = Math.sin(Math.min(1, k / 1.8) * Math.PI);
+    u.waist.rotation.x = b * 0.95; head.rotation.x = b * 0.25;
+    reach(p, 1, 0, 1.12, 0.215, { shape: 'flat', fingers: [-1, 0.1, 0], palm: [0, 0, -1] });
+    reach(p, 0, -0.1, 1.02, -0.22, { shape: 'relaxed', out: 1.6 });
+    u.mood = 1;
+  }
+  if (kind === 'offer') { reach(p, 1, 0.3 + Math.sin(k * 5) * 0.03, 1.74, 0.28, { shape: 'open', out: 1.2, fingers: UPWARD, palm: FRONT }); u.mood = 1; }
+  if (kind === 'five') { const q = Math.min(1, k * 5); reach(p, 1, 0.22, 1.7 - q * 0.12, 0.2 + q * 0.27, { shape: 'open', out: 1.2, fingers: UPWARD, palm: FRONT }); u.mood = 1; }
+  if (kind === 'push') for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.16, 1.36, 0.46, { shape: 'open', fingers: UPWARD, palm: FRONT });
   if (kind === 'stumble') { p.rotation.x = -Math.sin(k / 0.6 * Math.PI) * 0.35; for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.5, 1.6 + Math.sin(k * 25 + i * 3) * 0.12, 0.25, { shape: 'open' }); u.mood = -1; }
 }
 
 // Macht aus harten Haltungswechseln weiche Bewegungen. Nach walk/pose/reach aufrufen, wenn die jedes Bild alles neu setzen
 export function settle(p, dt) {
-  const u = p.userData, joints = [...u.arms, ...u.elbows, ...u.wrists, ...u.legs, ...u.knees, u.head, u.rig], k = 1 - Math.exp(-17 * dt);
+  const u = p.userData, joints = [...u.arms, ...u.elbows, ...u.wrists, ...u.legs, ...u.knees, u.head, u.rig, u.waist], k = 1 - Math.exp(-17 * dt);
   u.last ??= joints.map((j) => j.quaternion.clone());
   joints.forEach((j, i) => { u.last[i].slerp(j.quaternion, k); j.quaternion.copy(u.last[i]); });
 }
