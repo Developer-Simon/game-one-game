@@ -75,9 +75,25 @@ test('Niesen: wegschalten rettet, sonst ist die Linse schmutzig', () => {
   for (const cut of [true, false]) {
     const [g, m] = only('sneeze');
     g.act('p0', 'cut' + (cut ? (g.s.facing + 1) % 3 : g.s.facing));
+    assert.equal(gone(g, m), cut, 'nach dem Umschalten niest er sofort');
     while (!gone(g, m)) g.tick(50);
     assert.equal(g.s.news[0].good, cut);
     assert.equal(g.s.cams.some((c) => c.dirty), !cut);
+  }
+});
+
+test('Niesen: umschalten zählt schon beim Anlauf, und wer längst woanders ist, wartet nicht', () => {
+  for (const early of [true, false]) {
+    const g = crew(3, 7, 'normal', false);
+    if (!early) g.act('p0', 'cut' + (g.s.facing + 1) % 3);
+    g.spawn('sneeze');
+    const [m] = g.s.mishaps;
+    g.tick(500);
+    assert.ok(!gone(g, m), 'ohne Umschalten kommt erst der Anlauf');
+    if (early) g.act('p0', 'cut' + (g.s.facing + 1) % 3);
+    else while (m.phase === 'warn') g.tick(50);
+    g.tick(50);
+    assert.ok(gone(g, m) && g.s.news[0].good && !g.s.cams.some((c) => c.dirty));
   }
 });
 

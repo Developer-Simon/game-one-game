@@ -1,0 +1,198 @@
+{
+  "hostHello": [
+    "Guten Abend, meine Damen und Herren! Willkommen bei der Sendung, die niemand bestellt hat.",
+    "Guten Abend und herzlich willkommen! Wir sind live, und das ist leider nicht mehr zu ändern.",
+    "Einen wunderschönen guten Abend! Schön, dass Sie die Fernbedienung nicht gefunden haben."
+  ],
+  "hostIntro": [
+    "Wir haben heute wieder ein volles Programm. Was genau, das erfahre ich gleich mit Ihnen zusammen.",
+    "Unser Studio wurde komplett renoviert. Also, der Stuhl hier ist neu.",
+    "Begrüßen Sie mit mir unser fantastisches Publikum! Die meisten sind sogar freiwillig hier.",
+    "Diese Sendung wird Ihnen präsentiert von niemandem. Wir suchen übrigens noch Sponsoren."
+  ],
+  "hostCook": [
+    "Heute kochen wir eine Suppe. Falls es brennt, gehört das zum Rezept.",
+    "Sie brauchen dafür zwei Zwiebeln, etwas Butter und eine gute Haftpflichtversicherung.",
+    "Jetzt alles kräftig umrühren. Ich mache das hier nur symbolisch.",
+    "Meine Großmutter hat dieses Gericht geliebt. Sie hatte allerdings keinen Geschmackssinn.",
+    "Wenn es so riecht wie hier, haben Sie alles richtig gemacht. Oder Sie sollten lüften.",
+    "Eine Prise Salz dazu. Das war jetzt etwas mehr als eine Prise.",
+    "Zu Hause bitte nicht nachmachen. Im Studio eigentlich auch nicht."
+  ],
+  "hostTalk": [
+    "Unser heutiger Gast ist Frau Krawuttke! Nehmen Sie Platz, der Sessel ist fast trocken. Was machen Sie beruflich?",
+    "Plastikpflanzen, hochinteressant. Ich habe gerade nicht zugehört. Und was sagt Ihr Mann dazu?",
+    "Grüße an Günther und an das Gulasch. Haben Sie für unsere Zuschauer noch einen Pflanzentipp?",
+    "Vielen Dank, das reicht!",
+    "Begrüßen Sie mit mir eine echte Expertin! Frau Krawuttke, erklären Sie uns kurz die Quantenphysik.",
+    "Es ist auch ganz nett hier. Meistens. Also gut, dann reden wir übers Kochen. Was ist Ihr Geheimnis?",
+    "Das tut mir leid für den Arzt. Und was würden Sie an unserer Sendung verbessern?",
+    "Und damit zurück zu mir!",
+    "Mein nächster Gast hält einen Weltrekord! Frau Krawuttke, verraten Sie uns, welchen. Hier steht nur ein Fettfleck.",
+    "Elf Tage! So lange fühlt sich auch diese Sendung an. Und was haben Sie die ganze Zeit gemacht?",
+    "Ein rührendes Bild. Und wie geht es weiter, was ist Ihr nächster großer Rekord?",
+    "Danke! Wir haben leider keine Zeit mehr!"
+  ],
+  "hostFinale": [
+    "Meine Damen und Herren, wir nähern uns dem Ende. Ich habe es auch kaum erwarten können.",
+    "Was für ein Abend! Ich werde meinem Therapeuten davon erzählen.",
+    "Bleiben Sie dran! Nach uns kommt das Testbild, und das ist wirklich gut.",
+    "Ich danke dem ganzen Team. Einige davon haben heute tatsächlich gearbeitet.",
+    "Schalten Sie auch nächste Woche wieder ein, falls es uns dann noch gibt."
+  ],
+  "hostGoat": [
+    "Ich sehe hier gerade eine Ziege. Steht die im Drehbuch?",
+    "Meine Damen und Herren, mein Text wird soeben gegessen."
+  ],
+  "hostFire": [
+    "Keine Sorge, das ist nur die Studiobeleuchtung. Die etwas wärmere.",
+    "Es wird hier vorne gerade sehr gemütlich. Könnte bitte jemand löschen?"
+  ],
+  "hostBlackout": [
+    "Das ist jetzt Absicht. Wir senden heute für Leute mit viel Fantasie.",
+    "Bitte bleiben Sie sitzen. Ich sehe auch nichts."
+  ],
+  "hostFan": [
+    "Sicherheit? Haben wir eigentlich Sicherheit?",
+    "Keine Autogramme während der Sendung! Danach sehr gern."
+  ],
+  "hostProp": [
+    "Und jetzt brauche ich meine Requisite. Irgendwer? Hallo?",
+    "Die folgende Pointe funktioniert nur mit Requisite. Ich kann warten."
+  ],
+  "hostGrumble": [
+    "Also das ist doch. Das kann doch nicht.",
+    "Jetzt reicht es mir aber langsam."
+  ],
+  "hostCurse": [
+    {
+      "text": "Dieses Studio ist eine verdammte Bruchbude!",
+      "bad": "verdammte",
+      "from": 1.42,
+      "to": 2.04
+    },
+    {
+      "text": "Wer hat hier schon wieder den scheiß Käse hingelegt?",
+      "bad": "scheiß",
+      "from": 1.56,
+      "to": 2.0
+    },
+    {
+      "text": "Und nun zum Wetter, das ist auch beschissen.",
+      "bad": "beschissen",
+      "from": 1.92,
+      "to": 2.46
+    }
+  ],
+  "duck": [
+    "Diese Ente ist unser neuer Programmchef. Immer oben auf, und innen ganz hohl.",
+    "Fragt mich die Ente: Warum so angespannt? Sag ich: Du hast gut reden, du musst nur baden gehen. Ich auch, aber live!"
+  ],
+  "fish": [
+    "Darf ich vorstellen: unser Intendant. Der stinkt auch vom Kopf her.",
+    "Meine Frau wollte etwas Glitzerndes zum Hochzeitstag. Jetzt schläft sie bei ihrer Schwester, und ich beim Fisch."
+  ],
+  "crown": [
+    "Endlich eine Krone! Die Krankenkasse wollte sie ja nicht bezahlen.",
+    "Verneigt euch vor dem König der Abendunterhaltung! Das Volk hat leider umgeschaltet."
+  ],
+  "pineapple": [
+    "Außen stachelig, innen süß, und oben stehen die Haare ab. Meine Damen und Herren, mein Passfoto!",
+    "Die einen sagen, sie gehört nicht auf die Pizza. Die anderen sagen, ich gehöre nicht ins Fernsehen."
+  ],
+  "wrongProp": [
+    "Ja, wunderbar. Das ist, äh, auch ein Gegenstand.",
+    "Lachen Sie ruhig. Das war genau so geplant.",
+    "Das passt jetzt gar nicht zum Witz. Aber der Witz war auch nicht gut."
+  ],
+  "noProp": [
+    "Und genau das sehen Sie jetzt nicht. Das war die Pointe.",
+    "Tja. Mit Requisite hätten Sie jetzt gelacht."
+  ],
+  "guest": [
+    "Guten Abend! Ich züchte seit vierzig Jahren Zimmerpflanzen. Dreihundert Stück habe ich schon. Die meisten sind aus Plastik, die gehen nicht so schnell ein.",
+    "Mein Mann sagt gar nichts, der guckt gerade zu. Huhu, Günther! Das Gulasch steht im Kühlschrank. Aber nicht alles auf einmal essen, hörst du?",
+    "Reden müssen Sie mit den Pflanzen, jeden Tag. Meine Orchidee kennt alle meine Geheimnisse. Und Ihre auch, junger Mann, ich habe nämlich im Flur gelauscht.",
+    "Quantenphysik? Nein, nein, ich wollte zur Kochsendung nebenan. Da gibt es Schnittchen. Der junge Mann an der Tür hat gesagt, hier wäre es auch ganz nett.",
+    "Butter! Überall Butter. An die Suppe, an den Kuchen, an die Türscharniere. Mein Arzt sagt, ich soll damit aufhören. Den habe ich überlebt.",
+    "Na, den Moderator! Nichts für ungut. Aber der Herr, der früher hier saß, der hatte so schöne Zähne. Und bei dem hat es auch nie gebrannt.",
+    "Ich habe die längste Warteschleife der Welt überstanden! Elf Tage am Telefon. Am Ende wusste ich gar nicht mehr, warum ich angerufen hatte. Aber die Musik war schön.",
+    "Gestrickt! Einen Schal, vierzehn Meter lang. Den trägt jetzt die ganze Straße. Im Winter müssen wir immer alle gleichzeitig zum Bäcker gehen.",
+    "Das längste Interview im deutschen Fernsehen! Ich habe mir Brote mitgebracht und eine Decke. Also, angefangen hat alles neunzehnhundertvierundfünfzig."
+  ],
+  "hostBridge": [
+    "Wir haben tatsächlich noch Zeit. Das ist mir auch noch nie passiert.",
+    "Während mein Gast den Ausgang sucht: Bleiben Sie unbedingt dran!",
+    "So. Und jetzt tun wir alle so, als wäre das ein gutes Gespräch gewesen."
+  ],
+  "wave": [
+    "Moin!",
+    "Huhu!",
+    "Hey!",
+    "Huhu!",
+    "Servus!",
+    "Hallo!",
+    "Hi!",
+    "Hey!"
+  ],
+  "thumbs": [
+    "Jawoll!",
+    "Super!",
+    "Läuft!",
+    "Klasse!",
+    "Passt!",
+    "Klasse!",
+    "Mega!",
+    "Spitze!"
+  ],
+  "facepalm": [
+    "Oh Mann.",
+    "Oh nein.",
+    "Alter!",
+    "Oh Mann.",
+    "Puh.",
+    "Echt jetzt?",
+    "Echt jetzt?",
+    "Oh nein."
+  ],
+  "help": [
+    "Hilfe!",
+    "Hilfe!",
+    "Hilfe!",
+    "Hilfe!",
+    "Notfall!",
+    "Zu Hilfe!",
+    "Schnell, Hilfe!",
+    "Helft mir doch!"
+  ],
+  "bow": [
+    "Danke!",
+    "Danke!",
+    "Danke!",
+    "Danke!",
+    "Zu gütig!",
+    "Merci!",
+    "Danke, danke!",
+    "Zu gütig!"
+  ],
+  "offer": [
+    "High five!",
+    "High five!",
+    "Na los!",
+    "High five!",
+    "Na komm!",
+    "Komm!",
+    "Flosse, Genosse!",
+    "Flosse, Genosse!"
+  ],
+  "push": [
+    "Oha!",
+    "Hoppla!",
+    "Ey!",
+    "Huch!",
+    "He!",
+    "Huch!",
+    "Hey!",
+    "Hey!"
+  ]
+}

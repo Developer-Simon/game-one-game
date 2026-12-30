@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { createGame } from './rules.js';
-import { LEVELS, MISHAPS, SEGMENTS, SHOW, tuning } from './mishaps.js';
+import { CURSES, LEVELS, MISHAPS, SEGMENTS, SHOW, tuning } from './mishaps.js';
 import * as L from './layout.js';
-import { EMOTES } from './emotes.js';
+import { EMOTES, VOICES } from './emotes.js';
 import { createRoom, joinRoom } from './net.js';
 import { createWorld } from './world.js';
-import { getMusic, getVolume, listen, play, setMusic, setMusicVolume, setVolume, unlock } from './sounds.js';
+import { aimMouth, bleep, getMusic, getVolume, hush, lineOf, listen, LOBBY, play, rewind, say, setMusic, setMusicVolume, setRush, setVolume, shout, unlock } from './sounds.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -96,7 +96,7 @@ function joinGame(name) {
       if (m.t === 'view') { setMessage(''); receive(m.v, m.id); }
       if (m.t === 'full') { setMessage('Die Sendung läuft schon oder die Crew ist voll. Versuch es nach der Runde noch mal.'); $('go').disabled = false; }
     },
-    onLeave: () => { guest = view = null; me.lobby = true; setMusic(null); document.exitPointerLock?.(); $('go').disabled = false; setMessage('Der Host ist weg. Die Sendung ist vorbei.'); showSheets(); },
+    onLeave: () => { guest = view = null; me.lobby = true; hush(); setMusic(null); document.exitPointerLock?.(); $('go').disabled = false; setMessage('Der Host ist weg. Die Sendung ist vorbei.'); showSheets(); },
     onError,
   });
   sendAct = (what, value) => net.send({ t: 'act', what, value });
@@ -115,20 +115,30 @@ function receive(v, id) {
   view = v;
   myId = me.id = id;
   receivedAt = performance.now();
-  const mine = v.players.find((p) => p.id === id);
+  const mine = v.players.find((p) => p.id === id), wish = localStorage.getItem('voice');
+  if (!before && mine && wish !== null && Number(wish) !== mine.voice) setTimeout(() => sendAct('voice', Number(wish))); // die Stimme vom letzten Mal
   if (v.phase === 'running' && before !== 'running') {
     const spawn = L.SPAWNS[v.players.indexOf(mine) % L.SPAWNS.length];
     Object.assign(me, { x: spawn[0], z: spawn[1], yaw: Math.atan2(spawn[0] - L.HOST.x, spawn[1] - L.HOST.z), pitch: 0, lobby: false });
-    laughs = 0; newsSeen = 0; segmentSeen = null; beeped = null;
+    laughs = 0; newsSeen = 0; segmentSeen = null;
     play('jingle');
+    rewind();
+    spoken = {}; remarked.clear(); gossip.clear(); turn = {}; punch = null;
+    pauseTalk(2200);
+    setMusic(0, 2.03); // genau nach dem Jingle
     sendMove({ x: me.x, z: me.z, yaw: me.yaw });
   }
   if (v.phase === 'over' && before === 'running') {
     me.lobby = true;
     document.exitPointerLock?.();
     setMusic(null);
+    setRush(0);
+    hush();
     play(v.rating > 0 ? 'finale' : 'cancelled');
+    if (v.rating > 0) setTimeout(() => play('shout'), 4300);
+    setMusic(LOBBY, 6);
   }
+  if (v.phase === 'lobby') { listen(0, 0, 0, 'studio'); setMusic(LOBBY); }
   if (v.phase !== before || v.phase !== 'running') { renderSheets(mine); showSheets(); }
   if (v.phase === 'running') renderHud();
   for (const e of v.social) if (e.id > socialSeen) { socialSeen = e.id; socialEvent(e); }
@@ -150,10 +160,11 @@ function renderSheets(mine) {
   $('invite').hidden = $('start').hidden = !isHost;
   $('hint').textContent = !isHost ? 'Warte, bis der Host startet.' : view.players.length < 2 ? 'Gedacht ab 2 Leuten. Allein kannst du dich schon mal umsehen.' : '';
   if (mine) {
+    [...$('voices').children].forEach((b, i) => b.setAttribute('aria-pressed', i === mine.voice));
     $('post').textContent = `Deine Aufgabe: ${mine.posts.map((o) => POSTS[o][0]).join(' und ')}`;
     $('postText').textContent = `${mine.posts.map((o) => POSTS[o][1]).join(' ')} Bei Pannen darf jeder überall anpacken.`;
   }
-  for (const box of document.querySelectorAll('.levels')) {
+  for (const box of document.querySelectorAll('.levels:not(#voices)')) {
     box.replaceChildren(...Object.entries(LEVELS).map(([id, l]) => {
       const b = el('button', { type: 'button', disabled: !isHost, onclick: () => chooseLevel(id) }, l.name);
       b.setAttribute('aria-pressed', id === view.difficulty);
@@ -179,7 +190,7 @@ $('rundown').append(...SEGMENTS.map((g, i) => {
   return li;
 }));
 
-let socialSeen = 0, laughs = 0, newsSeen = 0, segmentSeen = null, toastTimer, beeped = null;
+let socialSeen = 0, laughs = 0, newsSeen = 0, segmentSeen = null, toastTimer;
 const hintCards = new Map();
 
 function toast(text, kind = '') {
@@ -189,7 +200,7 @@ function toast(text, kind = '') {
   toastTimer = setTimeout(() => $('toast').classList.remove('shown'), 4500);
 }
 
-const RESULT_SOUNDS = { 'goat-bad': 'burp', 'parcel-bad': 'ring', 'sneeze-bad': 'sneeze', 'applause-good': 'ovation', 'blackout-good': 'powerup' };
+const RESULT_SOUNDS = { 'goat-bad': 'burp', 'parcel-bad': 'ring', 'sneeze-good': 'sneeze', 'sneeze-bad': 'sneeze', 'applause-good': 'ovation', 'blackout-good': 'powerup' };
 function renderHud() {
   const v = view;
   $('rating').textContent = `${Math.round(v.rating)} %`;
@@ -204,7 +215,7 @@ function renderHud() {
     li.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, (v.t - from) / (SEGMENTS[i].until - from)))})`;
   });
   if (segmentSeen !== now && now >= 0) {
-    if (segmentSeen !== null) { play('jingle'); toast(`Jetzt: ${SEGMENTS[now].name}`); }
+    if (segmentSeen !== null) { play('jingle'); setMusic(v.mishaps.some((m) => m.type === 'boss') ? null : now, 2.03); pauseTalk(2200); turn.since = performance.now(); toast(`Jetzt: ${SEGMENTS[now].name}`); }
     segmentSeen = now;
   }
   for (const e of v.news.filter((x) => x.id > newsSeen).reverse()) {
@@ -212,6 +223,10 @@ function renderHud() {
     toast(e.text, e.good ? 'good' : 'bad');
     const special = RESULT_SOUNDS[`${e.type}-${e.good ? 'good' : 'bad'}`];
     if (special) play(special);
+    if (special === 'sneeze') pauseTalk(1200);
+    if (special === 'ovation') setTimeout(() => play('ovation', null, 0.85), 4000); // zweite Welle
+    if (e.item) { punch = { pool: e.type === 'prop' && !e.good ? 'noProp' : e.item, good: e.good }; pauseTalk(400); }
+    if (e.type === 'curse' && e.good && performance.now() - beepedAt > 1500) { play('beep', { x: L.HOST.x, z: L.HOST.z, room: 'studio' }); bleep(); } // ein Kollege hat gepiept
     if (!special || !e.good) setTimeout(() => play(e.good ? 'good' : 'bad'), special ? 700 : 0);
     if (!e.good && e.type !== 'silly') play('gasp', AUDIENCE, 1.2);
   }
@@ -249,7 +264,6 @@ function renderHud() {
 }
 
 // ---------- Miteinander ----------
-const nameOf = (id) => view.players.find((p) => p.id === id)?.name ?? 'Jemand';
 function socialEvent({ type, from, to, dx, dz }) {
   const p = view.players.find((q) => q.id === from), mine = to === myId;
   if (!p) return;
@@ -257,7 +271,9 @@ function socialEvent({ type, from, to, dx, dz }) {
   if (type === 'five') world.gesture(to, 'five');
   if (type === 'push') world.gesture(to, 'stumble');
   const at = view.phase !== 'running' || from === myId || (mine && type !== 'offer') ? null : { x: p.x, z: p.z, room: L.roomOf(p.x, p.z) };
-  play(type === 'give' ? 'pickup' : type, at);
+  // Jeder in der Crew hat seine Stimme und je Emote zwei Rufe. Beim Schubsen meldet sich der Geschubste
+  const speaker = type === 'push' ? view.players.find((q) => q.id === to) ?? p : p, line = lineOf(type, speaker.voice + VOICES.length * Math.floor(Math.random() * 2));
+  if (line) shout(line, at); else play(type === 'give' ? 'pickup' : type, at);
   if (from === myId) said(EMOTES.find((e) => e.id === type)?.icon ?? { offer: '✋', five: '✨' }[type]);
   if (type === 'five' && mine) said('✨');
   if (type === 'offer' && mine) toast(`${p.name} will einen High five. Schau hin und drück E!`);
@@ -282,6 +298,9 @@ function emote(i) {
   sendAct('emote', i);
 }
 $('emoteList').append(...EMOTES.map((e, i) => el('li', {}, el('kbd', {}, i + 1), `${e.icon} ${e.name}`)));
+// Stimme aussuchen, mit Hörprobe. Die Wahl gilt auch beim nächsten Mal
+const pickVoice = (i) => { localStorage.setItem('voice', i); sendAct('voice', i); };
+$('voices').append(...VOICES.map((name, i) => el('button', { type: 'button', onclick: () => { pickVoice(i); const line = lineOf('wave', i); if (line) shout(line); } }, name)));
 $('lobbyEmotes').append(...EMOTES.map((e, i) => el('button', { type: 'button', title: e.name, ariaLabel: e.name, onclick: () => emote(i) }, e.icon)));
 
 // ---------- Steuerung ----------
@@ -316,8 +335,10 @@ addEventListener('blur', () => { keys.clear(); release(); });
 
 $('volume').value = getVolume();
 $('volume').oninput = () => setVolume(Number($('volume').value));
-$('music').value = getMusic();
-$('music').oninput = () => setMusicVolume(Number($('music').value));
+for (const id of ['music', 'lobbyMusic']) {
+  $(id).value = getMusic();
+  $(id).oninput = () => { setMusicVolume(Number($(id).value)); $('music').value = $('lobbyMusic').value = getMusic(); };
+}
 $('fov').value = localStorage.getItem('fov') ?? 62;
 $('fov').oninput = () => { localStorage.setItem('fov', $('fov').value); world.setFov(Number($('fov').value)); };
 world.setFov(Number($('fov').value));
@@ -365,22 +386,23 @@ function press() {
   me.holding = !!target.hold;
   if (target.hold) { holding = { id: target.id, since: performance.now(), time: target.hold * 1000 }; return; }
   world.press(target.id);
-  if (target.id === 'beep') beeped = view.mishaps.find((m) => m.type === 'curse')?.id;
+  if (target.id === 'beep') { beepedAt = performance.now(); bleep(); }
   sendAct(target.id, target.id === 'beep' ? me.curse?.progress ?? 0 : undefined); // Timing lokal gemessen, damit Lag nicht stört
 }
 function release() { holding = null; me.holding = false; $('prompt').classList.remove('down'); }
 
 // ---------- Umgebungsgeräusche ----------
-const nextSound = {};
-const every = (name, ms, now, fn) => { if (now >= (nextSound[name] ?? 0)) { nextSound[name] = now + ms; fn(); } };
+const nextSound = {}, gossip = new Set();
+const every = (name, ms, now, fn) => { if (now >= (nextSound[name] ?? 0)) { nextSound[name] = now + Math.max(ms, fn() || 0); } }; // Aufnahmen dürfen ausreden
 const STUDIO = (p) => ({ ...p, room: 'studio' });
 const AUDIENCE = { x: 5, z: 5.5, room: 'studio' };
 function ambience(now) {
   const find = (type) => view.mishaps.find((m) => m.type === type);
-  const goat = find('goat'), fire = find('fire'), parcel = find('parcel'), boss = find('boss'), curse = me.curse;
+  const goat = find('goat'), fire = find('fire'), parcel = find('parcel'), boss = find('boss');
   const once = (name, m, fn) => { if (nextSound[name] !== m.id) { nextSound[name] = m.id; fn(); } };
   const looks = boss?.phase === 'on', blackout = find('blackout'), fan = find('fan');
   setMusic(boss || blackout?.phase === 'on' ? null : SEGMENTS.findIndex((g) => view.t < g.until));
+  setRush(blackout || boss ? 0 : [0, 0.35, 0.8, 1][Math.min(3, view.mishaps.length)]);
   if (goat) every('goat', goat.phase === 'warn' ? 1700 : 3400, now, () => play('goat', STUDIO(goat), 1.3));
   if (goat?.eaten > 0 && !goat.holder) every('munch', 900, now, () => play('munch', STUDIO(goat)));
   if (fire) every('fire', 400, now, () => play('crackle', STUDIO(L.STOVE), fire.phase === 'warn' ? 0.5 : 1.4));
@@ -390,21 +412,61 @@ function ambience(now) {
   if (looks) { once('door', boss, () => play('door', STUDIO(L.EXIT), 1.3)); every('heart', 850, now, () => play('heartbeat')); }
   if (blackout?.phase === 'warn') once('flicker', blackout, () => play('flicker'));
   if (blackout?.phase === 'on') once('dark', blackout, () => play('powerdown'));
-  if (fan) every('fan', fan.phase === 'warn' ? 1300 : 2100, now, () => play('squeal', fan.phase === 'warn' ? { ...L.EXIT, room: 'flur' } : STUDIO(fan), 1.3));
+  if (fan) every('fan', fan.phase === 'warn' ? 1300 : 2100, now, () => play('squeal', fan.phase === 'warn' ? { ...L.EXIT, room: 'flur' } : STUDIO(fan), 1.3) + 500);
   if (view.mood < 0.25 || find('applause')) every('snore', 2300, now, () => play('snore', AUDIENCE, 1.2));
-  else if (!looks) every('murmur', 1900, now, () => play('murmur', AUDIENCE));
+  else if (view.mood < 0.5 && !looks) every('yawn', 3500, now, () => play('yawn', AUDIENCE, 1.2)); // gleich schlafen sie ein
+  // Getuschelt wird, wenn etwas passiert, das der Saal mitbekommt
+  for (const m of view.mishaps) if (m.phase === 'on' && !['boss', 'camera', 'applause'].includes(m.type) && !gossip.has(m.id)) { gossip.add(m.id); if (!looks) play('murmur', AUDIENCE, 1.4); }
   if (view.mood > 0.97) every('cheer', 3500, now, () => play('cheer', AUDIENCE, 1.3));
-  // Moderator und Gast säuseln in ganzen Sätzen, je nach Pegel lauter oder leiser. Beim Fluchen zählt der Takt.
-  if (looks) return;
-  const loud = 0.85 + view.level * 0.65;
-  if (curse) {
-    const { progress, start, width } = curse, rude = progress > start && progress < start + width;
-    if (rude && beeped !== curse.id) every('rude', 150, now, () => play('rude', STUDIO(L.HOST), 1.2));
-    if (progress < start - 0.1 || progress > start + width) every('talk', 760, now, () => play('mumble', STUDIO(L.HOST), loud));
-  } else if (!find('sneeze')) {
-    const guest = view.speaker === 'guest';
-    every('talk', 2300 + Math.random() * 1100, now, () => play(guest ? 'guest' : 'phrase', STUDIO(guest ? L.GUEST : L.HOST), loud));
+  talk(now, find, looks);
+}
+
+// ---------- Was auf der Bühne gesagt wird ----------
+// Alle Mitspieler zählen gleich mit und hören deshalb dieselben Sätze
+const TOPICS = ['hostIntro', 'hostCook', 'hostBridge', 'hostFinale'], REMARKS = { goat: 'hostGoat', fire: 'hostFire', blackout: 'hostBlackout', fan: 'hostFan', prop: 'hostProp' };
+let spoken = {}, remarked = new Set(), turn = {}, beepedAt = 0, punch = null; // punch = Pointe, die gleich fällt oder gerade läuft
+const next = (pool, start = view.round * 3) => lineOf(pool, start + (spoken[pool] ?? 0));
+const pauseTalk = (ms) => { hush(); nextSound.talk = performance.now() + ms; };
+function talk(now, find, silent) {
+  const curse = find('curse'), guest = view.speaker === 'guest' && !curse && !punch, at = STUDIO(guest ? L.GUEST : L.HOST), loud = 0.85 + view.level * 0.65;
+  if (silent || find('sneeze')) return hush();
+  aimMouth(at, loud);
+  if (curse) return swear(now, curse, at, loud);
+  if (turn.who !== view.speaker) { turn = { who: view.speaker, since: now, n: (turn.n ?? -1) + (view.speaker === 'host') }; if (!punch) pauseTalk(250); }
+  if (now < (nextSound.talk ?? 0)) return;
+  if (punch?.told) return void (punch = null);
+  // Interview: je Sprecherwechsel ein Redebeitrag, Frage und Antwort haben dieselbe Nummer. Je Sendung ein anderes Gespräch
+  const part = SEGMENTS.find((g) => view.t < g.until), size = guest ? 3 : 4;
+  if (part?.guest && !punch && !turn.said) {
+    turn.said = true;
+    const line = turn.n < size && lineOf(guest ? 'guest' : 'hostTalk', view.round * size + turn.n);
+    if (line && now - turn.since < 5000 && view.t + line.buffer.duration * 1000 < part.until) { nextSound.talk = now + say(line, at, loud) + 300; return; }
   }
+  const remark = !guest && !punch && view.mishaps.find((m) => REMARKS[m.type] && m.phase === 'on' && !remarked.has(m.id));
+  const pool = punch ? punch.pool : guest ? 'guest' : remark ? REMARKS[remark.type] : spoken.hostHello ? TOPICS[SEGMENTS.findIndex((g) => view.t < g.until)] : 'hostHello';
+  const line = next(pool, pool === 'hostHello' ? view.round : undefined);
+  if (part?.guest && !punch && line && (turn.n < 3 || view.t + line.buffer.duration * 1000 > part.until)) return; // erst nach dem Gespräch ist Platz für anderes
+  if (remark) remarked.add(remark.id);
+  spoken[pool] = (spoken[pool] ?? 0) + 1;
+  if (punch) {
+    const p = punch, time = line ? say(line, at, loud) : 0;
+    p.told = true;
+    nextSound.talk = now + time + 1800; // Zeit zum Lachen, oder für die peinliche Stille
+    if (p.good) setTimeout(() => { if (punch === p && view.phase === 'running') play('laugh', AUDIENCE, 1.6); }, time + 100);
+    return;
+  }
+  if (!line) { nextSound.talk = now + 2300 + Math.random() * 1100; return void play(guest ? 'guest' : 'phrase', at, loud); }
+  nextSound.talk = now + say(line, at, loud) + 900;
+}
+// Der Fluch: Das schlimme Wort fällt genau dann, wenn der Balken in der Tonkabine rot ist
+function swear(now, m, at, loud) {
+  if (turn.curse !== m.id) { turn.curse = m.id; turn.sworn = turn.grumbled = false; pauseTalk(0); play('rude', at, loud); }
+  if (m.phase !== 'on' || !me.curse || turn.sworn) return;
+  const i = CURSES.findIndex(([start]) => start === m.sentence[0]), line = lineOf('hostCurse', i);
+  if (!line) return void every('talk', 760, now, () => play('mumble', at, loud));
+  const wait = (me.curse.start - me.curse.progress) * m.total - line.from * 1000, grumble = lineOf('hostGrumble', i);
+  if (wait <= 0) { turn.sworn = true; nextSound.talk = now + say(line, at, loud, -wait / 1000) + 900; } // reicht die Zeit nicht, steigt er mitten im Satz ein
+  else if (!turn.grumbled) { turn.grumbled = true; if (grumble && wait > grumble.buffer.duration * 1000 + 150) say(grumble, at, loud); }
 }
 
 // Ruckelt es dauerhaft, schaltet das Spiel einmal selbst auf einfache Grafik um

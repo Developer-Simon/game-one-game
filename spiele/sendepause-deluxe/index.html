@@ -49,6 +49,7 @@
   <section id="lobby" class="sheet glass" hidden>
     <h2>Eure Crew</h2>
     <ul id="crew"></ul>
+    <div class="difficulty"><span class="label">Deine Stimme</span><div id="voices" class="levels" role="group" aria-label="Deine Stimme"></div></div>
     <div id="lobbyEmotes" role="group" aria-label="Emotes"></div>
     <div id="invite">
       <label for="link">Link für die anderen</label>
@@ -56,6 +57,7 @@
       <p class="note">Du hostest, also lass diesen Tab offen.</p>
     </div>
     <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p></div>
+    <div class="settings"><label for="lobbyMusic">Musik</label><input id="lobbyMusic" type="range" min="0" max="100"></div>
     <button id="start" class="primary">Auf Sendung gehen</button>
     <p id="hint" class="note"></p>
   </section>

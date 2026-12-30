@@ -1,6 +1,7 @@
 // Reine Spielregeln: kein Netzwerk, kein 3D. Läuft nur beim Host.
+import { TALK } from './speech/talk.js';
 import { ANYTIME, APPLAUSE_AT, COLORS, CURSES, LEVELS, MISHAPS, PROPS, SEGMENTS, SHOW, SYMBOLS, tuning } from './mishaps.js';
-import { EMOTES } from './emotes.js';
+import { EMOTES, VOICES } from './emotes.js';
 import { CAMS, distance, EXIT, FAN_PATH, GOAT_SPOT, HOST, PARCEL_SPOTS, roomOf, SPAWNS } from './layout.js';
 
 export const MAX_PLAYERS = 8;
@@ -17,7 +18,7 @@ export function createGame(random = Math.random, { events = true } = {}) {
   const pick = (l) => l[Math.floor(random() * l.length)];
   const shuffle = (l) => l.map((x) => [random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   const s = { phase: 'lobby', players: [], round: 0, newspaper: null, difficulty: 'normal', social: [] };
-  let speakIn = 0, failures, points, counter = 0, turnIn, drift, driftIn, wrongFor;
+  let speakIn = 0, part = 0, failures, points, counter = 0, turnIn, drift, driftIn, wrongFor;
   let tune = tuning(1, 'normal'), nextAt, queue, queueOf, lastType, applauded;
 
   const fresh = () => Object.assign(s, {
@@ -32,7 +33,7 @@ export function createGame(random = Math.random, { events = true } = {}) {
     s.players.forEach((p) => { p.posts = []; });
     for (let i = 0; n && i < Math.max(n, 3); i++) s.players[i % n].posts.push(POSTS[(i + s.round) % 3]);
   };
-  const say = (text, good, type, name) => { s.news = [{ id: ++counter, text: name ? `${name} ${text}` : text, good, type }, ...s.news].slice(0, 5); };
+  const say = (text, good, type, name, item) => { s.news = [{ id: ++counter, text: name ? `${name} ${text}` : text, good, type, item }, ...s.news].slice(0, 5); };
   const score = (n) => { s.rating = Math.max(0, Math.min(100, s.rating + n)); };
   const find = (type) => s.mishaps.find((m) => m.type === type);
   const active = (type) => { const m = find(type); return m?.phase === 'on' ? m : undefined; };
@@ -111,7 +112,7 @@ export function createGame(random = Math.random, { events = true } = {}) {
     score(good ? GOOD : BAD * tune.bad);
     if (good && player) points[player.id] = (points[player.id] ?? 0) + 1;
     if (!good) failures.push(def.review);
-    say(good ? def.good : def.bad, good, m.type, m.type === 'boss' && !good ? player?.name : null);
+    say(good ? def.good : def.bad, good, m.type, m.type === 'boss' && !good ? player?.name : null, m.want);
     if (m.type === 'fire') s.players.forEach((p) => { if (p.item === 'extinguisher') p.item = null; });
     if (m.type === 'prop') s.players.forEach((p) => { if (p.item !== 'extinguisher') p.item = null; });
     if (m.type === 'sneeze' && !good) s.cams[s.live].dirty = true;
@@ -144,6 +145,7 @@ export function createGame(random = Math.random, { events = true } = {}) {
       if (d <= move) m.next = (m.next + m.dir + FAN_PATH.length) % FAN_PATH.length;
       else { m.x += dx * move; m.z += dz * move; }
     },
+    sneeze(m) { if (s.live !== s.facing) resolve(m, true); },
     boss(m) {
       if (m.total - m.left < BOSS_GRACE) return;
       m.seen ??= Object.fromEntries(s.players.map((p) => [p.id, { x: p.x, z: p.z }]));
@@ -152,7 +154,6 @@ export function createGame(random = Math.random, { events = true } = {}) {
     },
   };
   const timeout = {
-    sneeze: (m) => resolve(m, s.live !== s.facing),
     boss: (m) => resolve(m, true),
   };
 
@@ -164,9 +165,10 @@ export function createGame(random = Math.random, { events = true } = {}) {
       if (others.length) s.facing = pick(others); // er schaut nur in Kameras, die auf ihn zeigen
       turnIn = (11_000 + random() * 5000) / pace;
     }
-    // Im Interview reden Moderator und Gast abwechselnd
-    if (!SEGMENTS.find((g) => s.t < g.until)?.guest) { s.speaker = 'host'; speakIn = 12_000; }
-    else if ((speakIn -= dt) <= 0 && !find('sneeze') && !find('curse')) { s.speaker = s.speaker === 'host' ? 'guest' : 'host'; speakIn = 10_000 + random() * 4000; }
+    // Im Interview reden Moderator und Gast abwechselnd, jeder so lang wie sein gesprochener Text
+    const talk = TALK[s.round % TALK.length];
+    if (!SEGMENTS.find((g) => s.t < g.until)?.guest) { s.speaker = 'host'; part = 0; speakIn = talk[0] * 1000 + 2600; } // der Jingle geht vor
+    else if ((speakIn -= dt) <= 0 && talk[part + 1] && !find('sneeze') && !find('curse')) { s.speaker = s.speaker === 'host' ? 'guest' : 'host'; speakIn = talk[++part] * 1000 + 600; }
     if ((driftIn -= dt) <= 0) { drift = (random() < 0.5 ? -1 : 1) * (0.05 + random() * 0.03) * pace; driftIn = 6000 + random() * 4000; }
     s.level = Math.max(-1, Math.min(1, s.level + drift * sec));
     s.mood = Math.max(0, s.mood - sec / 42 * pace);
@@ -185,7 +187,8 @@ export function createGame(random = Math.random, { events = true } = {}) {
       if (s.phase === 'running' || s.players.length >= MAX_PLAYERS || s.players.some((p) => p.id === id)) return false;
       const color = PLAYER_COLORS.find((c) => !s.players.some((p) => p.color === c));
       const [x, z] = SPAWNS[PLAYER_COLORS.indexOf(color)];
-      s.players.push({ id, name: String(name ?? '').trim().slice(0, 20) || 'Praktikant', color, x, z, yaw: 0, item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, posts: [] });
+      const voice = Math.max(0, VOICES.findIndex((_, i) => !s.players.some((p) => p.voice === i)));
+      s.players.push({ id, voice, name: String(name ?? '').trim().slice(0, 20) || 'Praktikant', color, x, z, yaw: 0, item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, posts: [] });
       assignPosts();
       return true;
     },
@@ -240,6 +243,7 @@ export function createGame(random = Math.random, { events = true } = {}) {
       const p = s.players.find((q) => q.id === id);
       if (!p || typeof what !== 'string') return;
       const boss = active('boss'), watched = boss && boss.total - boss.left >= BOSS_GRACE;
+      if (what === 'voice') { if (Number.isInteger(value) && VOICES[value]) p.voice = value; return; }
       if (what === 'emote') {
         const emote = Number.isInteger(value) && EMOTES[value];
         if (!emote) return;
@@ -258,7 +262,11 @@ export function createGame(random = Math.random, { events = true } = {}) {
       }
       const [, name, n] = what.match(/^([a-z]+)(\d?)$/) ?? [];
       const i = Number(n);
-      if (name === 'cut' && s.cams[i]) s.live = i;
+      if (name === 'cut' && s.cams[i]) {
+        s.live = i;
+        const m = find('sneeze');
+        if (m && i !== s.facing) resolve(m, true, p); // die Luft ist rein, jetzt muss es raus
+      }
       if (name === 'aim' && s.cams[i]) {
         s.cams[i].aim = s.cams[i].aim === 'host' ? 'guest' : 'host';
         if (s.facing === i) turnIn = Math.min(turnIn, 1500);
@@ -283,7 +291,7 @@ export function createGame(random = Math.random, { events = true } = {}) {
       if (name === 'host') {
         const m = active('prop');
         if (m && p.item === m.want) resolve(m, true, p);
-        else if (m && PROPS.some((x) => x.id === p.item)) { p.item = null; score(-3); say('bringt das Falsche. Der Moderator tut so, als wäre es ein Witz.', false, 'silly', p.name); }
+        else if (m && PROPS.some((x) => x.id === p.item)) { p.item = null; score(-3); say('bringt das Falsche. Der Moderator tut so, als wäre es ein Witz.', false, 'silly', p.name, 'wrongProp'); }
       }
       if (name === 'fuse' && i < 2) {
         const m = active('blackout');

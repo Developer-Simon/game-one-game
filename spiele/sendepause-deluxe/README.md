@@ -22,6 +22,7 @@ Kein Build-Schritt.
 
 - Starten: `npm start`, dann http://localhost:8080 öffnen
 - Regeln testen: `npm test`
+- Klänge aufnehmen und Musik anhören: `npm run klanglabor`, dann http://localhost:8090/klanglabor/ öffnen (braucht Node)
 - Ohne Maussteuerung testen: `?debug` an die Adresse hängen (macht `me`, `world` und `game` in der Konsole verfügbar)
 
 | Datei | Inhalt |
@@ -34,7 +35,11 @@ Kein Build-Schritt.
 | `people.js` | Figuren mit Gelenken, Haltungen, Mimik, Requisiten, Ziege |
 | `firsthand.js` | Die eigenen Hände in der Ich-Perspektive |
 | `textures.js` | Oberflächen wie Stoff, Holz und Fell |
-| `sounds.js` | Geräusche und Musik, im Browser erzeugt. Eigene Aufnahmen lassen sich oben in der Datei eintragen |
+| `sounds.js` | Geräusche, im Browser erzeugt, dazu Mischpult und eigene Aufnahmen |
+| `music.js` | Die Studioband: Instrumente, fünf Stücke als Noten, Jingle und Schlussfanfare |
+| `recordings/` | Eigene Aufnahmen, `list.json` ordnet sie den Klängen zu |
+| `speech/` | Gesprochene Sätze von Moderator und Gast, Texte in `lines.json`. Erzeugt mit `tonwerkstatt/` im Projektordner |
+| `klanglabor/` | Werkzeug zum Anhören und Aufnehmen, für das Spiel nicht nötig |
 | `net.js` | Direktverbindung zum Host über PeerJS |
 | `main.js` | Steuerung, Anzeige, Ablauf |
 

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klanglabor</title>
+<link rel="stylesheet" href="lab.css">
+<script type="module" src="lab.js"></script>
+</head>
+<body>
+<header>
+  <h1>Klanglabor</h1>
+  <button id="mic">Mikrofon einschalten</button>
+  <div id="meter" role="img" aria-label="Pegel"><i></i></div>
+  <label for="style">Stimmfilter</label>
+  <select id="style"><option value="natural">Natürlich</option><option value="strong">Stark, synthetisch</option><option value="none">Ungefiltert</option></select>
+  <button id="unfold">Alles aufklappen</button>
+  <span id="status" role="status">Zum Aufnehmen erst das Mikrofon einschalten.</span>
+</header>
+<main>
+  <details open>
+    <summary><h2>Soundtrack</h2></summary>
+    <div id="songs"></div>
+    <div class="mix">
+      <label for="rush">Hektik <small>steigt im Spiel mit der Zahl der Pannen</small></label><input id="rush" type="range" min="0" max="1" step="0.05" value="0">
+      <label for="music">Musik</label><input id="music" type="range" min="0" max="100">
+      <label for="volume">Gesamt</label><input id="volume" type="range" min="0" max="100">
+    </div>
+    <p id="place"></p>
+  </details>
+  <div id="wishes"></div>
+  <details>
+    <summary><h2>Gesprochene Texte</h2><span id="vetoes" class="count"></span></summary>
+    <p>Passt ein Satz nicht, leg Veto ein: Tonfall, wenn er falsch betont klingt, Verzögert, wenn er zu spät einsetzt oder sich zieht, Verkürzt, wenn er abgehackt ist, Inhalt, wenn der Text nicht passt.</p>
+    <div id="speech"></div>
+  </details>
+  <details>
+    <summary><h2>Alle übrigen Klänge</h2></summary>
+    <p>Diese bleiben vorerst erzeugt. Zum Anhören anklicken.</p>
+    <div id="others"></div>
+  </details>
+</main>
+</body>
+</html>

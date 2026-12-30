@@ -1,7 +1,7 @@
-// Alle Geräusche und die Musik entstehen im Browser.
-// Eigene Aufnahme verwenden: Datei nach recordings/ legen und hier eintragen, z. B. { goat: 'recordings/ziege.mp3' }.
-// Der Name muss in SOUNDS vorkommen. Die Aufnahme ersetzt dann den erzeugten Klang.
-const RECORDINGS = {};
+// Alle Geräusche entstehen im Browser, die Musik spielt die Band in music.js.
+// Eigene Aufnahmen ersetzen den erzeugten Klang. Sie liegen in recordings/, aufnehmen kann man sie im Klanglabor (npm run klanglabor).
+import { createBand, LOBBY, prepare, SONGS, STINGS } from './music.js';
+export { LOBBY };
 
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -131,7 +131,6 @@ function hum(c, out, t, { base, notes, beat = 0.18, gain = 0.4 }) {
 }
 
 const bell = (c, o, t, f, gain = 0.16, time = 0.9) => [[1, 1], [2.01, 0.45], [2.76, 0.28], [5.4, 0.12]].forEach(([k, g]) => tone(c, o, t, { from: f * k, time: time / Math.sqrt(k), gain: gain * g }));
-const brass = (c, o, t, f, time, gain = 0.09) => [-9, 0, 8].forEach((d) => tone(c, o, t, { from: f * 0.985, to: f, bend: 0.05, time, hold: time * 0.6, attack: 0.025, type: 'sawtooth', gain, detune: d, lowpass: 900, lowpassTo: 2600 }));
 const thump = (c, o, t, gain = 0.8, from = 130, to = 42, time = 0.18) => tone(c, o, t, { from, to, time, bend: time * 0.5, gain });
 
 // Klatschende Menge: viele einzelne Hände mit eigener Tonhöhe
@@ -154,8 +153,9 @@ const people = (n, fn) => { for (let i = 0; i < n; i++) fn(i % 2 ? rnd(190, 290)
 
 export const SOUNDS = {
   // Sendung
-  jingle: (c, o, t) => { [[0, 392], [0.14, 523], [0.28, 659]].forEach(([d, f]) => brass(c, o, t + d, f, 0.16)); [523, 659, 784].forEach((f) => brass(c, o, t + 0.44, f, 0.7, 0.06)); bell(c, o, t + 0.44, 1568, 0.12); thump(c, o, t); thump(c, o, t + 0.44); noise(c, o, t + 0.44, { time: 0.9, freq: 7000, type: 'highpass', gain: 0.12 }); },
-  finale: (c, o, t) => { [[0, 392], [0.16, 392], [0.32, 523], [0.48, 659], [0.8, 587], [0.96, 659]].forEach(([d, f]) => brass(c, o, t + d, f, 0.2)); [523, 659, 784, 1047].forEach((f) => brass(c, o, t + 1.2, f, 1.3, 0.055)); thump(c, o, t + 1.2, 1); noise(c, o, t + 1.2, { time: 1.4, freq: 6000, type: 'highpass', gain: 0.16 }); },
+  jingle: STINGS.jingle,
+  finale: STINGS.finale,
+  shout: () => {}, // nur als Aufnahme: die Crew ruft „Sendepause!“
   cancelled: (c, o, t) => { tone(c, o, t, { from: 420, to: 38, time: 1.5, type: 'sawtooth', gain: 0.22, lowpass: 2600, lowpassTo: 200, hold: 0.9 }); thump(c, o, t + 1.35, 1, 90, 30, 0.6); noise(c, o, t + 1.4, { time: 1.2, freq: 5000, q: 0.4, gain: 0.12, hold: 0.8 }); },
   good: (c, o, t) => { bell(c, o, t, 1047); bell(c, o, t + 0.1, 1568); },
   bad: (c, o, t) => [[0, 311, 0.26], [0.3, 294, 0.26], [0.6, 277, 0.26], [0.9, 262, 0.95]].forEach(([d, f, time]) => { tone(c, o, t + d, { from: f, to: time > 0.5 ? f * 0.9 : f, time, hold: time * 0.6, attack: 0.03, type: 'sawtooth', gain: 0.16, lowpass: 500, lowpassTo: 1300 }); tone(c, o, t + d, { from: f / 2, to: time > 0.5 ? f * 0.45 : f / 2, time, hold: time * 0.6, attack: 0.03, type: 'triangle', gain: 0.16 }); }),
@@ -187,6 +187,7 @@ export const SOUNDS = {
   crackle: (c, o, t) => { noise(c, o, t, { time: 0.45, freq: 260, q: 0.6, gain: 0.3, attack: 0.08, hold: 0.25 }); for (let i = 0; i < 6; i++) noise(c, o, t + rnd(0, 0.4), { time: rnd(0.008, 0.03), freq: rnd(1200, 5200), q: 3, gain: rnd(0.3, 0.9) }); },
   bossStep: (c, o, t) => { thump(c, o, t, 1.1, 85, 34, 0.24); noise(c, o, t + 0.03, { time: 0.06, freq: 1500, q: 1, gain: 0.35 }); },
   door: (c, o, t) => { for (let i = 0; i < 26; i++) tone(c, o, t + i * 0.034 + rnd(0, 0.01), { from: 190 + i * 7 + rnd(-8, 8), time: 0.03, type: 'sawtooth', gain: 0.13, lowpass: 1900 }); thump(c, o, t + 0.95, 0.9, 120, 50, 0.2); },
+  yawn: (c, o, t) => people(2, (p, size) => voice(c, o, t + rnd(0, 0.5), { pitch: p * 1.5, to: p * 0.75, time: rnd(1.3, 1.7), vowel: 'a', vowelTo: 'o', gain: 0.18, attack: 0.35, breath: 0.35, size })),
   snore: (c, o, t) => { voice(c, o, t, { pitch: 58, to: 76, time: 0.95, vowel: 'o', vowelTo: 'a', gain: 0.7, attack: 0.2, shake: 24, shakeDepth: 0.95, breath: 0.35, size: 0.8 }); noise(c, o, t + 1.1, { time: 0.7, freq: 2200, to: 700, q: 2.5, gain: 0.22, attack: 0.15 }); },
   flicker: (c, o, t) => { for (let i = 0; i < 7; i++) { const d = rnd(0, 0.8); noise(c, o, t + d, { time: 0.05, freq: 4200, q: 1, gain: 0.5 }); tone(c, o, t + d, { from: 100, time: 0.07, type: 'square', gain: 0.12, lowpass: 900 }); } },
   powerdown: (c, o, t) => { tone(c, o, t, { from: 310, to: 28, time: 1.5, type: 'sawtooth', gain: 0.28, lowpass: 1500, lowpassTo: 90, hold: 0.7 }); thump(c, o, t, 1); },
@@ -195,15 +196,8 @@ export const SOUNDS = {
   quack: (c, o, t) => [0, 0.2].forEach((d) => voice(c, o, t + d, { pitch: 270, to: 200, time: 0.15, vowel: 'ae', gain: 0.8, breath: 0.1, shake: 60, shakeDepth: 0.5 })),
 
   // Miteinander
-  wave: (c, o, t) => hum(c, o, t, { base: 262, notes: [0, 7], beat: 0.19, gain: 0.4 }),
-  thumbs: (c, o, t) => hum(c, o, t, { base: 220, notes: [0, 4, 7], beat: 0.12, gain: 0.4 }),
   dance: (c, o, t) => { for (let i = 0; i < 8; i++) { thump(c, o, t + i * 0.42, 0.5, 125, 48, 0.16); noise(c, o, t + i * 0.42 + 0.21, { time: 0.05, freq: 7500, type: 'highpass', gain: 0.18 }); tone(c, o, t + i * 0.42 + 0.21, { from: hz([57, 60, 64, 62][i % 4]), time: 0.16, type: 'triangle', gain: 0.22 }); } },
-  facepalm: (c, o, t) => { noise(c, o, t, { time: 0.05, freq: 1100, q: 1.2, gain: 0.9 }); hum(c, o, t + 0.2, { base: 175, notes: [3, 0, -5], beat: 0.24, gain: 0.4 }); },
-  help: (c, o, t) => hum(c, o, t, { base: 330, notes: [0, 5, 0, 5, 0, 5], beat: 0.13, gain: 0.5 }),
-  bow: (c, o, t) => [0, 4, 7, 12].forEach((n, i) => bell(c, o, t + i * 0.09, hz(72 + n), 0.09, 0.6)),
-  offer: (c, o, t) => hum(c, o, t, { base: 247, notes: [0, 5], beat: 0.14, gain: 0.4 }),
   five: (c, o, t) => { noise(c, o, t, { time: 0.06, freq: 1300, q: 1, gain: 1.8 }); thump(c, o, t, 0.4, 220, 110, 0.07); [0, 4, 7].forEach((n, i) => bell(c, o, t + 0.05 + i * 0.05, hz(79 + n), 0.1, 0.7)); },
-  push: (c, o, t) => { noise(c, o, t, { time: 0.16, freq: 500, to: 1500, q: 1.2, gain: 0.5, attack: 0.04 }); thump(c, o, t + 0.08, 0.7, 150, 60, 0.13); hum(c, o, t + 0.1, { base: 240, notes: [5, 0], beat: 0.09, gain: 0.35 }); },
   swivel: (c, o, t) => { noise(c, o, t, { time: 0.6, freq: 420, to: 760, q: 3, gain: 0.3, attack: 0.08, hold: 0.3 }); noise(c, o, t + 0.6, { time: 0.02, freq: 2600, gain: 0.5 }); },
 
   // Publikum
@@ -216,11 +210,12 @@ export const SOUNDS = {
 };
 
 // ---------- Mischpult ----------
-let ctx, master, reverb, music, musicTone, recordings = {};
+let ctx, master, reverb, music, musicTone, duck, recordings = {};
 const saved = (key, or) => Number(localStorage.getItem(key) ?? or);
 let volume = saved('volume', 60), musicVolume = saved('music', 35);
 const ear = { x: 0, z: 0, yaw: 0, room: 'studio' };
 
+export const audio = () => ctx;
 export const getVolume = () => volume;
 export function setVolume(v) { volume = v; localStorage.setItem('volume', v); if (master) master.gain.value = v / 100; }
 export const getMusic = () => musicVolume;
@@ -255,74 +250,198 @@ export function unlock() {
   music = ctx.createGain();
   music.gain.value = musicVolume / 100;
   musicTone = ctx.createBiquadFilter();
-  musicTone.frequency.value = 12_000;
-  music.connect(musicTone).connect(master);
-  for (const [name, file] of Object.entries(RECORDINGS)) {
-    fetch(file).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((b) => { recordings[name] = b; }).catch(() => console.warn(`Aufnahme fehlt: ${file}`));
+  musicTone.frequency.value = 16_000;
+  duck = ctx.createGain();
+  music.connect(musicTone).connect(duck).connect(master);
+  prepare(ctx);
+  loadRecordings();
+  loadSpeech();
+}
+
+// recordings/list.json: { "goat": [{ "file": "goat-1.wav", "rate": 1, "gain": 1 }] }. Bei mehreren wird gewürfelt.
+export async function loadRecordings() {
+  const list = await fetch(new URL('recordings/list.json', import.meta.url), { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  const next = {};
+  await Promise.all(Object.entries(list).flatMap(([name, takes]) => takes.map(async (take) => {
+    try {
+      const data = await fetch(new URL(`recordings/${take.file}`, import.meta.url), { cache: 'no-cache' }).then((r) => r.arrayBuffer());
+      (next[name] ??= []).push({ ...take, buffer: await ctx.decodeAudioData(data) });
+    } catch { console.warn(`Aufnahme fehlt: ${take.file}`); }
+  })));
+  recordings = next;
+  applause(ctx); // schon jetzt rechnen, sonst ruckelt es beim ersten Jubel
+}
+
+// Spielt eine Aufnahme und liefert ihre Dauer in Sekunden
+let lastTake = {};
+export function playTake(c, out, t, name, { buffer, rate = 1, gain = 1 }, vary = 0.03) {
+  const s = c.createBufferSource(), g = c.createGain();
+  s.buffer = buffer;
+  s.playbackRate.value = rate * rnd(1 - vary, 1 + vary);
+  g.gain.value = gain;
+  s.connect(g).connect(out);
+  s.start(t);
+  return buffer.duration / s.playbackRate.value;
+}
+function takeOf(name) {
+  const all = recordings[name];
+  let i = Math.floor(Math.random() * all.length);
+  if (all.length > 1 && i === lastTake[name]) i = (i + 1) % all.length; // nie zweimal dieselbe hintereinander
+  lastTake[name] = i;
+  return all[i];
+}
+
+// Klatschender Saal aus den aufgenommenen Klatschern: jeder hat sein eigenes Tempo, seine Tonhöhe und Lautstärke
+const applause = (c) => recordings.clap ? buffer(c, 'applause', 9, (d, rate) => {
+  for (let p = 0; p < 34; p++) {
+    const src = recordings.clap[p % recordings.clap.length].buffer.getChannelData(0), speed = rnd(0.8, 1.25), gap = rnd(0.19, 0.29) * rate, loud = rnd(0.25, 1);
+    for (let at = rnd(0, 0.45) * rate; at < d.length - rate * 0.4; at += gap * rnd(0.92, 1.08)) for (let i = 0, a = Math.floor(at); i * speed < src.length && a + i < d.length; i++) d[a + i] += src[Math.floor(i * speed)] * loud;
   }
+  const level = 0.055 / Math.sqrt(d.reduce((sum, x) => sum + x * x, 0) / d.length);
+  for (let i = 0; i < d.length; i++) d[i] *= level;
+}, 2) : crowd(c, 'ovation', 5.5, 1150, (x) => Math.min(1, x * 12) * Math.min(1, (1 - x) * 2.6));
+const HANDS = { ovation: [1, 8], cheer: [0.65, 3] }; // unter diese Aufnahmen wird geklatscht: Lautstärke, Sekunden
+
+// Die Musik macht Platz: ein wenig für Sprache, deutlich für Hinweise und Einspieler. [Pegel, Sekunden]
+const DUCK = { speech: [0.6], jingle: [0, 1.5], finale: [0, 4], phrase: [0.78, 1.6], guest: [0.78, 1.6], mumble: [0.7, 0.7], rude: [0.35, 0.5], beep: [0.35, 0.5], goat: [0.6, 0.9], squeal: [0.65], inhale: [0.55, 0.6], sneeze: [0.35, 1], ring: [0.35, 1.5], bossStep: [0.4, 0.7], flicker: [0.4, 1], ovation: [0.6, 4], burp: [0.45, 0.8], shout: [0.4, 1], tick: [0.75, 0.3] };
+let duckUntil = 0, duckLevel = 1;
+function makeRoom(name, t, length) {
+  const [level, time = length] = DUCK[name] ?? [];
+  if (level === undefined || (t < duckUntil && level > duckLevel)) return;
+  duckLevel = level;
+  duckUntil = t + time;
+  duck.gain.cancelScheduledValues(t);
+  duck.gain.setTargetAtTime(level, t, 0.04);
+  duck.gain.setTargetAtTime(1, duckUntil, 0.25);
 }
 
 export function listen(x, z, yaw, room) {
   Object.assign(ear, { x, z, yaw, room });
   // Die Studiomusik kommt aus der Halle und klingt nebenan dumpf
-  musicTone?.frequency.setTargetAtTime(room === 'studio' ? 12_000 : 520, ctx.currentTime, 0.12);
+  musicTone?.frequency.setTargetAtTime(room === 'studio' ? 16_000 : 520, ctx.currentTime, 0.12);
 }
 
-// Ohne Ort klingt es direkt am Ohr, mit Ort { x, z, room } nach Entfernung, Richtung und durch die Wand gedämpft
+// Ein Platz im Raum: ohne Ort direkt am Ohr, mit Ort { x, z, room } nach Entfernung, Richtung und durch die Wand gedämpft
+function channel(at, gain) {
+  const out = ctx.createGain(), wet = ctx.createGain(), p = ctx.createStereoPanner(), f = ctx.createBiquadFilter();
+  out.connect(f).connect(p);
+  p.connect(master);
+  p.connect(wet).connect(reverb);
+  const aim = (at, gain, set = (param, v) => param.setTargetAtTime(v, ctx.currentTime, 0.08)) => {
+    const dx = at ? at.x - ear.x : 0, dz = at ? at.z - ear.z : 0, d = Math.hypot(dx, dz), wall = at?.room && at.room !== ear.room;
+    set(out.gain, gain * (wall ? 0.6 : 1) / (1 + d * 0.16));
+    set(wet.gain, at ? Math.min(0.7, 0.16 + d * 0.045) : 0.12);
+    set(p.pan, d < 0.3 ? 0 : 0.8 * (dx * Math.cos(ear.yaw) - dz * Math.sin(ear.yaw)) / d);
+    set(f.frequency, wall ? 650 : at ? Math.max(5000, 17_000 - d * 900) : 20_000);
+  };
+  aim(at, gain, (param, v) => { param.value = v; });
+  return { out, aim, close() { p.disconnect(); wet.disconnect(); } };
+}
+
+let breath = null;
+// Liefert die Dauer in ms, wenn eine Aufnahme läuft, sonst 0
 export function play(name, at, gain = 1) {
-  if (ctx?.state !== 'running' || volume <= 0) return;
-  const out = ctx.createGain(), wet = ctx.createGain();
-  let end = out;
-  wet.gain.value = 0.12;
-  out.gain.value = gain;
-  if (at) {
-    const dx = at.x - ear.x, dz = at.z - ear.z, d = Math.hypot(dx, dz), wall = at.room && at.room !== ear.room;
-    const p = ctx.createStereoPanner(), f = ctx.createBiquadFilter();
-    out.gain.value = gain * (wall ? 0.6 : 1) / (1 + d * 0.16);
-    wet.gain.value = Math.min(0.7, 0.16 + d * 0.045);
-    p.pan.value = d < 0.3 ? 0 : 0.8 * (dx * Math.cos(ear.yaw) - dz * Math.sin(ear.yaw)) / d;
-    f.frequency.value = wall ? 650 : Math.max(5000, 17_000 - d * 900);
-    out.connect(f).connect(p);
-    end = p;
+  if (ctx?.state !== 'running' || volume <= 0) return 0;
+  const { out, close } = channel(at, gain), t = ctx.currentTime + 0.012;
+  let time = 0;
+  if (recordings[name]) time = playTake(ctx, out, t, name, takeOf(name)); else SOUNDS[name]?.(ctx, out, t); // die meisten Emotes gibt es nur gesprochen
+  if (time && HANDS[name]) {
+    const hands = ctx.createGain(), [loud, seconds] = HANDS[name];
+    hands.gain.setValueAtTime(loud, t);
+    hands.gain.setTargetAtTime(0, t + seconds * 0.65, seconds * 0.12); // wird zum Ende dünner
+    hands.connect(out);
+    playBuffer(ctx, hands, t, applause(ctx));
   }
-  end.connect(master);
-  end.connect(wet).connect(reverb);
-  const t = ctx.currentTime + 0.012;
-  if (recordings[name]) playBuffer(ctx, out, t, recordings[name]); else SOUNDS[name](ctx, out, t);
-  setTimeout(() => { end.disconnect(); wet.disconnect(); }, 7000);
+  if (name === 'inhale') breath = out;
+  if (name === 'sneeze') breath?.gain.setTargetAtTime(0, t, 0.02); // der Anlauf bricht ab
+  makeRoom(name, t, time || 0.5);
+  setTimeout(close, Math.max(9500, time * 1000 + 500));
+  return time * 1000;
 }
 
-// ---------- Studiomusik: jeder Teil der Sendung hat seinen eigenen Groove ----------
-const SONGS = [
-  { bpm: 112, chords: [[48, 'M'], [45, 'm'], [53, 'M'], [55, 'M']], bass: 'x..x..x.x..x..x.', stab: '..x...x...x...x.', kick: 'x...x...x...x...' },   // Begrüßung
-  { bpm: 126, chords: [[50, 'm'], [55, 'M'], [48, 'M'], [45, 'm']], bass: 'x.x.x.xxx.x.x.xx', stab: '....x..x....x...', kick: 'x..x..x.x..x..x.' },   // Kochen
-  { bpm: 92, chords: [[53, 'M'], [52, 'm'], [50, 'm'], [48, 'M']], bass: 'x.....x.x...x...', stab: 'x.......x..x....', kick: 'x.......x.x.....' },    // Studiogast
-  { bpm: 134, chords: [[45, 'm'], [53, 'M'], [48, 'M'], [55, 'M']], bass: 'x.xxx.xxx.xxx.xx', stab: 'x..x..x.x..x..x.', kick: 'x...x...x...x...' },  // Finale
-];
-export function musicStep(c, out, song, step, t) {
-  const at = step % 16, [root, kind] = song.chords[Math.floor(step / 16) % 4], third = kind === 'm' ? 3 : 4, beat = 15 / song.bpm;
-  if (song.kick[at] === 'x') thump(c, out, t, 0.75, 125, 44, 0.2);
-  if (at % 8 === 4) { noise(c, out, t, { time: 0.13, freq: 1900, q: 0.6, gain: 0.45 }); tone(c, out, t, { from: 210, to: 150, time: 0.08, gain: 0.2 }); }
-  noise(c, out, t, { time: at % 4 === 2 ? 0.09 : 0.03, freq: 8500, type: 'highpass', gain: at % 2 ? 0.06 : 0.12 });
-  if (song.bass[at] === 'x') { const n = root - 12 + (at === 14 ? 7 : at === 6 ? 12 : 0); tone(c, out, t, { from: hz(n), time: beat * 1.7, type: 'sawtooth', gain: 0.3, lowpass: 700, lowpassTo: 160 }); tone(c, out, t, { from: hz(n), time: beat * 1.7, gain: 0.3 }); }
-  if (song.stab[at] === 'x') [0, third, 7, kind === 'm' ? 10 : 9].forEach((n, i) => tone(c, out, t, { from: hz(root + 12 + n), time: 0.26, type: 'sawtooth', gain: 0.055, detune: i * 5 - 8, lowpass: 2600, lowpassTo: 500 }));
+// ---------- Gesprochene Texte: speech/lines.json, vorab erzeugt mit tonwerkstatt/ton.sh ----------
+let lines = {}, mouth = null;
+async function loadSpeech() {
+  const get = (file) => fetch(new URL(`speech/${file}`, import.meta.url), { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(file); return r; });
+  const all = await get('lines.json').then((r) => r.json()).catch(() => ({}));
+  for (const [pool, list] of Object.entries(all)) list.forEach(async (line, i) => {
+    try { (lines[pool] ??= [])[i] = { ...line, buffer: await ctx.decodeAudioData(await (await get(`${pool}-${i + 1}.mp3`)).arrayBuffer()) }; } catch { console.warn(`Text fehlt: ${pool}-${i + 1}`); }
+  });
 }
-export const SONG_COUNT = SONGS.length;
-export const songAt = (i) => SONGS[i];
+// Satz i aus einer Gruppe (zählt im Kreis), undefined, wenn es ihn nicht gibt
+export const lineOf = (pool, i) => lines[pool]?.[i % lines[pool].length];
+// Auf der Bühne spricht immer nur einer. skip = Anfang überspringen, in Sekunden. Liefert die Dauer in ms
+export function say(line, at, gain, skip = 0) {
+  hush();
+  if (ctx?.state !== 'running') return 0;
+  const { out, aim, close } = channel(at, gain), s = ctx.createBufferSource(), lips = ctx.createGain(), t = ctx.currentTime + 0.012;
+  s.buffer = line.buffer;
+  s.connect(lips).connect(out);
+  s.start(t, skip);
+  s.onended = close;
+  mouth = { s, lips, aim };
+  makeRoom('speech', t, line.buffer.duration - skip);
+  return (line.buffer.duration - skip) * 1000;
+}
+// Zuruf aus der Crew, darf durcheinandergehen
+export function shout(line, at) {
+  if (ctx?.state !== 'running') return;
+  const { out, close } = channel(at, 0.9);
+  playBuffer(ctx, out, ctx.currentTime + 0.012, line.buffer);
+  setTimeout(close, 3500);
+}
+export const aimMouth = (at, gain) => mouth?.aim(at, gain);
+export function hush() {
+  if (!mouth) return;
+  mouth.lips.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+  mouth.s.stop(ctx.currentTime + 0.2);
+  mouth = null;
+}
+// Der Piepton überdeckt, was gerade gesagt wird
+export function bleep(seconds = 0.6) {
+  mouth?.lips.gain.setTargetAtTime(0, ctx.currentTime, 0.005);
+  mouth?.lips.gain.setTargetAtTime(1, ctx.currentTime + seconds, 0.01);
+}
 
-let playing = null, step = 0, nextStep = 0;
-// index = Teil der Sendung, null = Stille
-export function setMusic(index) {
+// ---------- Studiomusik: jeder Teil der Sendung hat sein eigenes Stück ----------
+let playing = null, current = null, nextStep = 0, rush = 0;
+const places = SONGS.map(() => 0); // nach einer Unterbrechung geht es am Taktanfang weiter
+const bandGain = () => (SONGS[playing].level ?? 1) * 0.9;
+
+// index = Stück, null = Stille. wait = Sekunden bis zum Einsatz, etwa bis der Jingle vorbei ist
+export function setMusic(index, wait = 0.15) {
   if (index === playing) return;
   playing = index;
-  step = 0;
-  if (ctx) nextStep = ctx.currentTime + 0.1;
+  if (!ctx) return;
+  const old = current;
+  current = null;
+  if (old) {
+    old.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+    setTimeout(() => { old.gain.disconnect(); old.wet.disconnect(); }, 900);
+  }
+  if (index === null) return;
+  const gain = ctx.createGain(), room = ctx.createGain(), wet = createReverb(ctx);
+  gain.gain.value = bandGain();
+  gain.connect(music);
+  room.connect(wet).connect(gain);
+  current = { gain, wet, band: createBand(ctx, gain, room) };
+  current.band.rush(rush);
+  places[index] = Math.floor(places[index] / 16) * 16;
+  nextStep = ctx.currentTime + wait;
 }
+// Alle Stücke wieder von vorn, zu Beginn einer Sendung
+export const rewind = () => places.fill(0);
+export const songPlace = () => (playing === null ? 0 : places[playing]);
+// 0 = ruhig, 1 = Hektik: Schlagwerk und Clavinet steigen ein
+export function setRush(x) { if (x === rush) return; rush = x; current?.band.rush(x); }
+
 setInterval(() => {
-  if (playing === null || ctx?.state !== 'running' || musicVolume <= 0) return;
+  if (!current || ctx.state !== 'running') return;
   if (nextStep < ctx.currentTime) nextStep = ctx.currentTime + 0.05; // nach einer Pause nicht alles nachholen
-  while (nextStep < ctx.currentTime + 0.25) {
-    musicStep(ctx, music, SONGS[playing], step++, nextStep);
+  const ahead = document.hidden ? 1.6 : 0.3; // im Hintergrund weckt der Browser uns nur einmal pro Sekunde
+  while (nextStep < ctx.currentTime + ahead) {
+    if (musicVolume > 0) current.band.step(SONGS[playing], places[playing], nextStep);
+    places[playing]++;
     nextStep += 15 / SONGS[playing].bpm;
   }
 }, 80);

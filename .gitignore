@@ -3,3 +3,7 @@ node_modules/
 # Ausgangsmaterial, gehört nicht zur Kiste
 /studio3d/
 /oneshot/
+# Modelle zum Erzeugen von Klängen, nur lokal
+/models/
+/tonwerkstatt/ausgabe/
+/tonwerkstatt/umgebung/

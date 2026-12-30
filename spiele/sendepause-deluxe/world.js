@@ -284,11 +284,13 @@ export function createWorld(canvas) {
   const noise = board(96, 54, (c, W, HH) => { const d = c.createImageData(W, HH); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 200; d.data[i + 3] = 255; } c.putImageData(d, 0, 0); });
   noise.tex.magFilter = THREE.NearestFilter;
   const live = new THREE.MeshBasicMaterial(), frames = [];
-  const monitor = (w, x, y, material) => {
-    mesh(rbox(w + 0.14, w * 9 / 16 + 0.14, 0.1), dark, x, y, -6.88, screens);
-    const m = mesh(new THREE.PlaneGeometry(w, w * 9 / 16), material, x, y, -6.82, screens);
-    const goo = mesh(new THREE.CircleGeometry(w * 0.2, 20), new THREE.MeshBasicMaterial({ color: '#8fc63a', transparent: true, opacity: 0.9 }), x + w * 0.05, y, -6.81, screens);
+  const monitor = (w, x, y, material, z = -6.88, ry = 0) => { // ry = PI: hängt an der Wand gegenüber
+    const d = Math.cos(ry);
+    mesh(rbox(w + 0.14, w * 9 / 16 + 0.14, 0.1), dark, x, y, z, screens);
+    const m = mesh(new THREE.PlaneGeometry(w, w * 9 / 16), material, x, y, z + 0.06 * d, screens);
+    const goo = mesh(new THREE.CircleGeometry(w * 0.2, 20), new THREE.MeshBasicMaterial({ color: '#8fc63a', transparent: true, opacity: 0.9 }), x + w * 0.05 * d, y, z + 0.07 * d, screens);
     goo.scale.y = 0.85;
+    m.rotation.y = goo.rotation.y = ry;
     return { m, goo };
   };
   const feeds = cams.map((c, i) => {
@@ -342,6 +344,8 @@ export function createWorld(canvas) {
     c.fillStyle = '#ff2a3a'; c.fillRect(50 + curse.start * (W - 100), 466, curse.width * (W - 100), 12);
     c.fillStyle = '#fff'; c.fillRect(50 + curse.progress * (W - 100) - 4, 456, 8, 32);
   });
+  const boothScreen = monitor(1.8, -6, 3.68, live, 6.88, Math.PI); // Sendebild über der Pegelanzeige
+  sign('AUF SENDUNG', '#ff5a68', -7.65, 3.68, 6.85, Math.PI, 1.15);
   add(rbox(3.4, 1.75, 0.1), dark, -6, 2.2, 6.9);
   panel(3.2, 1.6, new THREE.MeshBasicMaterial({ map: soundScreen.tex }), -6, 2.2, 6.83, Math.PI);
   const manual = board(384, 512, (c, W, HH, m) => {
@@ -505,7 +509,7 @@ export function createWorld(canvas) {
 
     for (const e of (v?.news ?? []).filter((x) => x.id > lastNews).reverse()) {
       lastNews = e.id;
-      if (e.type === 'applause' && e.good) { confettiAge = 0; crowdCheer = 5; }
+      if (e.type === 'applause' && e.good) { confettiAge = 0; crowdCheer = 11; }
       if (!e.good && ['parcel', 'fire'].includes(e.type)) shake = 0.5;
     }
 
@@ -563,7 +567,7 @@ export function createWorld(canvas) {
     });
     const liveCam = v?.live ?? 1, map = feeds[liveCam].material.map;
     if (live.map !== map) { live.map = map; live.needsUpdate = true; }
-    liveScreen.goo.visible = !!v?.cams?.[liveCam].dirty;
+    liveScreen.goo.visible = boothScreen.goo.visible = !!v?.cams?.[liveCam].dirty;
     promptText.update(Math.ceil((theGoat?.eaten ?? 0) * 5), theGoat?.eaten ?? 0);
 
     // Publikum
@@ -802,9 +806,8 @@ export function createWorld(canvas) {
     else { o.userData.phase += dt * speed * 5; o.userData.legs.forEach((l, i) => { const q = o.userData.phase + (i % 3 ? Math.PI : 0), size = Math.min(0.5, speed * 0.3); l.rotation.x = Math.sin(q) * size; o.userData.knees[i].rotation.x = Math.max(0, -Math.cos(q)) * size * 1.8; }); }
   }
 
-  // Die drei Studiokameras filmen wirklich. Pro Bild nur eine, und nur wenn jemand im Regieraum steht.
-  function renderFeeds() {
-    const i = Math.floor(frame / 2) % 3;
+  // Die drei Studiokameras filmen wirklich. Pro Bild nur eine, und nur wenn jemand sie auf einem Monitor sehen kann.
+  function renderFeeds(i) {
     screens.visible = false;
     confetti.visible &&= quality === 'high';
     const auto = renderer.shadowMap.autoUpdate;
@@ -872,7 +875,9 @@ export function createWorld(canvas) {
     render(v, dt, me) {
       frame++;
       update(v, dt, me);
-      if (me && !me.lobby && L.roomOf(me.x, me.z) === 'control' && frame % 2 === 0) renderFeeds();
+      const room = me && !me.lobby && L.roomOf(me.x, me.z);
+      if (room === 'control' && frame % 2 === 0) renderFeeds(frame / 2 % 3);
+      if (room === 'booth' && frame % 6 === 0) renderFeeds(v?.live ?? 1); // nur das Sendebild, im Takt der Regie
       if (quality === 'high') composer.render(dt); else renderer.render(scene, camera);
     },
     resize,

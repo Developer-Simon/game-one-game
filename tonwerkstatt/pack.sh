@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Macht aus ausgabe/speech/*.wav gleich laute MP3s im Spiel und trägt die Zeiten der Fluchwörter ein (vorher: ton.sh check)
+set -e
+cd "$(dirname "$0")"; to=../spiele/sendepause-deluxe/speech
+pack() { n=$(basename "$1" .wav); trim="silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.12,afade=d=0.04,areverse,"; case $n in hostCurse*) trim= ;; esac  # hinten sanft ausklingen lassen
+  ffmpeg -nostdin -loglevel error -y -i "$1" -af "${trim}loudnorm=I=-17:TP=-1.5:LRA=7" -ar 24000 -ac 1 -b:a 56k "$2/$n.mp3"; }
+export -f pack
+ls ausgabe/speech/*.wav | xargs -P 8 -I{} bash -c 'pack "$1" "$2"' _ {} "$to"
+python3 - "$to/lines.json" <<'PY'
+import json, sys
+lines, check = json.load(open(sys.argv[1])), json.load(open("ausgabe/speech/check.json"))
+for n, l in enumerate(lines["hostCurse"], 1): l.update({k: check[f"hostCurse-{n}"][k] for k in ("from", "to")})
+json.dump(lines, open(sys.argv[1], "w"), ensure_ascii=False, indent=2)
+PY
+# Länge jedes Redebeitrags im Interview, danach richtet sich der Sprecherwechsel in rules.js
+{ echo "// Erzeugt von tonwerkstatt/pack.sh: je Gespräch die Sekunden von Moderator, Gast, Moderator …"; echo "export const TALK = ["
+  for d in 0 1 2; do row=; for f in hostTalk-$((d*4+1)) guest-$((d*3+1)) hostTalk-$((d*4+2)) guest-$((d*3+2)) hostTalk-$((d*4+3)) guest-$((d*3+3)) hostTalk-$((d*4+4)); do row+="$(LC_ALL=C printf %.1f "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$to/$f.mp3")"), "; done; echo "  [${row%, }],"; done; echo "];"; } > "$to/talk.js"
+du -sh "$to"

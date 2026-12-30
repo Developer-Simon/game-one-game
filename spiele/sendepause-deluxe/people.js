@@ -328,8 +328,11 @@ export function pose(p, kind, k) {
     rig.rotation.z = Math.sin(b / 2) * 0.12; rig.rotation.y = Math.sin(b / 2) * 0.4;
     head.rotation.z = s * 0.2; u.mood = 1;
   }
-  if (kind === 'facepalm') { reach(p, 1, 0.015, 1.59, 0.262, { shape: 'flat', out: 1.1, fingers: [-0.55, 0.8, 0.23], palm: [0, 0.27, -1] }); head.rotation.x = 0.28; u.mood = -0.6; }
   if (kind) head.rotation.y = 0;
+  if (kind === 'facepalm') { // nach einem Moment resigniertes Kopfschütteln, die Hand geht mit
+    const t = Math.min(1, Math.max(0, (k - 0.5) / 1.6)), no = Math.sin(t * Math.PI * 4) * Math.sin(t * Math.PI) * 0.14;
+    reach(p, 1, 0.015 + no * 0.2, 1.59, 0.262, { shape: 'flat', out: 1.1, fingers: [-0.55, 0.8, 0.23], palm: [0, 0.27, -1] }); head.rotation.x = 0.28; head.rotation.y = no; u.mood = -0.6;
+  }
   if (kind === 'help') { // beide Arme rudern in eigenem Takt, seitlich und vor und zurück
     [[k * 10.5, k * 7.3], [k * 8.7 + 2, k * 9.1 + 1.2]].forEach(([a, b], i) => {
       const side = i ? 1 : -1, x = Math.sin(a), z = Math.sin(b);
