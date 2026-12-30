@@ -1,2 +1,4 @@
 .claude/
 node_modules/
+# Lokale Erweiterung mit fremden Tonclips und dem Schnittplatz, siehe README
+/lokal/

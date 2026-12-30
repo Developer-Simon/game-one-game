@@ -21,6 +21,7 @@ import * as host from './host.js';
 import * as cooking from './cooking.js';
 import * as standin from './standin.js';
 import { onMark } from './actor.js';
+import { BOARD } from './soundboard.js';
 
 export const MAX_PLAYERS = 8;
 export const GREEN = 0.4;          // Tonpegel zwischen -GREEN und +GREEN ist gut
@@ -28,7 +29,7 @@ export const LOW_MOOD = 0.25;
 export const BOSS_GRACE = 1200;
 const POSTS = ['control', 'booth', 'crowd'];
 const GOOD = 7, BAD = -12, CLAP_WINDOW = 1500, FUSE_WINDOW = 2500, EAT_TIME = 13_000;
-const REACH = 2.6, FIVE_WINDOW = 3000;
+const REACH = 2.6, FIVE_WINDOW = 3000, BOARD_PAUSE = 1500;
 const PLAYER_COLORS = ['#ff5a7a', '#36c5f0', '#ffd23f', '#5dd879', '#b388ff', '#ff9f45', '#f4f4f6', '#3ddbc0'];
 const STAGES = { cooking, shopping, clip, guest, weather, quiz: contest, outside };
 
@@ -40,7 +41,7 @@ const STAGES = { cooking, shopping, clip, guest, weather, quiz: contest, outside
 const LAUGH_GAP = 3000, LAUGH_FULL = 20_000, WITTY_GAP = 14_000; // Lacher: Pause, volle Wirkung, Abstand zwischen zwei Prämien
 export const clock = (s) => s.t + (s.pre?.at ?? 0); // im Vorlauf steht die Sendungsuhr
 
-export function createGame(random = Math.random, { events = true, rundown = null, act, spots = events, acting = true, standins = events, pre = false } = {}) {
+export function createGame(random = Math.random, { events = true, rundown = null, act, spots = events, acting = true, standins = events, pre = false, now = () => performance.now() } = {}) {
   const pick = (l) => l[Math.floor(random() * l.length)];
   const shuffle = (l) => l.map((x) => [random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   let ages = {}; // Sendungen, seit denen eine Rubrik fehlt
@@ -312,9 +313,9 @@ export function createGame(random = Math.random, { events = true, rundown = null
       const boss = active('boss'), watched = boss && boss.total - boss.left >= BOSS_GRACE;
       if (what === 'voice') { if (Number.isInteger(value) && VOICES[value]) p.voice = value; return; }
       const seated = s.seat === id;
-      if (seated && !['emote', 'stand', 'give', 'five', 'clap'].includes(what)) return;
+      if (seated && !['emote', 'board', 'stand', 'give', 'five', 'clap'].includes(what)) return;
       const fixed = bound(id);
-      if (fixed && !['emote', 'five', 'clap'].includes(what)) { // im Sessel und am Pult gibt es nur den eigenen Auftritt
+      if (fixed && !['emote', 'board', 'five', 'clap'].includes(what)) { // im Sessel und am Pult gibt es nur den eigenen Auftritt
         const [, name, n] = what.match(/^([a-z]+)(\d?)$/) ?? [];
         if (name && !boss) STAGES[onStage]?.act(ctx, p, name, n === '' ? NaN : Number(n), value);
         if (s.rating <= 0) end();
@@ -331,6 +332,15 @@ export function createGame(random = Math.random, { events = true, rundown = null
         if (watched) { if (!seated && !fixed) resolve(boss, false, p); }
         else if (emote.id === 'dance' && s.t >= s.danceAt && distance(p, s.host) < 4.5) { s.mood = Math.min(1, s.mood + 0.25); s.danceAt = s.t + 12_000; say('tanzt auf der Bühne. Das Publikum ist wieder wach.', true, 'dance', p.name); }
         if (s.rating <= 0) end();
+        return;
+      }
+      if (what === 'board') {
+        // Jeder höchstens alle anderthalb Sekunden. Die Uhr steht in der Lobby, deshalb zählt hier die echte
+        if (!BOARD.some((b) => b.id === value) || now() - (p.boardAt ?? -BOARD_PAUSE) < BOARD_PAUSE) return;
+        p.boardAt = now();
+        social('board', p, null, { sound: value });
+        if (s.phase === 'running' && watched && !seated && !fixed) resolve(boss, false, p);
+        if (s.phase === 'running' && s.rating <= 0) end();
         return;
       }
       if (s.phase !== 'running') return;

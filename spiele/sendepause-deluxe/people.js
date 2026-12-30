@@ -67,6 +67,9 @@ const HANDS = {
   point: [[0, 0.05], [1.4, 1.5], [1.5, 1.5], [1.5, 1.5], [0.45, 0.8]],
   grip: [[1, 1.1], [1.05, 1.15], [1.1, 1.2], [1.15, 1.2], [0.8, 0.6]],
   pinch: [[0.75, 0.75], [0.8, 0.8], [0.5, 0.5], [0.35, 0.4], [0.75, 0.45]],
+  ok: [[0.9, 1.15], [0.02, 0.05], [0.08, 0.1], [0.18, 0.2], [0.95, 0.6]],
+  three: [[0, 0.05], [0, 0.05], [0.02, 0.05], [1.5, 1.5], [0.6, 0.85]],
+  two: [[0, 0.05], [0, 0.05], [1.5, 1.5], [1.5, 1.5], [0.45, 0.8]],
 };
 // Hängt nach unten, Handfläche zur Körpermitte, Daumen vorn. side: 1 = +x, -1 = -x
 export function makeHand(side, skin, { simple } = {}) {
@@ -251,6 +254,14 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   return g;
 }
 
+const FACES = {
+  disgust: { brows: [[-0.55, -0.012], [0.1, 0.028]], lids: 0.5, nose: 0.018 },
+  concern: { brows: [[0.45, 0.02], [0.45, 0.02]], lids: 0.12 },
+  angry: { brows: [[-0.6, -0.012], [-0.6, -0.012]], lids: 0.2 },
+  sad: { brows: [[0.55, 0.008], [0.55, 0.008]], lids: 0.45 },
+  wow: { brows: [[0.15, 0.034], [0.15, 0.034]], lids: 0 },
+};
+
 // Atmen, Blinzeln, Blicke, Finger. mood: -1 wütend bis 1 fröhlich, sleepy: 0 wach bis 1 schläft
 export function life(p, time, dt) {
   const u = p.userData, t = time + u.seed, beat = t % 3.7;
@@ -258,8 +269,16 @@ export function life(p, time, dt) {
   for (const l of u.lids) l.rotation.x = -0.42 + shut * 1.22;
   const gaze = Math.floor(t / 1.9), gx = Math.sin(gaze * 12.9) * 0.3, gy = Math.cos(gaze * 7.1) * 0.13, k = 1 - Math.exp(-22 * dt);
   for (const e of u.eyes) { e.rotation.y += (gx - e.rotation.y) * k; e.rotation.x += (gy - e.rotation.x) * k; }
-  u.brows.forEach((b, i) => { const s = i ? 1 : -1; b.rotation.z = Math.PI / 2 - s * (0.12 + Math.min(0, u.mood) * 0.5); b.position.y = 0.212 + u.mood * 0.012 + Math.sin(t * 0.7) * 0.003; });
-  u.smile.visible = u.mouth.scale.y < 0.32 && u.mood >= 0;
+  // face überschreibt die Stimmung: je Braue [Neigung (+ besorgt, - wütend), Höhe], dazu Lider und Nase
+  const face = FACES[u.face];
+  u.brows.forEach((b, i) => {
+    const s = i ? 1 : -1, [tilt, lift] = face?.brows[i] ?? [Math.min(0, u.mood) * 0.5, u.mood * 0.012];
+    b.rotation.z = Math.PI / 2 - s * (0.12 + tilt);
+    b.position.y = 0.212 + lift + Math.sin(t * 0.7) * 0.003;
+  });
+  if (face) for (const l of u.lids) l.rotation.x = -0.42 + Math.max(blink, face.lids) * 1.22;
+  u.nose.position.y = 0.09 + (face?.nose ?? 0);
+  u.smile.visible = !face && u.mouth.scale.y < 0.32 && u.mood >= 0;
   u.mouth.visible = !u.smile.visible;
   const breath = Math.sin(t * 1.7) * 0.012;
   u.torso.scale.set(1 + breath, 1, 0.78 + breath);
@@ -276,6 +295,7 @@ export function walk(p, speed, dt) {
     u.feet[i].rotation.x = -(u.legs[i].rotation.x + u.knees[i].rotation.x) * 0.55;
     const side = i ? 1 : -1;
     u.arms[i].rotation.set(-s * d * size * 0.85, 0, side * 0.09);
+    u.arms[i].position.y = 1.29;
     u.elbows[i].rotation.set(-0.22 - size * 0.9 + s * d * size * 0.25, 0, 0);
     u.wrists[i].rotation.set(0, 0, 0);
     u.hands[i].userData.shape = 'relaxed';
@@ -334,6 +354,7 @@ export function pose(p, kind, k) {
   const u = p.userData, { head, rig, legs, knees, hands, elbows } = u, wag = Math.sin(k * 11);
   head.rotation.x = head.rotation.z = p.rotation.x = p.position.y = 0;
   u.mood = 0;
+  u.face = null;
   p.rotation.order = 'YXZ';
   if (kind === 'wave') { reach(p, 1, 0.45 + wag * 0.07, 1.74, 0.16, { shape: 'open', out: 1.5, fingers: [0.1 + wag * 0.45, 1, 0], palm: FRONT }); head.rotation.z = -0.1; u.mood = 1; }
   if (kind === 'thumbs') { reach(p, 1, 0.2, 1.3 + Math.sin(k * 7) * 0.025, 0.42, { shape: 'thumb', fingers: [-0.35, 0, 1], palm: [-1, 0, -0.35] }); head.rotation.x = Math.sin(k * 7) * 0.07; u.mood = 1; }
@@ -373,6 +394,17 @@ export function pose(p, kind, k) {
     rig.rotation.y = 0.25 - b * 0.45; head.rotation.x = -b * 0.12; u.mood = 1;
   }
   if (kind === 'push') for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.16, 1.36, 0.46, { shape: 'open', fingers: UPWARD, palm: FRONT });
+  if (kind === 'laughing') { // hält sich den Bauch und schüttelt sich
+    const s = Math.abs(Math.sin(k * 13));
+    for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.09, 1.02 + s * 0.02, 0.24, { shape: 'flat', fingers: [i ? -1 : 1, 0, 0], palm: [0, 0, -1] });
+    u.waist.rotation.x = 0.12 + s * 0.16; head.rotation.x = -0.3 + s * 0.14; head.rotation.z = Math.sin(k * 3) * 0.14; u.mood = 1;
+  }
+  if (kind === 'slapped') { // der Kopf fliegt zur Seite, dann die Hand an die Wange
+    const hit = Math.max(0, 1 - k * 2.5), hold = Math.min(1, Math.max(0, (k - 0.25) * 5));
+    head.rotation.y = hit * 1.1; head.rotation.z = -hit * 0.35; u.waist.rotation.z = -hit * 0.2;
+    if (hold) reach(p, 0, -0.17, 1.55, 0.17, { shape: 'flat', fingers: [0.2, 1, 0], palm: [1, 0, -0.3] });
+    u.face = 'wow'; u.mood = -0.4;
+  }
   if (kind === 'stumble') { p.rotation.x = -Math.sin(k / 0.6 * Math.PI) * 0.35; for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.5, 1.6 + Math.sin(k * 25 + i * 3) * 0.12, 0.25, { shape: 'open' }); u.mood = -1; }
 }
 

@@ -17,7 +17,7 @@ import * as contest from './contest.js';
 import { card as spotCard, CAUGHT } from './spot.js';
 import { loadAll, onProgress } from './loading.js';
 import { CLIP } from './music.js';
-import { aimMouth, beat, bleep, getMusic, getVolume, hush, lineOf, listen, loadSounds, LOBBY, play, rewind, say, setMusic, setMusicVolume, setRush, setVolume, shout, unlock } from './sounds.js';
+import { aimMouth, beat, bleep, getMemeVolume, getMusic, getVolume, hush, hushMemes, playMeme, setMemeVolume, lineOf, listen, loadSounds, LOBBY, play, rewind, say, setMusic, setMusicVolume, setRush, setVolume, shout, unlock } from './sounds.js';
 import { createRig } from './rig.js';
 import * as cameras from './cameras.js';
 import * as cooking from './cooking.js';
@@ -27,6 +27,9 @@ import * as standin from './standin.js';
 import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
+import { createSoundboard } from './boardui.js';
+import { BOARD } from './soundboard.js';
+import { backup, backupCues, memes, mouthOf } from './memes.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -65,6 +68,11 @@ try { world = createWorld($('view')); } catch (e) {
 const room = location.hash.slice(1);
 let isHost = false, guest = null, view = null, receivedAt = 0, myId = null;
 let chooseLevel = () => {}, choosePlan = () => {}, sendAct = () => {}, sendMove = () => {};
+const soundboard = createSoundboard({
+  send: (id) => (id.startsWith('emote:') ? emote(Number(id.slice(6))) : sendAct('board', id)),
+  preview: async (id) => { unlock(); const buffer = memes.get(id) ?? await backup(id, view?.players.find((p) => p.id === myId)?.voice ?? (Number(localStorage.getItem('voice')) || 0)); if (buffer) playMeme('preview', buffer, null); },
+  volume: getMemeVolume, setVolume: setMemeVolume,
+});
 const me = { x: 5, z: 2, yaw: 0, pitch: 0, speed: 0, stride: 0, lobby: true, id: null, curse: null, y: 0, vy: 0, low: false, eye: 1.62, place: null };
 const keys = new Set();
 let locked = false;
@@ -194,7 +202,7 @@ function joinGame(name) {
       if (m.t === 'view') { setMessage(''); receive(m.v, m.id); }
       if (m.t === 'full') { setMessage('Die Sendung läuft schon oder die Crew ist voll. Versuch es nach der Runde noch mal.'); $('go').disabled = false; }
     },
-    onLeave: () => { guest = view = null; me.lobby = true; hush(); setMusic(null); document.exitPointerLock?.(); $('go').disabled = false; setMessage('Der Host ist weg. Die Sendung ist vorbei.'); showSheets(); },
+    onLeave: () => { guest = view = null; me.lobby = true; hush(); hushMemes(); soundboard.cancel(); setMusic(null); document.exitPointerLock?.(); $('go').disabled = false; setMessage('Der Host ist weg. Die Sendung ist vorbei.'); showSheets(); },
     onError,
   });
   sendAct = (what, value) => net.send({ t: 'act', what, value });
@@ -230,7 +238,9 @@ function receive(v, id) {
     pauseTalk(2200);
     setMusic(0, 2.03); // genau nach dem Jingle
   }
+  if (v.phase !== before) soundboard.cancel();
   if (v.phase === 'over' && before === 'running') {
+    hushMemes();
     me.lobby = true;
     document.exitPointerLock?.();
     setMusic(null);
@@ -449,9 +459,10 @@ function renderHud() {
 }
 
 // ---------- Miteinander ----------
-function socialEvent({ type, from, to, dx, dz }) {
+function socialEvent({ type, from, to, dx, dz, sound }) {
   const p = view.players.find((q) => q.id === from), mine = to === myId;
   if (!p) return;
+  if (type === 'board') return memeEvent(p, sound);
   world.gesture(from, type);
   if (type === 'five') world.gesture(to, 'five');
   if (type === 'push') world.gesture(to, 'stumble');
@@ -464,6 +475,51 @@ function socialEvent({ type, from, to, dx, dz }) {
   if (type === 'offer' && mine) toast(`${p.name} will einen High five. Schau hin und drück E!`);
   if (type === 'give' && mine) toast(`${p.name} hat dir etwas in die Hand gedrückt.`);
   if (type === 'push' && mine) { shove.x += dx * 9; shove.z += dz * 9; toast(`${p.name} hat dich geschubst.`); }
+}
+// Soundboard: Wer die Datei nicht hat, hört die nachgesprochene Fassung in der Stimme des Spielers
+const memeTurn = new Map(); // Spieler-ID -> laufende Nummer, ein neuer Spruch bricht die Folgen des alten ab
+async function memeEvent(p, id) {
+  const entry = BOARD.find((b) => b.id === id);
+  if (!entry) return;
+  const turn = (memeTurn.get(p.id) ?? 0) + 1;
+  memeTurn.set(p.id, turn);
+  if (p.id === myId) said(entry.icon);
+  const own = memes.get(id), buffer = own ?? await backup(id, p.voice);
+  if (memeTurn.get(p.id) !== turn || !view) return;
+  const cues = own || !buffer ? entry.cues ?? [] : backupCues(id, p.voice, buffer.duration);
+  world.gesture(p.id, `meme:${id}`, buffer ? { seconds: buffer.duration, cues, mouth: mouthOf(buffer) } : undefined);
+  const at = view.phase !== 'running' || p.id === myId ? null : { x: p.x, z: p.z, room: L.roomOf(p.x, p.z) };
+  if (buffer) playMeme(p.id, buffer, at);
+  const later = (seconds, fn) => setTimeout(() => { if (memeTurn.get(p.id) === turn && view) fn(); }, seconds * 1000);
+  if (id === 'man' && !own) later(cues[0] ?? 0.2, () => play('thud', at));
+  if (id === 'hast-du-n-problem') later(cues[0] ?? 2.15, () => slap(p, !own));
+  if (id === 'brotaufstrich') later((buffer?.duration ?? entry.seconds) - 0.1, () => laughAt(p));
+}
+// Die Backpfeife trifft, wer direkt davor steht. In der Lobby (Gruppenbild) den Nebenmann
+function slap(from, sound) {
+  const p = view.players.find((q) => q.id === from.id);
+  if (!p) return;
+  let target;
+  if (view.phase === 'running') {
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    const near = (q) => Math.hypot(q.x - p.x, q.z - p.z);
+    target = view.players.filter((q) => q.id !== p.id && near(q) < 1.9 && ((q.x - p.x) * fx + (q.z - p.z) * fz) > near(q) * 0.5).sort((a, b) => near(a) - near(b))[0];
+  } else {
+    const i = view.players.indexOf(p);
+    target = view.players[i + 1] ?? view.players[i - 1];
+  }
+  if (!target) return;
+  world.gesture(target.id, 'slapped');
+  if (sound) play('slap', target.id === myId || view.phase !== 'running' ? null : { x: target.x, z: target.z, room: L.roomOf(target.x, target.z) });
+  if (target.id === myId) { said('💫'); toast(`${p.name} hat dir eine geknallt.`); }
+}
+// Über „Nee, Brotaufstrich“ lachen alle, die nah genug stehen
+function laughAt(from) {
+  const p = view.players.find((q) => q.id === from.id);
+  if (!p) return;
+  const near = view.players.filter((q) => q.id !== p.id && (view.phase !== 'running' || Math.hypot(q.x - p.x, q.z - p.z) < 5));
+  for (const q of near) world.gesture(q.id, 'laughing');
+  if (near.length) play('laugh', view.phase !== 'running' || p.id === myId ? null : { x: p.x, z: p.z, room: L.roomOf(p.x, p.z) }, 0.8);
 }
 function said(icon) {
   if (!icon) return;
@@ -495,10 +551,10 @@ function lock() {
 }
 $('resume').onclick = lock;
 $('view').addEventListener('click', () => { if (view?.phase === 'running' && !locked) lock(); });
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === $('view'); keys.clear(); release(); showSheets(); });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === $('view'); keys.clear(); release(); soundboard.cancel(); showSheets(); });
 let sensitivity = Number(localStorage.getItem('sensitivity') ?? 100);
 addEventListener('mousemove', (e) => {
-  if (!locked) return;
+  if (!locked || soundboard.move(e.movementX, e.movementY)) return;
   me.yaw -= e.movementX * 0.0022 * sensitivity / 100;
   me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - e.movementY * 0.0022 * sensitivity / 100));
 });
@@ -512,15 +568,19 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') press();
   if (!$('rig').hidden && view.stage?.act === 'juggle' && /^(KeyA|KeyD|ArrowLeft|ArrowRight)$/.test(e.code)) play(rig.key(/A$|Left$/.test(e.code) ? -1 : 1) ? 'five' : 'land', null, 0.5);
   if (e.code === 'KeyF' && target?.mate) sendAct('push', target.mate);
-  if (e.code === 'KeyQ') $('emotes').classList.toggle('open');
+  if (e.code === 'KeyQ') soundboard.hold();
   if (/^(Digit|Numpad)[1-6]$/.test(e.code)) { const op = cameras.opOf(view, myId), i = e.code.at(-1) - 1; if (!op || op.hand) emote(i); else if (L.CAMS[i]) { play('click'); sendAct(`pick${i}`); } } // am Joystick wählen die Ziffern die Kamera
 });
-addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyE') release(); });
-addEventListener('mousedown', (e) => { if (locked && e.button === 0) press(); });
+addEventListener('keyup', (e) => {
+  keys.delete(e.code);
+  if (e.code === 'KeyE') release();
+  if (e.code === 'KeyQ' && soundboard.release() && playing()) $('emotes').classList.toggle('open');
+});
+addEventListener('mousedown', (e) => { if (locked && e.button === 0 && !soundboard.open) press(); });
 addEventListener('mouseup', release);
 addEventListener('wheel', (e) => { if (playing() && view.field.by === myId && e.deltaY) sendAct('zoom', -Math.sign(e.deltaY)); }, { passive: true }); // Kamera 4 auf der Schulter
 addEventListener('resize', () => { if (gripped !== null) world.setFinder($('finder').getBoundingClientRect()); });
-addEventListener('blur', () => { keys.clear(); release(); });
+addEventListener('blur', () => { keys.clear(); release(); soundboard.cancel(); });
 
 $('volume').value = getVolume();
 $('volume').oninput = () => setVolume(Number($('volume').value));

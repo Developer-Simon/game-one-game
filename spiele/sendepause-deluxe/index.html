@@ -26,7 +26,7 @@
   <ul id="hints"></ul>
   <div id="corner">
     <p id="boost" class="glass" hidden>Schneller unterwegs</p>
-    <div id="emotes" class="glass"><p><kbd>Q</kbd>Emotes</p><ul id="emoteList"></ul></div>
+    <div id="emotes" class="glass"><p><kbd>Q</kbd>Emotes, halten: Rad</p><ul id="emoteList"></ul></div>
   </div>
   <p id="said" aria-hidden="true"></p>
   <div id="edge"></div>
@@ -64,6 +64,7 @@
     <ul id="crew"></ul>
     <div class="difficulty"><span class="label">Deine Stimme</span><div id="voices" class="levels" role="group" aria-label="Deine Stimme"></div></div>
     <div id="lobbyEmotes" role="group" aria-label="Emotes"></div>
+    <div class="row soundRow"><button type="button" class="openBoard">Emote-Rad</button><button type="button" class="openSounds">Sounds laden <small></small></button></div>
     <div id="invite">
       <label for="link">Link für die anderen</label>
       <div class="row"><input id="link" readonly><button id="copy" type="button">Kopieren</button></div>
@@ -94,6 +95,7 @@
       <dt><kbd>C</kbd></dt><dd>Ducken, solange du drückst</dd>
       <dt><kbd>E</kbd> oder Klick</dt><dd>Benutzen, bei manchem gedrückt halten</dd>
       <dt><kbd>1</kbd> bis <kbd>6</kbd></dt><dd>Emotes, Liste mit <kbd>Q</kbd></dd>
+      <dt><kbd>Q</kbd> halten</dt><dd>Emote-Rad: aus der Mitte in eine Kategorie und weiter in den Fächer ziehen, loslassen</dd>
       <dt><kbd>F</kbd></dt><dd>Kollegen schubsen</dd>
       <dt><kbd>Esc</kbd></dt><dd>Einstellungen</dd>
     </dl>
@@ -104,6 +106,7 @@
       <label for="sensitivity">Mausgeschwindigkeit</label><input id="sensitivity" type="range" min="20" max="250">
       <label for="quality">Schatten und Leuchten</label><input id="quality" type="checkbox" role="switch">
     </div>
+    <button type="button" class="openSounds wide">Soundboard-Sounds <small></small></button>
   </section>
 
   <section id="over" class="sheet paper" hidden>
@@ -127,5 +130,30 @@
     <p id="planNote" class="note">Der Host stellt den Regieplan ein.</p>
   </aside>
 </main>
+
+<div id="board" hidden>
+  <div id="wheel">
+    <svg id="wheelShape" viewBox="-300 -300 600 600" aria-hidden="true"></svg>
+    <div id="wheelLabels" aria-hidden="true"></div>
+    <i id="boardDot" aria-hidden="true"></i>
+  </div>
+  <p id="boardName" class="sr" aria-live="polite"></p>
+</div>
+
+<dialog id="soundsDialog" class="glass" aria-labelledby="soundTitle">
+  <header><h2 id="soundTitle">Soundboard-Sounds</h2><span id="soundCount"></span></header>
+  <p>Holt euch die Schnipsel aus dem Discord und ladet sie hier, alle auf einmal. Sie bleiben in deinem Browser. Wem einer fehlt, der hört eine nachgesprochene Fassung (hier blass dargestellt).</p>
+  <label class="drop">
+    <input id="soundFiles" type="file" accept="audio/*" multiple>
+    <strong>Dateien auswählen</strong><span>oder hierher ziehen</span>
+  </label>
+  <p id="soundNote" role="status"></p>
+  <div id="soundList" role="group" aria-label="Alle Sounds, geladene zum Anhören"></div>
+  <footer>
+    <label for="memeVolume">Lautstärke</label><input id="memeVolume" type="range" min="0" max="100">
+    <button id="soundClear" type="button">Alle entfernen</button>
+    <button id="soundDone" type="button" class="primary">Fertig</button>
+  </footer>
+</dialog>
 </body>
 </html>
