@@ -83,6 +83,7 @@ export function loadSounds() {
 
 // recordings/list.json: { "goat": [{ "file": "goat-1.wav", "rate": 1, "gain": 1 }] }. With several takes, one is picked at random.
 export async function loadRecordings() {
+  if (!cfg.base) return; // this game brings no recordings
   const list = await fetch(new URL('recordings/list.json', cfg.base), { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   const next = {};
   await cfg.loadAll('recordings', Object.entries(list).flatMap(([name, takes]) => takes.map(async (take) => {
@@ -183,6 +184,7 @@ export function playMeme(who, buffer, at) {
 // ---------- Spoken texts: speech/lines.json, generated in advance with audio-workshop/audio.sh ----------
 let lines = {}, mouth = null;
 async function loadSpeech() {
+  if (!cfg.base) return; // this game brings no recordings
   const get = (file) => fetch(new URL(`speech/${file}`, cfg.base), { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(file); return r; });
   const all = await get('lines.json').then((r) => r.json()).catch(() => ({}));
   await cfg.loadAll('speech', Object.entries(all).flatMap(([pool, list]) => list.map(async (line, i) => {

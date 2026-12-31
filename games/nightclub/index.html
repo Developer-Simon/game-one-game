@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nachtclub</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../../core/ui.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "../../core/vendor/three/three.module.js", "three/addons/": "../../core/vendor/three/" } }</script>
+<script src="../../core/vendor/peerjs.min.js"></script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<canvas id="view" aria-label="3D-Ansicht des Nachtclubs"></canvas>
+
+<div id="hud" hidden>
+  <p id="toast" class="glass" role="status"></p>
+  <div id="corner">
+    <div id="emotes" class="glass"><p><kbd>Q</kbd>Emotes, halten: Rad</p><ul id="emoteList"></ul></div>
+  </div>
+  <p id="said" aria-hidden="true"></p>
+  <i id="crosshair"></i>
+  <div id="prompt" class="glass"><kbd>E</kbd><span id="promptText"></span><kbd>F</kbd><span>Schubsen</span></div>
+</div>
+
+<main id="sheets">
+  <section id="home" class="sheet glass">
+    <h1>Nachtclub</h1>
+    <p>Ein leerer Club zum Ausprobieren: rumlaufen, winken, abklatschen.</p>
+    <form id="startForm">
+      <label for="name">Dein Name</label>
+      <input id="name" maxlength="20" autocomplete="nickname" required>
+      <button id="go" class="primary">Club aufmachen</button>
+    </form>
+    <p id="message" class="note" role="status"></p>
+    <a class="back" href="../../">Zur Spielekiste</a>
+  </section>
+  <section id="pause" class="sheet glass" hidden>
+    <h2>Pause</h2>
+    <button id="resume" type="button" class="primary">Weiter</button>
+    <p class="note">WASD laufen, Leertaste springen, C ducken, 1 bis 6 Emotes, Q Emote-Rad, E High five, F schubsen.</p>
+    <div class="row"><input id="link" readonly aria-label="Einladungslink"><button id="copy" type="button">Kopieren</button></div>
+    <div class="settings">
+      <label for="sensitivity">Maus</label><input id="sensitivity" type="range" min="30" max="200">
+      <label for="volume">Lautstärke</label><input id="volume" type="range" min="0" max="100">
+    </div>
+    <button type="button" class="openSounds wide">Soundboard-Sounds <small></small></button>
+  </section>
+</main>
+
+<div id="board" hidden>
+  <div id="wheel">
+    <svg id="wheelShape" viewBox="-300 -300 600 600" aria-hidden="true"></svg>
+    <div id="wheelLabels" aria-hidden="true"></div>
+    <i id="boardDot" aria-hidden="true"></i>
+  </div>
+  <p id="boardName" class="sr" aria-live="polite"></p>
+</div>
+
+<dialog id="soundsDialog" class="glass" aria-labelledby="soundTitle">
+  <header><h2 id="soundTitle">Soundboard-Sounds</h2><span id="soundCount"></span></header>
+  <p>Holt euch die Schnipsel aus dem Discord und ladet sie hier, alle auf einmal. Sie bleiben in deinem Browser. Wem einer fehlt, der hört eine nachgesprochene Fassung (hier blass dargestellt).</p>
+  <label class="drop">
+    <input id="soundFiles" type="file" accept="audio/*" multiple>
+    <strong>Dateien auswählen</strong><span>oder hierher ziehen</span>
+  </label>
+  <p id="soundNote" role="status"></p>
+  <div id="soundList" role="group" aria-label="Alle Sounds, geladene zum Anhören"></div>
+  <footer>
+    <label for="memeVolume">Lautstärke</label><input id="memeVolume" type="range" min="0" max="100">
+    <button id="soundClear" type="button">Alle entfernen</button>
+    <button id="soundDone" type="button" class="primary">Fertig</button>
+  </footer>
+</dialog>
+</body>
+</html>
