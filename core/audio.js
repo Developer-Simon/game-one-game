@@ -1,24 +1,14 @@
+import { CHARACTER_SOUNDS, buffer, rnd } from './synth.js';
+export { buffer, rnd };
+
 // Everything a game brings along: its sounds and songs. Set once by configureAudio before the first use.
-let cfg = { sounds: {}, ducking: {}, stings: {}, songs: [] };
+let cfg = { sounds: {}, ducking: {}, stings: {}, songs: [], loadAll: (id, jobs) => Promise.all(jobs) };
 let places = []; // after an interruption a song goes on at the start of a bar
 
-// base = URL next to which recordings/ and speech/ lie
+// base = URL next to which recordings/ and speech/ lie; loadAll runs the loading jobs of one kind (the game can show progress)
 export function configureAudio(options) {
   cfg = { ...cfg, ...options };
   places = cfg.songs.map(() => 0);
-}
-
-export const rnd = (a, b) => a + Math.random() * (b - a);
-
-const buffers = new WeakMap(); // each sound rendered once per AudioContext
-export function buffer(c, name, seconds, fill, channels = 1) {
-  if (!buffers.has(c)) buffers.set(c, {});
-  const all = buffers.get(c);
-  if (!all[name]) {
-    all[name] = c.createBuffer(channels, Math.ceil(seconds * c.sampleRate), c.sampleRate);
-    for (let i = 0; i < channels; i++) fill(all[name].getChannelData(i), c.sampleRate);
-  }
-  return all[name];
 }
 
 export function playBuffer(c, o, t, b, gain = 1) {
@@ -81,14 +71,21 @@ export function loadSounds() {
   loadSpeech();
 }
 
+// Where the voices come from: first the core, then the game (if it has a base). The game's files win.
+const voiceBases = () => [new URL('./voices/', import.meta.url), cfg.base].filter(Boolean);
+
 // recordings/list.json: { "goat": [{ "file": "goat-1.wav", "rate": 1, "gain": 1 }] }. With several takes, one is picked at random.
+// A name in the game's list replaces the core takes of that name.
 export async function loadRecordings() {
-  if (!cfg.base) return; // this game brings no recordings
-  const list = await fetch(new URL('recordings/list.json', cfg.base), { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  const source = {}; // name -> { base, takes }
+  for (const base of voiceBases()) {
+    const list = await fetch(new URL('recordings/list.json', base), { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    for (const [name, takes] of Object.entries(list)) source[name] = { base, takes };
+  }
   const next = {};
-  await cfg.loadAll('recordings', Object.entries(list).flatMap(([name, takes]) => takes.map(async (take) => {
+  await cfg.loadAll('recordings', Object.entries(source).flatMap(([name, { base, takes }]) => takes.map(async (take) => {
     try {
-      const data = await fetch(new URL(`recordings/${take.file}`, cfg.base), { cache: 'no-cache' }).then((r) => r.arrayBuffer());
+      const data = await fetch(new URL(`recordings/${take.file}`, base), { cache: 'no-cache' }).then((r) => r.arrayBuffer());
       (next[name] ??= []).push({ ...take, buffer: await ctx.decodeAudioData(data) });
     } catch { console.warn(`Aufnahme fehlt: ${take.file}`); }
   })));
@@ -155,7 +152,7 @@ export function play(name, at, gain = 1) {
   if (cfg.stings[name]) gain *= cfg.stings[name] * musicVolume / 100;
   const { out, close } = channel(at, gain), t = ctx.currentTime + 0.012;
   let time = 0;
-  if (recordings[name]) time = playTake(ctx, out, t, name, takeOf(name)); else cfg.sounds[name]?.(ctx, out, t); // most emotes only exist spoken
+  if (recordings[name]) time = playTake(ctx, out, t, name, takeOf(name)); else (cfg.sounds[name] ?? CHARACTER_SOUNDS[name])?.(ctx, out, t); // most emotes only exist spoken
   cfg.onPlay?.({ ctx, name, time, out, t, recordings });
   makeRoom(name, t, time || 0.5);
   setTimeout(close, Math.max(9500, time * 1000 + 500));
@@ -184,10 +181,13 @@ export function playMeme(who, buffer, at) {
 // ---------- Spoken texts: speech/lines.json, generated in advance with audio-workshop/audio.sh ----------
 let lines = {}, mouth = null;
 async function loadSpeech() {
-  if (!cfg.base) return; // this game brings no recordings
-  const get = (file) => fetch(new URL(`speech/${file}`, cfg.base), { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(file); return r; });
-  const all = await get('lines.json').then((r) => r.json()).catch(() => ({}));
-  await cfg.loadAll('speech', Object.entries(all).flatMap(([pool, list]) => list.map(async (line, i) => {
+  const source = {}; // pool -> { get, texts }
+  for (const base of voiceBases()) {
+    const get = (file) => fetch(new URL(`speech/${file}`, base), { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(file); return r; });
+    const all = await get('lines.json').then((r) => r.json()).catch(() => ({}));
+    for (const [pool, texts] of Object.entries(all)) source[pool] = { get, texts };
+  }
+  await cfg.loadAll('speech', Object.entries(source).flatMap(([pool, { get, texts }]) => texts.map(async (line, i) => {
     try { (lines[pool] ??= [])[i] = { ...line, buffer: await ctx.decodeAudioData(await (await get(`${pool}-${i + 1}.mp3`)).arrayBuffer()) }; } catch { console.warn(`Text fehlt: ${pool}-${i + 1}`); }
   })));
 }

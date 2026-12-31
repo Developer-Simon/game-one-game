@@ -28,12 +28,12 @@ export const WISHES = [
     ['kasse', 'Teleshopping: verkauft', 'Kassenschublade: etwas klappern lassen und ein Glöckchen oder Glas anschlagen.', 0.9, 2, null],
     ['filmstart', 'Film ab', 'Filmprojektor anlaufen lassen: ein Klick, dann schneller werdendes Rattern.', 1.2, 1, null],
     ['static', 'Schwarzbild', 'Rauschen wie ein Fernseher ohne Sender.', 1.1, 1, null],
-    ['land', 'Landung nach dem Sprung', 'Mit beiden Füßen auf den Boden hüpfen, Mikro nah am Boden.', 0.3, 2, null],
+    ['land', 'Landung nach dem Sprung', 'Mit beiden Füßen auf den Boden hüpfen, Mikro nah am Boden. Kommt schon aus core/voices; eine Aufnahme hier ersetzt ihn nur in Deluxe.', 0.3, 2, null],
     ['seat', 'Hinsetzen im Publikum', 'Auf einen knarrenden Stuhl setzen.', 0.6, 2, null],
   ] },
   { group: 'Zuerst: hört man ständig', items: [
     ['goat', 'Ziege meckert', '„Määääh“ auf einem langen Ton. Das Zittern macht der Filter.', 1, 4, 'goat'],
-    ['step', 'Schritt', 'Mit dem Schuh einmal auf harten Boden treten, Mikro nah am Boden.', 0.2, 4, null],
+    ['step', 'Schritt', 'Mit dem Schuh einmal auf harten Boden treten, Mikro nah am Boden. Kommt schon aus core/voices; eine Aufnahme hier ersetzt ihn nur in Deluxe.', 0.2, 4, null],
     ['pickup', 'Etwas nehmen oder geben', 'Einen kleinen Gegenstand vom Tisch greifen, Mikro nah dran.', 0.4, 3, null],
     ['click', 'Knopf am Pult', 'Einen dicken Schalter oder Kugelschreiber einmal drücken.', 0.2, 3, null],
     ['laugh', 'Publikum lacht', 'Lach jede Runde anders: kichern, prusten, grölen.', 2, 3, 'crowd'],
@@ -62,7 +62,7 @@ export const WISHES = [
   { group: 'Kür', items: [
     ['shout', 'Crew ruft „Sendepause!“', 'Ruf es jede Runde im selben Moment, laut und fröhlich. Kommt nach der Schlussmusik.', 1.5, 2, 'crowd'],
     ['clap', 'Einmal klatschen', 'Ein einzelner, trockener Klatscher.', 0.2, 4, null],
-    ['five', 'High five', 'Kräftig in die eigene Hand oder auf den Oberschenkel schlagen, ohne Stimme.', 0.3, 3, null],
+    ['five', 'High five', 'Kräftig in die eigene Hand oder auf den Oberschenkel schlagen, ohne Stimme. Kommt schon aus core/voices; eine Aufnahme hier ersetzt ihn nur in Deluxe.', 0.3, 3, null],
     ['ovation', 'Großer Applaus', 'Ein paar Runden klatschen, dann auf „Stimme“ umstellen und jubeln.', 5, 1, 'applause'],
     ['cheer', 'Publikum jubelt', '„Juhuuu!“, „Wuhuuu!“, „Jaaa!“, jede Runde anders.', 2, 2, 'crowd'],
     ['murmur', 'Publikum tuschelt', 'Jede Runde leise murmeln, als wäre gerade etwas passiert.', 2, 3, 'murmur'],

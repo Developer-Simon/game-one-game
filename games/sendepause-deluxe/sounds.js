@@ -1,57 +1,11 @@
 // Alle Geräusche entstehen im Browser, die Musik spielt die Band in music.js.
 // Eigene Aufnahmen ersetzen den erzeugten Klang. Sie liegen in recordings/, aufnehmen kann man sie im Klanglabor (npm run soundlab).
 import { buffer, configureAudio, playBuffer, rnd } from '../../core/audio.js';
+import { bell, CHARACTER_SOUNDS, envelope, noise, thump, tone } from '../../core/synth.js';
 import { loadAll } from './loading.js';
 import { CLIP, createBand, LOBBY, prepare, SONGS, STINGS } from './music.js';
 export * from '../../core/audio.js';
 export { LOBBY };
-
-const hz = (n) => 440 * 2 ** ((n - 69) / 12);
-
-// ---------- Bausteine: c = AudioContext, out = Ausgang, t = Startzeit ----------
-function envelope(c, out, t, { gain, attack = 0.004, time, hold = 0 }) {
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(gain, t + attack);
-  g.gain.setValueAtTime(gain, t + attack + hold);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(time, attack + hold + 0.01));
-  g.connect(out);
-  return g;
-}
-
-function tone(c, out, t, { from, to = from, time = 0.2, bend = time, type = 'sine', gain = 0.3, attack, hold, lowpass, lowpassTo, detune = 0 }) {
-  const o = c.createOscillator();
-  let end = envelope(c, out, t, { gain, attack, time, hold });
-  o.type = type;
-  o.detune.value = detune;
-  o.frequency.setValueAtTime(from, t);
-  o.frequency.exponentialRampToValueAtTime(to, t + bend);
-  if (lowpass) {
-    const f = c.createBiquadFilter();
-    f.frequency.setValueAtTime(lowpass, t);
-    f.frequency.exponentialRampToValueAtTime(lowpassTo ?? lowpass, t + time);
-    f.connect(end);
-    end = f;
-  }
-  o.connect(end);
-  o.start(t);
-  o.stop(t + time + 0.02);
-}
-
-const white = (c) => buffer(c, 'white', 2, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; });
-
-function noise(c, out, t, { time = 0.1, freq = 1500, to = freq, q = 1, gain = 0.4, attack = 0.002, hold, type = 'bandpass' }) {
-  const s = c.createBufferSource(), f = c.createBiquadFilter();
-  s.buffer = white(c);
-  s.loop = true;
-  f.type = type;
-  f.Q.value = q;
-  f.frequency.setValueAtTime(freq, t);
-  f.frequency.exponentialRampToValueAtTime(to, t + time);
-  s.connect(f).connect(envelope(c, out, t, { gain, attack, time, hold }));
-  s.start(t, Math.random() * 1.5);
-  s.stop(t + time + 0.02);
-}
 
 // Stimme: Stimmband-Ton durch drei Mundraum-Resonanzen. Damit sprechen Moderator, Ziege und Publikum.
 const VOWELS = { a: [760, 1250, 2500], e: [480, 1900, 2550], i: [300, 2200, 2950], o: [480, 860, 2400], u: [320, 740, 2250], ae: [720, 1750, 2600] };
@@ -122,9 +76,6 @@ function hum(c, out, t, { base, notes, beat = 0.18, gain = 0.4 }) {
   for (const o of [...voices, sway]) { o.start(t); o.stop(at + 0.5); }
 }
 
-const bell = (c, o, t, f, gain = 0.16, time = 0.9) => [[1, 1], [2.01, 0.45], [2.76, 0.28], [5.4, 0.12]].forEach(([k, g]) => tone(c, o, t, { from: f * k, time: time / Math.sqrt(k), gain: gain * g }));
-const thump = (c, o, t, gain = 0.8, from = 130, to = 42, time = 0.18) => tone(c, o, t, { from, to, time, bend: time * 0.5, gain });
-
 // Klatschende Menge: viele einzelne Hände mit eigener Tonhöhe
 const crowd = (c, name, seconds, hands, shape) => buffer(c, name, seconds, (d, rate) => {
   for (let k = 0; k < hands; k++) {
@@ -137,6 +88,7 @@ const crowd = (c, name, seconds, hands, shape) => buffer(c, name, seconds, (d, r
 const people = (n, fn) => { for (let i = 0; i < n; i++) fn(i % 2 ? rnd(190, 290) : rnd(105, 165), i % 2 ? 1.14 : 1, i); };
 
 export const SOUNDS = {
+  ...CHARACTER_SOUNDS,
   // Sendung
   jingle: STINGS.jingle,
   finale: STINGS.finale,
@@ -150,14 +102,10 @@ export const SOUNDS = {
   click: (c, o, t) => { noise(c, o, t, { time: 0.02, freq: 3800, gain: 0.7 }); tone(c, o, t, { from: 320, to: 160, time: 0.05, gain: 0.35 }); noise(c, o, t + 0.07, { time: 0.015, freq: 2600, gain: 0.35 }); },
   lever: (c, o, t) => { noise(c, o, t, { time: 0.16, freq: 900, to: 2200, q: 4, gain: 0.4 }); thump(c, o, t + 0.15, 0.8, 210, 90, 0.12); noise(c, o, t + 0.15, { time: 0.05, freq: 2600, gain: 0.8 }); bell(c, o, t + 0.15, 420, 0.06, 0.3); },
   snip: (c, o, t) => { noise(c, o, t, { time: 0.07, freq: 3500, to: 7500, q: 5, gain: 0.8 }); noise(c, o, t + 0.08, { time: 0.03, freq: 5200, q: 2, gain: 1 }); bell(c, o, t + 0.08, 2900, 0.05, 0.16); },
-  pickup: (c, o, t) => { tone(c, o, t, { from: 380, to: 760, time: 0.12, type: 'triangle', gain: 0.25 }); noise(c, o, t, { time: 0.09, freq: 1200, gain: 0.35 }); },
-  slap: (c, o, t) => { noise(c, o, t, { time: 0.045, freq: 2100, q: 0.9, gain: 1.4 }); noise(c, o, t, { time: 0.09, freq: 420, q: 1.2, gain: 0.9 }); },
-  thud: (c, o, t) => { noise(c, o, t, { time: 0.16, freq: 140, to: 80, q: 1.6, gain: 1.6 }); noise(c, o, t, { time: 0.04, freq: 900, q: 0.8, gain: 0.5 }); },
   clap: (c, o, t) => { noise(c, o, t, { time: 0.05, freq: 1250, q: 1.4, gain: 1.3 }); noise(c, o, t + 0.009, { time: 0.07, freq: 1900, q: 0.8, gain: 0.6 }); },
   rattle: (c, o, t) => { for (let i = 0; i < 9; i++) { noise(c, o, t + i * 0.13 + rnd(0, 0.04), { time: 0.05, freq: rnd(700, 1900), q: 6, gain: 0.9 }); tone(c, o, t + i * 0.13, { from: rnd(150, 230), time: 0.05, gain: 0.2, type: 'triangle' }); } },
   spray: (c, o, t) => { noise(c, o, t, { time: 1.4, freq: 5200, to: 2600, q: 0.5, gain: 0.55, attack: 0.04, hold: 0.9 }); noise(c, o, t, { time: 1.4, freq: 600, q: 0.7, gain: 0.3, attack: 0.05, hold: 0.8 }); },
   coffee: (c, o, t) => { noise(c, o, t, { time: 0.7, freq: 5200, q: 1, gain: 0.25, attack: 0.1, hold: 0.4 }); for (let i = 0; i < 9; i++) tone(c, o, t + 0.25 + i * 0.07, { from: rnd(260, 420), to: rnd(520, 800), time: 0.06, gain: 0.16 }); bell(c, o, t + 1, 1760, 0.1, 0.6); },
-  step: (c, o, t) => { thump(c, o, t, 0.4, rnd(95, 120), 55, 0.07); noise(c, o, t + 0.012, { time: 0.05, freq: rnd(1500, 2300), q: 0.8, gain: 0.13 }); },
 
   // Pannen
   phrase: (c, o, t) => hum(c, o, t, { base: 147, notes: melody(6, 10), gain: 0.2 }),
@@ -183,8 +131,6 @@ export const SOUNDS = {
   quack: (c, o, t) => [0, 0.2].forEach((d) => voice(c, o, t + d, { pitch: 270, to: 200, time: 0.15, vowel: 'ae', gain: 0.8, breath: 0.1, shake: 60, shakeDepth: 0.5 })),
 
   // Miteinander
-  dance: (c, o, t) => { for (let i = 0; i < 8; i++) { thump(c, o, t + i * 0.42, 0.5, 125, 48, 0.16); noise(c, o, t + i * 0.42 + 0.21, { time: 0.05, freq: 7500, type: 'highpass', gain: 0.18 }); tone(c, o, t + i * 0.42 + 0.21, { from: hz([57, 60, 64, 62][i % 4]), time: 0.16, type: 'triangle', gain: 0.22 }); } },
-  five: (c, o, t) => { noise(c, o, t, { time: 0.06, freq: 1300, q: 1, gain: 1.8 }); thump(c, o, t, 0.4, 220, 110, 0.07); [0, 4, 7].forEach((n, i) => bell(c, o, t + 0.05 + i * 0.05, hz(79 + n), 0.1, 0.7)); },
   hiss: (c, o, t) => { noise(c, o, t, { time: 0.62, freq: 6200, q: 0.5, gain: 0.32, attack: 0.06, hold: 0.45 }); for (let i = 0; i < 5; i++) tone(c, o, t + rnd(0, 0.5), { from: rnd(240, 420), to: rnd(500, 800), time: 0.05, gain: 0.12 }); },
   stir: (c, o, t) => { for (const d of [0, 0.32]) { noise(c, o, t + d, { time: 0.26, freq: 700, to: 1300, q: 1.4, gain: 0.35, attack: 0.08, hold: 0.08 }); tone(c, o, t + d + 0.12, { from: 1250, time: 0.09, gain: 0.05 }); } },
   plop: (c, o, t) => { tone(c, o, t, { from: 190, to: 620, time: 0.11, gain: 0.5 }); noise(c, o, t + 0.09, { time: 0.22, freq: 1500, to: 600, q: 0.8, gain: 0.35 }); },
@@ -213,7 +159,6 @@ export const SOUNDS = {
   buzzer: (c, o, t) => { tone(c, o, t, { from: 196, time: 0.38, hold: 0.3, type: 'square', gain: 0.13, lowpass: 1500 }); tone(c, o, t, { from: 247, time: 0.38, hold: 0.3, type: 'square', gain: 0.1, lowpass: 1500 }); },
 
   // Bewegung
-  land: (c, o, t) => { thump(c, o, t, 0.7, 110, 45, 0.12); noise(c, o, t + 0.01, { time: 0.09, freq: 700, q: 0.7, gain: 0.3 }); },
   seat: (c, o, t) => { thump(c, o, t + 0.06, 0.5, 130, 60, 0.12); noise(c, o, t, { time: 0.22, freq: 500, to: 900, q: 7, gain: 0.3, attack: 0.04 }); },
 
   // Publikum

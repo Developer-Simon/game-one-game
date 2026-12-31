@@ -230,7 +230,9 @@ function wish([name, title, how, seconds, count, filter]) {
 }
 
 // ---------- Gesprochene Texte ----------
-const speech = await fetch('../speech/lines.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({}));
+const coreSpeech = await fetch('/core/voices/speech/lines.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({}));
+const speech = { ...coreSpeech, ...(await fetch('../speech/lines.json', { cache: 'no-cache' }).then((r) => r.json()).catch(() => ({}))) };
+const speechFolder = (pool) => (pool in coreSpeech ? '/core/voices/speech/' : '../speech/');
 const speaker = new Audio();
 let vetoes = await fetch('../speech/veto.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 const vetoCount = () => { const n = Object.keys(vetoes).length; $('vetoes').textContent = n ? `${n} mit Veto` : ''; };
@@ -268,7 +270,7 @@ const castOf = (pool) => EMOTES[pool] ? 'Emotes der Crew' : pool === 'guest' ? '
 const spokenLine = (pool, all) => all.map((line, i) => {
     const name = `${pool}-${i + 1}`;
     return el('div', { className: 'line' }, el('button', { textContent: '▶', ariaLabel: 'Anhören', onclick: () => {
-      speaker.src = `../speech/${name}.mp3`;
+      speaker.src = `${speechFolder(pool)}${name}.mp3`;
       speaker.volume = getVolume() / 100;
       speaker.play().catch(() => status(`${name} ist noch nicht gesprochen.`));
     } }), el('code', {}, name, ...(EMOTES[pool] ? [el('small', {}, `${EMOTES[pool]}, ${VOICES[i % VOICES.length]}`)] : [])), el('span', {}, line.text ?? line),

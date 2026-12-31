@@ -1,21 +1,4 @@
 {
-  "five": [
-    {
-      "file": "five-1.wav",
-      "rate": 1,
-      "gain": 1.209
-    },
-    {
-      "file": "five-2.wav",
-      "rate": 1,
-      "gain": 1.609
-    },
-    {
-      "file": "five-3.wav",
-      "rate": 1,
-      "gain": 1.235
-    }
-  ],
   "clap": [
     {
       "file": "clap-1.wav",
@@ -128,32 +111,6 @@
       "rate": 1,
       "gain": 0.97,
       "from": "sfx_lever_4.wav@1798634781016"
-    }
-  ],
-  "step": [
-    {
-      "file": "step-1.wav",
-      "rate": 1,
-      "gain": 0.341,
-      "from": "sfx_step_1.wav@1798635863744"
-    },
-    {
-      "file": "step-2.wav",
-      "rate": 1,
-      "gain": 0.554,
-      "from": "sfx_step_2.wav@1798635863749"
-    },
-    {
-      "file": "step-3.wav",
-      "rate": 1,
-      "gain": 0.647,
-      "from": "sfx_step_5.wav@1798637444795"
-    },
-    {
-      "file": "step-4.wav",
-      "rate": 1,
-      "gain": 0.478,
-      "from": "sfx_step_3.wav@1798635863754"
     }
   ],
   "flicker": [
@@ -546,20 +503,6 @@
       "file": "snore-3.wav",
       "rate": 1,
       "gain": 0.292
-    }
-  ],
-  "land": [
-    {
-      "file": "land-1.wav",
-      "rate": 1,
-      "gain": 0.536,
-      "from": "sfx_land_4.wav@1798648862310"
-    },
-    {
-      "file": "land-2.wav",
-      "rate": 1,
-      "gain": 0.816,
-      "from": "sfx_land_3.wav@1798648862309"
     }
   ],
   "static": [

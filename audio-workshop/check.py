@@ -4,7 +4,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # /projekt i
 import difflib, glob, json, os, re, torch, torchaudio
 F = torchaudio.functional
 OUT = ROOT + "/audio-workshop/output/speech"
-lines = json.load(open(ROOT + "/games/sendepause-deluxe/speech/lines.json"))
+lines = {**json.load(open(ROOT + "/core/voices/speech/lines.json")), **json.load(open(ROOT + "/games/sendepause-deluxe/speech/lines.json"))}
 bundle = torchaudio.pipelines.VOXPOPULI_ASR_BASE_10K_DE
 model, labels = bundle.get_model().eval(), bundle.get_labels()
 torch.set_num_threads(12)

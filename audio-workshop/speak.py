@@ -10,9 +10,9 @@ torch.backends.cudnn.enabled = False  # sonst übersetzt ROCm für jede Satzlän
 OUT, VOICES = ROOT + "/audio-workshop/output/speech", ROOT + "/audio-workshop/voices"
 CREW = dict(wave="froh", thumbs="froh", bow="froh", offer="froh", facepalm="genervt", help="schreck", push="schreck")  # reihum von den vier Crew-Stimmen, je mit passendem Vorbild (ohne eigenes "genervt" gilt "schreck")
 os.makedirs(OUT, exist_ok=True)
-lines, said = json.load(open(ROOT + "/games/sendepause-deluxe/speech/lines.json")), json.load(open(f"{VOICES}/texts.json"))
+lines, said = {**json.load(open(ROOT + "/core/voices/speech/lines.json")), **json.load(open(ROOT + "/games/sendepause-deluxe/speech/lines.json"))}, json.load(open(f"{VOICES}/texts.json"))
 jobs = [(f"{pool}-{n}", l["text"] if isinstance(l, dict) else l, "guest" if pool in ("guest", "askLady") else f"crew{(n - 1) % 4 + 1}" if pool == "ask" else "werbung" if pool.startswith("clip") else ("passantin", "passant", "teen")[(n - 1) // 3] if pool == "street" else f"crew{(n - 1) % 4 + 1}-{CREW[pool]}" if pool in CREW else "host") for pool, all in lines.items() for n, l in enumerate(all, 1) if pool != "crowdWish"]  # die Rufe aus dem Saal macht choir.py
-done = lambda n: os.path.exists(f"{OUT}/{n}.wav") or os.path.exists(f"{ROOT}/games/sendepause-deluxe/speech/{n}.mp3")  # was schon im Spiel ist, bleibt
+done = lambda n: os.path.exists(f"{OUT}/{n}.wav") or os.path.exists(f"{ROOT}/core/voices/speech/{n}.mp3") or os.path.exists(f"{ROOT}/games/sendepause-deluxe/speech/{n}.mp3")  # was schon im Spiel ist, bleibt
 jobs = [j for j in jobs if not done(j[0]) and (len(sys.argv) < 2 or j[0] in sys.argv[1:] or j[0].split("-")[0] in sys.argv[1:])]
 jobs.sort(key=lambda j: len(j[1]))  # ähnlich lange zusammen, das spart Rechenzeit
 torch.set_num_threads(12); torch.manual_seed(int(os.environ.get("SEED", 7)))

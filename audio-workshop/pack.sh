@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Macht aus output/speech/*.wav gleich laute MP3s im Spiel und trägt die Zeiten der Fluchwörter ein (vorher: audio.sh check)
 set -e
-cd "$(dirname "$0")"; to=../games/sendepause-deluxe/speech
-pack() { n=$(basename "$1" .wav); trim="silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.12,afade=d=0.04,areverse,"; case $n in hostCurse*) trim= ;; esac  # hinten sanft ausklingen lassen
-  ffmpeg -nostdin -loglevel error -y -i "$1" -af "${trim}loudnorm=I=-17:TP=-1.5:LRA=7" -ar 24000 -ac 1 -b:a 56k "$2/$n.mp3"; }
+cd "$(dirname "$0")"; to=../games/sendepause-deluxe/speech; core=../core/voices/speech
+# Pools of the core (wave, thumbs, …) go to core/voices/speech, all others to the game
+corepools=" $(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))))' "$core/lines.json") "
+pack() { n=$(basename "$1" .wav); dir=$to; case "$corepools" in *" ${n%-*} "*) dir=$core ;; esac; trim="silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-55dB:start_silence=0.12,afade=d=0.04,areverse,"; case $n in hostCurse*) trim= ;; esac  # hinten sanft ausklingen lassen
+  ffmpeg -nostdin -loglevel error -y -i "$1" -af "${trim}loudnorm=I=-17:TP=-1.5:LRA=7" -ar 24000 -ac 1 -b:a 56k "$dir/$n.mp3"; }
 export -f pack
-ls output/speech/*.wav | xargs -P 8 -I{} bash -c 'pack "$1" "$2"' _ {} "$to"
+export to core corepools
+ls output/speech/*.wav | xargs -P 8 -I{} bash -c 'pack "$1"' _ {}
 python3 - "$to/lines.json" <<'PY'
 import json, sys
 lines, check = json.load(open(sys.argv[1])), json.load(open("output/speech/check.json"))
