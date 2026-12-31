@@ -2,9 +2,3 @@
 #sheets .sheet h1 { color: #ff8ab8; }
 #crew li { display: flex; align-items: center; gap: .7rem; padding: .3rem 0; }
 #crew li i { width: .85rem; height: .85rem; border-radius: 50%; }
-/* The card stays on the left so the group picture has room */
-@media (min-width: 640px) {
-  #sheets:has(#pause[hidden]) { align-items: start; padding-left: clamp(.75rem, 4vw, 5rem); }
-  .sheet { width: min(29rem, 52vw); }
-  #lobbyEmotes { grid-template-columns: repeat(3, 1fr); }
-}

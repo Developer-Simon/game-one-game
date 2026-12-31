@@ -126,7 +126,6 @@ function hostGame(name) {
 }
 
 function joinGame(name) {
-  $('link').value = location.href;
   const session = joinSession({
     open: (h) => joinRoom(PREFIX, room, h),
     onReady: (s) => { guest = s; s.join(name); },
