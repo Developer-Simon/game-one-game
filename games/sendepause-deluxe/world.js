@@ -16,7 +16,6 @@ import { goat as makeGoat, item } from './props.js';
 import { reflections } from '../../core/textures.js';
 import { decorate } from './decor.js';
 import { createHands } from '../../core/hands.js';
-import { lookFor } from '../../core/look.js';
 import { handGoals } from './handposes.js';
 import { createCinema } from './cinema.js';
 import { lineNow, presenter, prompted, WHY } from './standin.js';
@@ -999,7 +998,7 @@ export function createWorld(canvas) {
       seen.add(p.id);
       let a = avatars.get(p.id);
       if (!a) {
-        a = person({ ...lookFor(p.name, p.color), headset: p.color });
+        a = person({ ...p.look, headset: p.color });
         grounded(a);
         a.add(nameTag(p.name, p.color));
         a.userData.hold = makeHand(a, 0.17, 1.02, 0.44);
@@ -1082,7 +1081,7 @@ export function createWorld(canvas) {
       else { camera.position.set(3.6 + sway * 0.5, 1.75, -1.1); camera.lookAt(wide ? 3.3 : 5, 1.5, -5.4); }
     }
     const mine = me && !me.lobby && running ? v.players.find((p) => p.id === me.id) : null, my = mine && gestures.get(me.id), myAge = my ? time - my.at : 0;
-    myHands.update(mine ? { ...lookFor(mine.name, mine.color), item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my && myAge < my.def.time ? my.kind : null, cues: my?.def.cues, k: myAge, speed: me.speed, stride: me.stride } : null, dt);
+    myHands.update(mine ? { ...mine.look, item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my && myAge < my.def.time ? my.kind : null, cues: my?.def.cues, k: myAge, speed: me.speed, stride: me.stride } : null, dt);
     if (my?.kind === 'bow' && myAge < 1.8 && !reduced.matches) { const b = Math.sin(myAge / 1.8 * Math.PI); camera.rotation.x -= b * 0.6; camera.position.y -= b * 0.18; } // der Kopf geht mit
     const menu = !me || me.lobby, fov = menu ? 50 : playerFov;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }

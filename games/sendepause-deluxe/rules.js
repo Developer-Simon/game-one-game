@@ -21,16 +21,14 @@ import * as host from './host.js';
 import * as cooking from './cooking.js';
 import * as standin from './standin.js';
 import { onMark } from './actor.js';
-import { BOARD } from '../../core/soundboard/board.js';
+import { addPlayer, applyPose, createSocial } from '../../core/players.js';
 
-export const MAX_PLAYERS = 8;
+export { MAX_PLAYERS } from '../../core/players.js';
 export const GREEN = 0.4;          // Tonpegel zwischen -GREEN und +GREEN ist gut
 export const LOW_MOOD = 0.25;
 export const BOSS_GRACE = 1200;
 const POSTS = ['control', 'booth', 'crowd'];
 const GOOD = 7, BAD = -12, CLAP_WINDOW = 1500, FUSE_WINDOW = 2500, EAT_TIME = 13_000;
-const REACH = 2.6, FIVE_WINDOW = 3000, BOARD_PAUSE = 1500;
-const PLAYER_COLORS = ['#ff5a7a', '#36c5f0', '#ffd23f', '#5dd879', '#b388ff', '#ff9f45', '#f4f4f6', '#3ddbc0'];
 const STAGES = { cooking, shopping, clip, guest, weather, quiz: contest, outside };
 
 // events: false schaltet die zufälligen Pannen ab (für Tests)
@@ -70,24 +68,11 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const score = (n) => { s.rating = Math.max(0, Math.min(100, s.rating + n)); };
   const find = (type) => s.mishaps.find((m) => m.type === type);
   const active = (type) => { const m = find(type); return m?.phase === 'on' ? m : undefined; };
-  // Was Spieler miteinander machen: Emotes, High five, Schubsen, Weitergeben. Bewegung und Ton entstehen bei jedem selbst.
-  const social = (type, from, to, more) => { s.social = [...s.social, { id: ++counter, type, from: from.id, to: to?.id, ...more }].slice(-10); };
   const bound = (id) => guest.onChair(s) === id || contest.atDesk(s, id) || onMark(s) === id || standin.presenter(s) === id; // sitzt im Sessel, steht am Quizpult, an der Kulisse oder am Tisch
-  const together = {
-    give(p, mate) { if (p.item && !outside.GEAR.includes(p.item) && !mate.item && !bound(mate.id)) { mate.item = p.item; p.item = null; social('give', p, mate, { item: mate.item }); } },
-    five(p, mate) {
-      if (mate.five?.to !== p.id || s.t - mate.five.t > FIVE_WINDOW) { p.five = { to: mate.id, t: s.t }; return social('offer', p, mate); }
-      p.five = mate.five = null;
-      for (const q of [p, mate]) if (s.t >= q.fiveAt) { q.fiveAt = s.t + 20_000; q.boost = Math.max(q.boost, s.t + 8000); }
-      social('five', p, mate);
-    },
-    push(p, mate) {
-      if (s.t < p.pushAt || s.seat === mate.id || bound(mate.id)) return;
-      p.pushAt = s.t + 1500;
-      const d = distance(p, mate) || 1;
-      social('push', p, mate, { dx: (mate.x - p.x) / d, dz: (mate.z - p.z) / d });
-    },
-  };
+  // Was Spieler miteinander machen: Emotes, High five, Schubsen, Weitergeben, Soundboard. Bewegung und Ton entstehen bei jedem selbst.
+  const soc = createSocial(s, {
+    now, roomOf, canGive: (p, mate) => !outside.GEAR.includes(p.item) && !bound(mate.id), canPush: (p, mate) => s.seat !== mate.id && !bound(mate.id),
+  });
   const cameraOk = (i) => !s.cams[i].broken && !s.cams[i].dirty;
 
   const timeOf = (type) => Math.round(MISHAPS[type].time * (MISHAPS[type].fixed ? 1 : type === 'curse' ? Math.max(0.85, Math.min(1.15, tune.time)) : tune.time));
@@ -229,11 +214,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
   return {
     s,
     join(id, name) {
-      if (s.phase === 'running' || s.players.length >= MAX_PLAYERS || s.players.some((p) => p.id === id)) return false;
-      const color = PLAYER_COLORS.find((c) => !s.players.some((p) => p.color === c));
-      const [x, z] = SPAWNS[PLAYER_COLORS.indexOf(color)];
-      const voice = Math.max(0, VOICES.findIndex((_, i) => !s.players.some((p) => p.voice === i)));
-      s.players.push({ id, voice, name: String(name ?? '').trim().slice(0, 20) || 'Praktikant', color, x, z, yaw: 0, y: 0, low: false, shot: 0, item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, posts: [] });
+      if (s.phase === 'running') return false;
+      const p = addPlayer(s.players, id, name, { spawns: SPAWNS, fallbackName: 'Praktikant' });
+      if (!p) return false;
+      Object.assign(p, { shot: 0, boost: 0, posts: [] });
       assignPosts();
       return true;
     },
@@ -260,14 +244,9 @@ export function createGame(random = Math.random, { events = true, rundown = null
       s.phase = 'running';
       s.newspaper = null;
     },
-    move(id, { x, z, yaw, pitch, y, low } = {}) {
+    move(id, message) {
       const p = s.players.find((q) => q.id === id);
-      if (!p || ![x, z, yaw].every(Number.isFinite)) return;
-      p.yaw = yaw;
-      p.y = Number.isFinite(y) ? Math.max(0, Math.min(0.6, y)) : 0;
-      p.low = low === true;
-      p.pitch = Number.isFinite(pitch) ? pitch : 0; // für die Kamera auf der Schulter
-      if (s.seat !== id && !bound(id)) { p.x = x; p.z = z; }
+      applyPose(p, message, { locked: s.seat === id || bound(id) });
     },
     tick(dt) {
       if (s.phase !== 'running') return;
@@ -324,7 +303,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       if (what === 'emote') {
         const emote = Number.isInteger(value) && EMOTES[value];
         if (!emote) return;
-        social(emote.id, p);
+        soc.emit(emote.id, p);
         if (s.phase !== 'running') return;
         if (s.pre) return preshow.emoted(s, p, emote.id);
         if (!boss) STAGES[onStage]?.emoted?.(ctx, p, value);
@@ -335,10 +314,8 @@ export function createGame(random = Math.random, { events = true, rundown = null
         return;
       }
       if (what === 'board') {
-        // Jeder höchstens alle anderthalb Sekunden. Die Uhr steht in der Lobby, deshalb zählt hier die echte
-        if (!BOARD.some((b) => b.id === value) || now() - (p.boardAt ?? -BOARD_PAUSE) < BOARD_PAUSE) return;
-        p.boardAt = now();
-        social('board', p, null, { sound: value });
+        // Jeder höchstens alle anderthalb Sekunden. Die Uhr steht in der Lobby, deshalb zählt hier die echte (steckt in createSocial)
+        if (!soc.board(p, value)) return;
         if (s.phase === 'running' && watched && !seated && !fixed) resolve(boss, false, p);
         if (s.phase === 'running' && s.rating <= 0) end();
         return;
@@ -351,9 +328,8 @@ export function createGame(random = Math.random, { events = true, rundown = null
         s.seat = id;
         return void Object.assign(p, SEAT);
       }
-      if (Object.hasOwn(together, what)) {
-        const mate = s.players.find((q) => q.id === value && q !== p);
-        if (mate && !boss && distance(p, mate) < REACH && roomOf(p.x, p.z) === roomOf(mate.x, mate.z)) together[what](p, mate);
+      if (['give', 'five', 'push'].includes(what)) {
+        if (!boss) soc.together(p, what, value);
         return;
       }
       const [, name, n] = what.match(/^([a-z]+)(\d?)$/) ?? [];
