@@ -5,6 +5,7 @@ import { allowed, COUNT, minutes, PLAN, RUBRICS, segmentAt, showTime } from './r
 import * as L from './layout.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
 import { createRoom, joinRoom } from '../../core/net.js';
+import { hostSession, joinSession, startClock } from '../../core/session.js';
 import { createWorld } from './world.js';
 import { CLIPS, offAir, RUN } from './clip.js';
 import * as guestShow from './guest.js';
@@ -91,7 +92,7 @@ $('startForm').onsubmit = (ev) => {
   $('go').disabled = true;
   unlock();
   setMessage('Verbinde …');
-  if (guest) guest.send({ t: 'join', name });
+  if (guest) guest.join(name);
   else if (room && !testing) joinGame(name);
   else hostGame(name);
 };
@@ -110,38 +111,22 @@ function hostGame(name) {
   if (testing) return testRoom(name);
   const game = createGame(Math.random, { pre: true });
   game.join('host', name);
-  const broadcast = () => {
-    const v = game.view();
-    for (const p of game.s.players) if (p.id === 'host') receive(v, 'host'); else net.send(p.id, { t: 'view', v, id: p.id });
-  };
-  const net = createRoom(ROOM_PREFIX, {
-    onReady: (code) => { $('link').value = `${location.href.split('#')[0]}#${code}`; setMessage(''); broadcast(); },
-    onMessage: (id, m) => {
-      if (m?.t === 'move') return game.move(id, m);
-      if (m?.t === 'join' && !game.join(id, m.name)) net.send(id, { t: 'full' });
-      if (m?.t === 'act') game.act(id, m.what, m.value);
-      broadcast();
-    },
-    onLeave: (id) => { game.leave(id); broadcast(); },
+  const session = hostSession({
+    game,
+    open: (h) => createRoom(ROOM_PREFIX, h),
+    onView: receive,
+    onReady: (code) => { $('link').value = `${location.href.split('#')[0]}#${code}`; setMessage(''); session.publish(); },
     onError,
   });
-  sendAct = (what, value) => { game.act('host', what, value); broadcast(); };
-  sendMove = (m) => game.move('host', m);
+  sendAct = session.act;
+  sendMove = session.move;
   game.setDifficulty(localStorage.getItem('difficulty'));
-  chooseLevel = (level) => { game.setDifficulty(level); localStorage.setItem('difficulty', level); broadcast(); };
-  $('start').onclick = $('again').onclick = () => { game.start(); broadcast(); lock(); };
+  chooseLevel = (level) => { game.setDifficulty(level); localStorage.setItem('difficulty', level); session.publish(); };
+  $('start').onclick = $('again').onclick = () => { game.start(); session.publish(); lock(); };
   try { game.setPlan(JSON.parse(localStorage.getItem('plan'))); } catch { /* unlesbar, dann eben alles zufällig */ }
-  choosePlan = (plan) => { game.setPlan(plan); localStorage.setItem('plan', JSON.stringify(game.s.plan)); broadcast(); };
+  choosePlan = (plan) => { game.setPlan(plan); localStorage.setItem('plan', JSON.stringify(game.s.plan)); session.publish(); };
   // Takt aus einem Worker, damit er auch läuft, wenn der Tab im Hintergrund ist
-  const clock = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${STEP / 2})`])));
-  let last = performance.now(), n = 0;
-  clock.onmessage = () => {
-    const now = performance.now(), wasRunning = game.s.phase === 'running';
-    game.tick(Math.min(250, now - last));
-    last = now;
-    if (wasRunning && (++n % 2 === 0 || game.s.phase !== 'running')) broadcast();
-    net.dropStale();
-  };
+  startClock(STEP / 2, (dt) => session.step(dt));
   addEventListener('beforeunload', (e) => { if (game.s.players.length > 1) e.preventDefault(); });
   if (debug) window.game = game;
 }
@@ -197,17 +182,16 @@ function testRoom(name) {
 }
 
 function joinGame(name) {
-  const net = joinRoom(ROOM_PREFIX, room, {
-    onReady: () => { guest = net; net.send({ t: 'join', name }); },
-    onMessage: (m) => {
-      if (m.t === 'view') { setMessage(''); receive(m.v, m.id); }
-      if (m.t === 'full') { setMessage('Die Sendung läuft schon oder die Crew ist voll. Versuch es nach der Runde noch mal.'); $('go').disabled = false; }
-    },
+  const session = joinSession({
+    open: (h) => joinRoom(ROOM_PREFIX, room, h),
+    onReady: (s) => { guest = s; s.join(name); },
+    onView: (v, id) => { setMessage(''); receive(v, id); },
+    onFull: () => { setMessage('Die Sendung läuft schon oder die Crew ist voll. Versuch es nach der Runde noch mal.'); $('go').disabled = false; },
     onLeave: () => { guest = view = null; me.lobby = true; hush(); hushMemes(); soundboard.cancel(); setMusic(null); document.exitPointerLock?.(); $('go').disabled = false; setMessage('Der Host ist weg. Die Sendung ist vorbei.'); showSheets(); },
     onError,
   });
-  sendAct = (what, value) => net.send({ t: 'act', what, value });
-  sendMove = (m) => net.send({ t: 'move', ...m });
+  sendAct = session.act;
+  sendMove = session.move;
 }
 
 $('copy').onclick = async () => {
