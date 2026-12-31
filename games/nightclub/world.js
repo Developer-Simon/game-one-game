@@ -4,6 +4,7 @@ import { createStage } from '../../core/stage.js';
 import { createAvatars } from '../../core/avatars.js';
 import { createHands } from '../../core/hands.js';
 import { mat, mesh, rbox } from '../../core/figure.js';
+import { groupSpot } from '../../core/lobby.js';
 import { BAR, FLOOR, ROOM } from './layout.js';
 
 const COLORS = ['#ff3d8b', '#2fd4ff', '#b388ff'];
@@ -55,27 +56,30 @@ export function createWorld(canvas) {
     gesture: (id, kind, more) => avatars.gesture(id, kind, more),
     setFov(deg) { playerFov = deg; },
     setQuality: (q) => stage.setQuality(q),
-    // view may be null (menu). me is the local body, target the mate in front or null
-    render(view, dt, me, myId, target) {
+    // view may be null (menu). me is the local body, target the mate in front or null. inside: false while in the lobby
+    render(view, dt, me, myId, target, inside) {
       time += dt;
       if (!reduced.matches) {
         const beat = Math.floor(time * 2);
         tiles.forEach((m, i) => { m.emissiveIntensity = (i * 7 + beat * 3) % 5 === 0 ? 1.1 : 0.25; });
         lamps.forEach((l, i) => { l.position.x = FLOOR.x + (i - 1) * 3 + Math.sin(time * 0.7 + i * 2) * 1.5; });
       }
-      avatars.update(view?.players ?? [], { dt, time, skip: (p) => p.id === myId });
-      const mine = view?.players.find((p) => p.id === myId);
+      // Outside the room the players pose for a group picture, facing the camera
+      const players = !view ? [] : inside ? view.players : view.players.map((p) => ({ ...p, yaw: 0, y: 0, low: false }));
+      avatars.update(players, { dt, time, skip: (p) => inside && p.id === myId, place: inside ? undefined : (p) => groupSpot(players, p, { x: 0, z: 0 }) });
+      const mine = inside ? view?.players.find((p) => p.id === myId) : null;
       if (mine) {
         const bob = reduced.matches ? 0 : Math.sin(me.stride * 5) * 0.022 * Math.min(1, me.speed);
         camera.position.set(me.x, (me.eye ?? 1.62) + (me.y ?? 0) + bob, me.z);
         camera.rotation.set(me.pitch, me.yaw, 0);
       } else {
-        camera.position.set(0, 2.2, 5.5);
-        camera.rotation.set(-0.18, 0, 0);
+        const wide = innerWidth > 900;
+        camera.position.set(0.35, 1.6, -5);
+        camera.lookAt(wide ? 2.25 : 0.35, 1.15, 0.5);
       }
       const mineGesture = mine && avatars.current(myId);
       hands.update(mine ? { ...mine.look, item: null, offer: false, goat: false, target, hold: false, gesture: mineGesture ? mineGesture.kind : null, cues: mineGesture?.def.cues, k: mineGesture?.k ?? 0, speed: me.speed, stride: me.stride } : null, dt);
-      stage.setFov(mine ? playerFov : 55);
+      stage.setFov(mine ? playerFov : 50);
       stage.render(dt);
     },
   };

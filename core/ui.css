@@ -81,6 +81,13 @@ input[role=switch]:checked::before { transform: translateX(1.2rem); }
 }
 @media (prefers-reduced-transparency: reduce) { .glass { background: #1a1c28; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @media (prefers-contrast: more) { .glass { background: #0d0e15; border: 1px solid #fff; } :root { --soft: #fff; } }
+/* ---------- Choice buttons (voice, difficulty) ---------- */
+.label { font-size: .875rem; font-weight: 600; color: var(--soft); }
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; margin: .4rem 0; padding: .25rem; border-radius: 1rem; background: rgba(0, 0, 0, .32); }
+#voices { grid-template-columns: repeat(4, 1fr); }
+.levels button { padding: .6rem .3rem; border-radius: .8rem; background: transparent; font-size: .9375rem; }
+.levels button[aria-pressed=true] { background: rgba(255, 255, 255, .92); color: #15161d; opacity: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+
 /* ---------- Emotes ---------- */
 #corner { position: absolute; right: 1.25rem; bottom: 1.25rem; display: grid; justify-items: end; gap: .6rem; }
 #boost, #emotes { padding: .6rem 1rem; border-radius: 1.2rem; font-weight: 600; }

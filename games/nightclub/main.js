@@ -12,7 +12,8 @@ import { createToast, floatIcon } from '../../core/hud.js';
 import { backup, memes } from '../../core/soundboard/memes.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createReactions } from '../../core/soundboard/reactions.js';
-import { EMOTES } from '../../core/gestures/emotes.js';
+import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
+import { emoteButtons } from '../../core/lobby.js';
 import { getMemeVolume, getVolume, hushMemes, listen, loadSounds, playMeme, setMemeVolume, setVolume, unlock } from '../../core/audio.js';
 
 const PREFIX = 'nightclub-', STEP = 1000 / 12;
@@ -25,6 +26,7 @@ const said = (icon) => floatIcon($('said'), icon);
 const world = createWorld($('view'));
 const room = location.hash.slice(1);
 let guest = null, view = null, myId = null, socialSeen = 0;
+let inside = false; // false: still in the lobby, the group picture; true: in the club
 let sendAct = () => {}, sendMove = () => {};
 const me = { x: 0, z: 4, yaw: 0, pitch: 0, speed: 0, stride: 0, y: 0, vy: 0, low: false, eye: 1.62, vx: 0, vz: 0, shove: { x: 0, z: 0 } };
 
@@ -46,7 +48,7 @@ const soundboard = createSoundboard({
 let target = null;
 const controls = createControls({
   canvas: $('view'), me, debug, soundboard,
-  running: () => !!view, playing: () => playing(), sensitivity: () => sensitivity,
+  running: () => inside, playing: () => playing(), sensitivity: () => sensitivity,
   onUse: (isDown) => { if (isDown && playing() && target) sendAct(target.act, target.mate); },
   onKey: (code, e) => {
     if (e.repeat) return false;
@@ -57,20 +59,30 @@ const controls = createControls({
   onBoardTap: () => $('emotes').classList.toggle('open'),
   onLockChange: () => showSheets(),
 });
-const playing = () => !!view && (controls.locked() || debug);
+const playing = () => inside && (controls.locked() || debug);
 
 const socialEvent = createReactions({
   view: () => view, myId: () => myId, say: said, toast,
   gesture: (id, kind, more) => world.gesture(id, kind, more),
   place: (p) => ({ x: p.x, z: p.z, room: 'club' }),
-  lobby: () => false,
+  lobby: () => !inside,
   shove: (x, z) => { me.shove.x += x; me.shove.z += z; },
 });
 
 function showSheets() {
-  const which = !view ? 'home' : controls.locked() || debug ? null : 'pause';
+  const which = !view ? 'home' : !inside ? 'lobby' : controls.locked() || debug ? null : 'pause';
   for (const s of $('sheets').querySelectorAll('.sheet')) s.hidden = s.id !== which;
-  $('hud').hidden = !view || which === 'pause';
+  $('hud').hidden = which !== null;
+}
+
+function renderCrew() {
+  $('crew').replaceChildren(...view.players.map((p) => {
+    const dot = el('i');
+    dot.style.background = p.color;
+    return el('li', {}, dot, el('span', {}, p.name + (p.id === myId ? ' (du)' : '')));
+  }));
+  const mine = view.players.find((p) => p.id === myId);
+  [...$('voices').children].forEach((b, i) => b.setAttribute('aria-pressed', i === mine?.voice));
 }
 
 function receive(v, id) {
@@ -78,6 +90,7 @@ function receive(v, id) {
   if (first) socialSeen = v.social.at(-1)?.id ?? 0;
   view = v;
   myId = id;
+  renderCrew();
   if (first) {
     const mine = v.players.find((p) => p.id === id);
     Object.assign(me, { x: mine.x, z: mine.z, yaw: Math.atan2(mine.x, mine.z), pitch: 0 });
@@ -88,7 +101,7 @@ function receive(v, id) {
 
 // ---------- Joining ----------
 const setMessage = (text) => { $('message').textContent = text; };
-const fail = (text) => { guest = view = null; setMessage(text); $('go').disabled = false; document.exitPointerLock?.(); showSheets(); };
+const fail = (text) => { guest = view = null; inside = false; setMessage(text); $('go').disabled = false; document.exitPointerLock?.(); showSheets(); };
 const ERRORS = { 'peer-unavailable': 'Diesen Raum gibt es nicht (mehr).', 'no-connection': 'Keine Direktverbindung zum Host möglich. Lasst mal jemand anderen hosten.' };
 const onError = (type) => {
   const text = ERRORS[type] ?? `Verbindungsproblem (${type}). Versuch es noch mal.`;
@@ -145,6 +158,10 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('link').value); $('copy').textContent = 'Kopiert'; } catch { /* the link stays selected */ }
 };
 $('emoteList').append(...EMOTES.map((e, i) => el('li', {}, el('kbd', {}, i + 1), `${e.icon} ${e.name}`)));
+$('voices').append(...VOICES.map((name, i) => el('button', { type: 'button', onclick: () => sendAct('voice', i) }, name)));
+emoteButtons($('lobbyEmotes'), emote);
+$('enter').onclick = () => { inside = true; showSheets(); controls.lock(); };
+$('toLobby').onclick = () => { inside = false; showSheets(); };
 
 let sensitivity = Number(localStorage.getItem('sensitivity') ?? 100);
 $('sensitivity').value = sensitivity;
@@ -160,7 +177,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   target = null;
-  if (view) {
+  if (inside && view) {
     const on = (...codes) => playing() && controls.down(...codes);
     stepBody(me, {
       fx: on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), fz: on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp'),
@@ -176,10 +193,10 @@ function frame(now) {
   $('prompt').classList.toggle('shown', !!target);
   $('crosshair').classList.toggle('on', !!target);
   if (target) $('promptText').textContent = target.label;
-  world.render(view, dt, me, myId, target?.id);
+  world.render(view, dt, me, myId, target?.id, inside);
 }
 loadSounds();
 world.resize();
 showSheets();
 requestAnimationFrame(frame);
-if (debug) Object.assign(window, { me, world, current: () => ({ view, target }) });
+if (debug) Object.assign(window, { me, world, current: () => ({ view, target }), enter: () => $('enter').click() });

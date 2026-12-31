@@ -36,11 +36,21 @@
     <p id="message" class="note" role="status"></p>
     <a class="back" href="../../">Zur Spielekiste</a>
   </section>
+  <section id="lobby" class="sheet glass" hidden>
+    <h2>Lobby</h2>
+    <ul id="crew"></ul>
+    <span class="label">Deine Stimme</span>
+    <div id="voices" class="levels" role="group" aria-label="Deine Stimme"></div>
+    <div id="lobbyEmotes"></div>
+    <div class="row soundRow"><button type="button" class="openBoard">Emote-Rad</button><button type="button" class="openSounds">Sounds laden <small></small></button></div>
+    <div class="row"><input id="link" readonly aria-label="Einladungslink"><button id="copy" type="button">Kopieren</button></div>
+    <button id="enter" type="button" class="primary">Rein in den Club</button>
+  </section>
   <section id="pause" class="sheet glass" hidden>
     <h2>Pause</h2>
     <button id="resume" type="button" class="primary">Weiter</button>
     <p class="note">WASD laufen, Leertaste springen, C ducken, 1 bis 6 Emotes, Q Emote-Rad, E High five, F schubsen.</p>
-    <div class="row"><input id="link" readonly aria-label="Einladungslink"><button id="copy" type="button">Kopieren</button></div>
+    <button id="toLobby" type="button" class="wide">Zur Lobby</button>
     <div class="settings">
       <label for="sensitivity">Maus</label><input id="sensitivity" type="range" min="30" max="200">
       <label for="volume">Lautstärke</label><input id="volume" type="range" min="0" max="100">

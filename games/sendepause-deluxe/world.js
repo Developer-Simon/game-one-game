@@ -11,6 +11,7 @@ import { createStage } from '../../core/stage.js';
 import { decorate } from './decor.js';
 import { createHands } from '../../core/hands.js';
 import { handGoals } from './handposes.js';
+import { groupSpot } from '../../core/lobby.js';
 import { createCinema } from './cinema.js';
 import { lineNow, presenter, prompted, WHY } from './standin.js';
 import { offAir } from './clip.js';
@@ -928,9 +929,8 @@ export function createWorld(canvas) {
       dt, time,
       skip: (p) => p.id === me?.id && !me.lobby,
       place(p) {
-        if (v.phase !== 'lobby') return p;
-        const i = v.players.indexOf(p), row = Math.floor(i / 4), columns = Math.min(4, v.players.length - row * 4); // Gruppenbild neben der Karte
-        return { x: 4.65 + ((columns - 1) / 2 - i % 4) * 0.95 + row * 0.4, z: 2 + row * 1.1 };
+        // Gruppenbild neben der Karte
+        return v.phase === 'lobby' ? groupSpot(v.players, p, { x: 4.65, z: 2 }) : p;
       },
       seated: (p) => (running && onChair(v) === p.id ? 'chair' : running && v.seat === p.id ? 'seat' : null),
       decorate(a, p, { gesture }) {

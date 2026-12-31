@@ -5,6 +5,7 @@ import { allowed, COUNT, minutes, PLAN, RUBRICS, segmentAt, showTime } from './r
 import * as L from './layout.js';
 import { stepBody } from '../../core/movement.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
+import { emoteButtons } from '../../core/lobby.js';
 import { createRoom, joinRoom } from '../../core/net.js';
 import { hostSession, joinSession, startClock } from '../../core/session.js';
 import { createWorld } from './world.js';
@@ -464,7 +465,7 @@ $('emoteList').append(...EMOTES.map((e, i) => el('li', {}, el('kbd', {}, i + 1),
 // Stimme aussuchen, mit Hörprobe. Die Wahl gilt auch beim nächsten Mal
 const pickVoice = (i) => { localStorage.setItem('voice', i); sendAct('voice', i); };
 $('voices').append(...VOICES.map((name, i) => el('button', { type: 'button', onclick: () => { pickVoice(i); const line = lineOf('wave', i); if (line) shout(line); } }, name)));
-$('lobbyEmotes').append(...EMOTES.map((e, i) => el('button', { type: 'button', title: e.name, ariaLabel: e.name, onclick: () => emote(i) }, e.icon)));
+emoteButtons($('lobbyEmotes'), emote);
 
 // ---------- Steuerung ----------
 // Tasten, Maus und Mauszeiger liegen in core/controls.js; hier steht, was die Tasten im Studio bedeuten

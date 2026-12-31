@@ -33,11 +33,6 @@
 #rigDot { position: absolute; top: 50%; left: 50%; width: 1.5rem; height: 1.5rem; margin: -.75rem; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .5); }
 
 /* ---------- Schwierigkeit ---------- */
-.label { font-size: .875rem; font-weight: 600; color: var(--soft); }
-.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: .25rem; margin: .4rem 0; padding: .25rem; border-radius: 1rem; background: rgba(0, 0, 0, .32); }
-#voices { grid-template-columns: repeat(4, 1fr); }
-.levels button { padding: .6rem .3rem; border-radius: .8rem; background: transparent; font-size: .9375rem; }
-.levels button[aria-pressed=true] { background: rgba(255, 255, 255, .92); color: #15161d; opacity: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
 .paper .label { color: #3a352a; font-family: system-ui, sans-serif; }
 .paper .levels { background: #ddd3ba; }
 .paper .levels button { color: #1d1a14; }
