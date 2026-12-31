@@ -3,6 +3,7 @@ import { createGame } from './rules.js';
 import { CURSES, LEVELS, MISHAPS, PROPS, tuning } from './mishaps.js';
 import { allowed, COUNT, minutes, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
 import * as L from './layout.js';
+import { stepBody } from '../../core/movement.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
 import { createRoom, joinRoom } from '../../core/net.js';
 import { hostSession, joinSession, startClock } from '../../core/session.js';
@@ -75,7 +76,7 @@ const soundboard = createSoundboard({
   preview: async (id) => { unlock(); const buffer = memes.get(id) ?? await backup(id, view?.players.find((p) => p.id === myId)?.voice ?? (Number(localStorage.getItem('voice')) || 0)); if (buffer) playMeme('preview', buffer, null); },
   volume: getMemeVolume, setVolume: setMemeVolume,
 });
-const me = { x: 5, z: 2, yaw: 0, pitch: 0, speed: 0, stride: 0, lobby: true, id: null, curse: null, y: 0, vy: 0, low: false, eye: 1.62, place: null };
+const me = { x: 5, z: 2, yaw: 0, pitch: 0, speed: 0, stride: 0, lobby: true, id: null, curse: null, y: 0, vy: 0, low: false, eye: 1.62, place: null, vx: 0, vz: 0, shove: { x: 0, z: 0 } };
 const keys = new Set();
 let locked = false;
 
@@ -459,7 +460,7 @@ function socialEvent({ type, from, to, dx, dz, sound }) {
   if (type === 'five' && mine) said('✨');
   if (type === 'offer' && mine) toast(`${p.name} will einen High five. Schau hin und drück E!`);
   if (type === 'give' && mine) toast(`${p.name} hat dir etwas in die Hand gedrückt.`);
-  if (type === 'push' && mine) { shove.x += dx * 9; shove.z += dz * 9; toast(`${p.name} hat dich geschubst.`); }
+  if (type === 'push' && mine) { me.shove.x += dx * 9; me.shove.z += dz * 9; toast(`${p.name} hat dich geschubst.`); }
 }
 // Soundboard: Wer die Datei nicht hat, hört die nachgesprochene Fassung in der Stimme des Spielers
 const memeTurn = new Map(); // Spieler-ID -> laufende Nummer, ein neuer Spruch bricht die Folgen des alten ab
@@ -514,7 +515,6 @@ function said(icon) {
     : [{ opacity: 0, transform: 'translate(-50%, 1.5rem) scale(.6)' }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.18 }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, -.6rem)' }], { duration: 1300, easing: 'cubic-bezier(.22, 1, .36, 1)' });
 }
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const shove = { x: 0, z: 0 };
 let emotedAt = 0;
 function emote(i) {
   const now = performance.now();
@@ -842,8 +842,7 @@ function steer(op, turn, zoom, now) {
 }
 
 // ---------- Hauptschleife ----------
-let last = performance.now(), movedAt = 0, stepped = 0;
-const local = {};
+let last = performance.now(), movedAt = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -856,42 +855,29 @@ function frame(now) {
 
     // Laufen: Geschwindigkeit federt weich auf den Zielwert
     const on = (...codes) => playing() && codes.some((c) => keys.has(c));
-    let fx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), fz = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp');
+    const fx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), fz = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp');
     // Sitzplatz: Der Host entscheidet, wer sitzt. Loslaufen oder Springen lässt aufstehen
     const chair = guestShow.onChair(view) === myId, desk = contest.deskOf(view, myId), sits = chair || view.seat === myId, op = cameras.opOf(view, myId), mark = onMark(view) === myId, table = standin.presenter(view) === myId, stays = sits || desk >= 0 || mark || table || !!op, place = placeOf(view, myId);
     if (place !== me.place) {
       const left = me.place;
       me.place = place;
       Object.assign(me, place === 'chair' ? { x: L.GUEST.x, z: L.GUEST.z + 0.17, yaw: Math.PI, pitch: 0, y: 0, vy: 0 } : place === 'desk' ? { ...L.DESKS[desk], yaw: Math.PI, pitch: -0.25, y: 0, vy: 0 } : place === 'table' ? { ...L.HOST, yaw: Math.PI, pitch: -0.05, y: 0, vy: 0 } : place === 'mark' ? { ...view.stage.spot, yaw: Math.PI, pitch: view.stage.kind === 'cooking' ? -0.35 : 0, y: 0, vy: 0 } : place ? { ...L.SEAT, yaw: 0, pitch: 0, y: 0, vy: 0 } : left === 'chair' ? L.GUEST_OUT : left === 'table' ? L.TABLE_OUT : left === 'desk' || left === 'mark' ? {} : L.SEAT_OUT);
-      local.vx = local.vz = shove.x = shove.z = 0;
+      me.vx = me.vz = 0;
+      me.shove.x = me.shove.z = 0;
     }
     if (place === 'crowd' && (fx || fz || on('Space'))) every('stand', 400, now, () => sendAct('stand'));
     runRig(dt, now, on);
     steer(op, fx, -fz, now);
-    if (stays) fx = fz = shove.x = shove.z = 0;
-    me.low = !stays && me.y === 0 && on('KeyC');
-    if (!stays && !me.low && me.y === 0 && on('Space')) me.vy = 3.33; // 0,5 m hoch, 0,6 s lang
-    if (me.vy || me.y) { me.y = Math.max(0, me.y + me.vy * dt); me.vy = me.y ? me.vy - 11.1 * dt : 0; if (!me.y) play('land', null, 0.5); }
-    me.eye += ((sits ? 1.2 : me.low ? 1.05 : 1.62) - me.eye) * (1 - Math.exp(-14 * dt));
-    const length = Math.hypot(fx, fz) || 1, sin = Math.sin(me.yaw), cos = Math.cos(me.yaw), soft = 1 - Math.exp(-14 * dt);
-    const boosted = (view.players.find((p) => p.id === myId)?.boost ?? 0) > view.t, mine = change.heldBy(view, myId), top = mine ? change.SPEED[mine.holders.length] : (boosted ? 5.8 : 4.3) * (me.low ? 0.5 : 1);
+    const boosted = (view.players.find((p) => p.id === myId)?.boost ?? 0) > view.t, mine = change.heldBy(view, myId);
     $('boost').hidden = !boosted;
-    fx /= length; fz /= length;
-    local.vx = (local.vx ?? 0) + ((fx * cos + fz * sin) * top - (local.vx ?? 0)) * soft;
-    local.vz = (local.vz ?? 0) + ((fz * cos - fx * sin) * top - (local.vz ?? 0)) * soft;
-    if (Math.hypot(local.vx, local.vz) < 0.05) local.vx = local.vz = 0;
-    const px = me.x, pz = me.z;
-    // In kleinen Schritten, damit ein Schubser niemanden durch die Wand drückt
-    const mx = (local.vx + shove.x) * dt, mz = (local.vz + shove.z) * dt, steps = stays ? 0 : Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.1));
     const boxes = (view.sets ?? []).filter((k) => k !== mine).map(L.setBox).concat([L.hostBox(view.host)], curtain.curtainBox(view)); // eine rollende Kulisse schiebt auch Stehende zur Seite
     const door = doors.openDoors(view);
-    for (let i = 0; i < steps; i++) { me.x += mx / steps; me.z += mz / steps; L.collide(me, 0.3, boxes, door); }
-    shove.x *= Math.exp(-8 * dt);
-    shove.z *= Math.exp(-8 * dt);
-    if (Math.hypot(shove.x, shove.z) < 0.1) shove.x = shove.z = 0;
-    me.speed = dt ? Math.hypot(me.x - px, me.z - pz) / dt : 0;
-    if (!me.y) me.stride += me.speed * dt * 0.62; // in der Luft zählt kein Schritt
-    if (!me.y && Math.floor(me.stride) !== stepped) { stepped = Math.floor(me.stride); play('step', null, 0.35); }
+    const { landed, footstep } = stepBody(me, { fx, fz, jump: on('Space'), crouch: on('KeyC') }, dt, {
+      stays, sits, top: mine ? change.SPEED[mine.holders.length] : (boosted ? 5.8 : 4.3), crouchFactor: mine ? 1 : 0.5,
+      collide: (m) => L.collide(m, 0.3, boxes, door), // in kleinen Schritten, damit ein Schubser niemanden durch die Wand drückt
+    });
+    if (landed) play('land', null, 0.5);
+    if (footstep) play('step', null, 0.35);
     listen(me.x, me.z, me.yaw, L.roomOf(me.x, me.z));
     if (now - movedAt > STEP) { movedAt = now; sendMove({ x: me.x, z: me.z, yaw: me.yaw, pitch: me.pitch, y: me.y, low: me.low }); }
 

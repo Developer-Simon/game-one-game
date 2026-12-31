@@ -1,3 +1,4 @@
+import { collide as pushOut, distance } from '../../core/collide.js';
 // Raumplan in Metern. x geht nach rechts, z nach vorn (Richtung Publikum). Wird von Regeln und 3D-Welt benutzt.
 //   Regieraum: x -9..-3, z -7..0   Tonkabine: x -9..-3, z 0..7   Studio: x -3..13, z -7..7, der Moderator steht genau in der Mitte   Lager: x 13.2..18.2, z -7..-0.5   Flur mit Knick: x 13.2..18.6, z -0.3..5.4   Garderobe: x 13.2..16.7, z 1.8..7, hinten bis x 18.4   Straße: x 18.6..28.6, z -0.3..6.3
 export const HOST = { x: 5, z: -5.2 };
@@ -70,7 +71,7 @@ export const PASSERS = [21.9, 23.8, 25.7].map((x) => ({ x, z: 4.7 }));
 export const PRANK = { dx: 0.75, z: 5.75 };
 export const STREET_LAMP = { x: 24.75, z: 6 }, SHELTER = [19.7, 5.5, 21.1, 6.1], KIOSK = [26.8, 1.4, 28.6, 5.2];
 export const roomOf = (x, z) => (isStreet(x, z) ? 'street' : isHall(x, z) ? 'flur' : x < -3 ? (z < 0 ? 'control' : 'booth') : 'studio');
-export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export { distance };
 // Frau Krawuttkes Weg hinter ihr Quizpult, außen um die Kulisse herum
 const around = (to) => [...GUEST_PATH.slice(0, 4), ...[[9.5, -3.2], [9.5, -5.6], [to.x, -6], [to.x, to.z]].map(([x, z]) => ({ x, z }))];
 export const deskPath = (k) => around(DESKS[k]);
@@ -134,19 +135,5 @@ export const hostBox = (h) => box(h, 0.35);
 export const hitsSolid = (at, more = []) => { const [x1, z1, x2, z2] = setBox(at); return [...SOLIDS, ...more].some(([a, b, c, d]) => x1 < c && x2 > a && z1 < d && z2 > b); };
 // Schiebt einen Kreis aus allen Hindernissen heraus. sets: Kästen der Kulissen, Wände haben das letzte Wort. open: Türen, durch die man gerade kommt
 export function collide(p, radius = 0.3, sets = [], open = []) {
-  const gaps = open.map((id) => DOORS[id].box);
-  for (let pass = 0; pass < 2; pass++) {
-    for (const wall of [...sets, ...SOLIDS]) {
-      if (gaps.includes(wall)) continue;
-      const [x1, z1, x2, z2] = wall;
-      const nx = Math.max(x1, Math.min(p.x, x2)), nz = Math.max(z1, Math.min(p.z, z2));
-      const dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
-      if (d >= radius) continue;
-      if (d > 1e-6) { p.x = nx + dx / d * radius; p.z = nz + dz / d * radius; continue; }
-      const out = [[p.x - x1, -1, 0], [x2 - p.x, 1, 0], [p.z - z1, 0, -1], [z2 - p.z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
-      p.x += out[1] * (out[0] + radius);
-      p.z += out[2] * (out[0] + radius);
-    }
-  }
-  return p;
+  return pushOut(p, radius, [...sets, ...SOLIDS], open.map((id) => DOORS[id].box));
 }
