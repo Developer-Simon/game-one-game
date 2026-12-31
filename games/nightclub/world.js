@@ -4,7 +4,7 @@ import { createStage } from '../../core/stage.js';
 import { createAvatars } from '../../core/avatars.js';
 import { createHands } from '../../core/hands.js';
 import { mat, mesh, rbox } from '../../core/figure.js';
-import { groupSpot } from '../../core/lobby.js';
+import { groupSpot, frameGroup } from '../../core/lobby.js';
 import { BAR, FLOOR, ROOM } from './layout.js';
 
 const COLORS = ['#ff3d8b', '#2fd4ff', '#b388ff'];
@@ -70,13 +70,16 @@ export function createWorld(canvas) {
       const mine = inside ? view?.players.find((p) => p.id === myId) : null;
       if (mine) {
         const bob = reduced.matches ? 0 : Math.sin(me.stride * 5) * 0.022 * Math.min(1, me.speed);
+        camera.zoom = 1; camera.clearViewOffset();
         camera.position.set(me.x, (me.eye ?? 1.62) + (me.y ?? 0) + bob, me.z);
         camera.rotation.set(me.pitch, me.yaw, 0);
       } else {
-        const wide = innerWidth > 900;
-        camera.position.set(0.35, 1.6, -5);
-        camera.lookAt(wide ? 2.25 : 0.35, 1.15, 0.5);
+        camera.position.set(0, 1.6, -5);
+        camera.lookAt(0, 1.15, 0.5);
+        const card = document.querySelector('#sheets .sheet:not([hidden])');
+        frameGroup(camera, Math.max(1, players.length), innerWidth >= 640 && card ? card.getBoundingClientRect().right : 0, innerWidth, innerHeight, 5.5);
       }
+      camera.updateProjectionMatrix();
       const mineGesture = mine && avatars.current(myId);
       hands.update(mine ? { ...mine.look, item: null, offer: false, goat: false, target, hold: false, gesture: mineGesture ? mineGesture.kind : null, cues: mineGesture?.def.cues, k: mineGesture?.k ?? 0, speed: me.speed, stride: me.stride } : null, dt);
       stage.setFov(mine ? playerFov : 50);
