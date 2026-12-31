@@ -30,6 +30,7 @@ import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
 import { createSoundboard } from './boardui.js';
+import { createControls } from '../../core/controls.js';
 import { BOARD } from '../../core/soundboard/board.js';
 import { backup, backupCues, memes, mouthOf } from './memes.js';
 
@@ -77,8 +78,21 @@ const soundboard = createSoundboard({
   volume: getMemeVolume, setVolume: setMemeVolume,
 });
 const me = { x: 5, z: 2, yaw: 0, pitch: 0, speed: 0, stride: 0, lobby: true, id: null, curse: null, y: 0, vy: 0, low: false, eye: 1.62, place: null, vx: 0, vz: 0, shove: { x: 0, z: 0 } };
-const keys = new Set();
-let locked = false;
+const controls = createControls({
+  canvas: $('view'), me, debug, soundboard,
+  running: () => view?.phase === 'running', playing: () => playing(), sensitivity: () => sensitivity,
+  onUse: (isDown) => (isDown ? press() : release()),
+  onKey: (code, e) => {
+    if (testing && code === 'Tab') { e.preventDefault(); if (!e.repeat) { controls.clear(); release(); switchRole(e.shiftKey ? -1 : 1); } return true; }
+    if (e.repeat) return false;
+    if (!$('rig').hidden && view.stage?.act === 'juggle' && /^(KeyA|KeyD|ArrowLeft|ArrowRight)$/.test(code)) play(rig.key(/A$|Left$/.test(code) ? -1 : 1) ? 'five' : 'land', null, 0.5);
+    if (code === 'KeyF' && target?.mate) sendAct('push', target.mate);
+    if (/^(Digit|Numpad)[1-6]$/.test(code)) { const op = cameras.opOf(view, myId), i = code.at(-1) - 1; if (!op || op.hand) emote(i); else if (L.CAMS[i]) { play('click'); sendAct(`pick${i}`); } } // am Joystick wählen die Ziffern die Kamera
+    return false;
+  },
+  onBoardTap: () => $('emotes').classList.toggle('open'),
+  onLockChange: () => showSheets(),
+});
 
 // ---------- Beitreten ----------
 const setMessage = (text) => { $('message').textContent = text; };
@@ -123,7 +137,7 @@ function hostGame(name) {
   sendMove = session.move;
   game.setDifficulty(localStorage.getItem('difficulty'));
   chooseLevel = (level) => { game.setDifficulty(level); localStorage.setItem('difficulty', level); session.publish(); };
-  $('start').onclick = $('again').onclick = () => { game.start(); session.publish(); lock(); };
+  $('start').onclick = $('again').onclick = () => { game.start(); session.publish(); controls.lock(); };
   try { game.setPlan(JSON.parse(localStorage.getItem('plan'))); } catch { /* unlesbar, dann eben alles zufällig */ }
   choosePlan = (plan) => { game.setPlan(plan); localStorage.setItem('plan', JSON.stringify(game.s.plan)); session.publish(); };
   // Takt aus einem Worker, damit er auch läuft, wenn der Tab im Hintergrund ist
@@ -165,7 +179,7 @@ function testRoom(name) {
   for (const scene of sandbox.SCENES) {
     let box = [...$('scenes').children].find((x) => x.dataset.group === scene.group);
     if (!box) { box = el('div', {}, el('span', { className: 'label' }, scene.group), el('div')); box.dataset.group = scene.group; $('scenes').append(box); }
-    box.lastChild.append(el('button', { type: 'button', onclick: () => { go(scene); lock(); } }, scene.name));
+    box.lastChild.append(el('button', { type: 'button', onclick: () => { go(scene); controls.lock(); } }, scene.name));
   }
   $('sandbox').hidden = false;
   let last = performance.now(), n = 0;
@@ -244,7 +258,7 @@ function receive(v, id) {
 
 function showSheets() {
   const phase = view?.phase;
-  const which = !view ? 'home' : phase === 'lobby' ? 'lobby' : phase === 'over' ? 'over' : locked || debug ? null : 'pause';
+  const which = !view ? 'home' : phase === 'lobby' ? 'lobby' : phase === 'over' ? 'over' : controls.locked() || debug ? null : 'pause';
   for (const s of $('sheets').querySelectorAll('.sheet')) s.hidden = s.id !== which;
   if (!['lobby', 'over'].includes(which)) openPlan(false);
   $('hud').hidden = phase !== 'running' || which === 'pause';
@@ -530,42 +544,12 @@ $('voices').append(...VOICES.map((name, i) => el('button', { type: 'button', onc
 $('lobbyEmotes').append(...EMOTES.map((e, i) => el('button', { type: 'button', title: e.name, ariaLabel: e.name, onclick: () => emote(i) }, e.icon)));
 
 // ---------- Steuerung ----------
-function lock() {
-  if (debug) return;
-  Promise.resolve($('view').requestPointerLock?.()).catch(() => {}); // klappt es nicht, bleibt die Karte mit "Ins Studio" offen
-}
-$('resume').onclick = lock;
-$('view').addEventListener('click', () => { if (view?.phase === 'running' && !locked) lock(); });
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === $('view'); keys.clear(); release(); soundboard.cancel(); showSheets(); });
+// Tasten, Maus und Mauszeiger liegen in core/controls.js; hier steht, was die Tasten im Studio bedeuten
+$('resume').onclick = controls.lock;
+const playing = () => view?.phase === 'running' && (controls.locked() || debug);
 let sensitivity = Number(localStorage.getItem('sensitivity') ?? 100);
-addEventListener('mousemove', (e) => {
-  if (!locked || soundboard.move(e.movementX, e.movementY)) return;
-  me.yaw -= e.movementX * 0.0022 * sensitivity / 100;
-  me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - e.movementY * 0.0022 * sensitivity / 100));
-});
-const playing = () => view?.phase === 'running' && (locked || debug);
-addEventListener('keydown', (e) => {
-  if (!playing()) return;
-  if (testing && e.code === 'Tab') { e.preventDefault(); if (!e.repeat) { keys.clear(); release(); switchRole(e.shiftKey ? -1 : 1); } return; }
-  if (/^(Key[WASDEC]|Arrow|Space)/.test(e.code)) e.preventDefault();
-  if (e.repeat) return;
-  keys.add(e.code);
-  if (e.code === 'KeyE') press();
-  if (!$('rig').hidden && view.stage?.act === 'juggle' && /^(KeyA|KeyD|ArrowLeft|ArrowRight)$/.test(e.code)) play(rig.key(/A$|Left$/.test(e.code) ? -1 : 1) ? 'five' : 'land', null, 0.5);
-  if (e.code === 'KeyF' && target?.mate) sendAct('push', target.mate);
-  if (e.code === 'KeyQ') soundboard.hold();
-  if (/^(Digit|Numpad)[1-6]$/.test(e.code)) { const op = cameras.opOf(view, myId), i = e.code.at(-1) - 1; if (!op || op.hand) emote(i); else if (L.CAMS[i]) { play('click'); sendAct(`pick${i}`); } } // am Joystick wählen die Ziffern die Kamera
-});
-addEventListener('keyup', (e) => {
-  keys.delete(e.code);
-  if (e.code === 'KeyE') release();
-  if (e.code === 'KeyQ' && soundboard.release() && playing()) $('emotes').classList.toggle('open');
-});
-addEventListener('mousedown', (e) => { if (locked && e.button === 0 && !soundboard.open) press(); });
-addEventListener('mouseup', release);
 addEventListener('wheel', (e) => { if (playing() && view.field.by === myId && e.deltaY) sendAct('zoom', -Math.sign(e.deltaY)); }, { passive: true }); // Kamera 4 auf der Schulter
 addEventListener('resize', () => { if (gripped !== null) world.setFinder($('finder').getBoundingClientRect()); });
-addEventListener('blur', () => { keys.clear(); release(); soundboard.cancel(); });
 
 $('volume').value = getVolume();
 $('volume').oninput = () => setVolume(Number($('volume').value));
@@ -854,7 +838,7 @@ function frame(now) {
     $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
     // Laufen: Geschwindigkeit federt weich auf den Zielwert
-    const on = (...codes) => playing() && codes.some((c) => keys.has(c));
+    const on = (...codes) => playing() && controls.down(...codes);
     const fx = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), fz = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp');
     // Sitzplatz: Der Host entscheidet, wer sitzt. Loslaufen oder Springen lässt aufstehen
     const chair = guestShow.onChair(view) === myId, desk = contest.deskOf(view, myId), sits = chair || view.seat === myId, op = cameras.opOf(view, myId), mark = onMark(view) === myId, table = standin.presenter(view) === myId, stays = sits || desk >= 0 || mark || table || !!op, place = placeOf(view, myId);
