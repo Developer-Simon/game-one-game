@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as L from './layout.js';
 import { bake, mat, mesh, rbox } from './people.js';
-import { metres } from './textures.js';
+import { metres } from '../../core/textures.js';
 
 export function decorate(scene, { board, font, kitchen }) {
   const g = new THREE.Group();

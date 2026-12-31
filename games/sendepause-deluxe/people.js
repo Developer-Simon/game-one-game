@@ -2,7 +2,7 @@
 // Drehrichtungen: Bein/Arm x negativ = nach vorn, Knie x positiv = beugen, Ellbogen x negativ = beugen.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { metres, surface } from './textures.js';
+import { metres, surface } from '../../core/textures.js';
 
 const cache = new Map();
 const geo = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };

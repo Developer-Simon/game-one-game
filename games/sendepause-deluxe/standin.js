@@ -4,7 +4,7 @@ import { release } from './cameras.js';
 import { segmentAt, showTime } from './rundown.js';
 import { offAir } from './clip.js';
 import { cut } from './change.js';
-import { EMOTES } from './emotes.js';
+import { EMOTES } from '../../core/gestures/emotes.js';
 
 export const CALL = 10_000, CUE = 4000, HINT = 2000, CUES = 5, LADY = 14_000, HANGS = 10_000;
 const GAP = 900, NEED = 41_000, CLOSING = 16_000, WALK = 6000, REACH = 2.6, GREETING = 6000;

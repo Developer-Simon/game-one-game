@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD, matchFiles } from './soundboard.js';
+import { BOARD, matchFiles } from '../../core/soundboard/board.js';
 import { createGame } from './rules.js';
 
 const ids = (files) => [...matchFiles(files).found.keys()];

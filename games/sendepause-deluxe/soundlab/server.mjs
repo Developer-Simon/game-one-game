@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BOARD } from '../soundboard.js';
+import { BOARD } from '../../../core/soundboard/board.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), folder = path.join(root, 'recordings'), listFile = path.join(folder, 'list.json');
 // Vom Klangmodell erzeugte Vorschläge, siehe audio-workshop/audio.sh

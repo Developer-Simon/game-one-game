@@ -2,7 +2,7 @@
 import { TALK } from './speech/talk.js';
 import { ANYTIME, COLORS, CURSES, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
 import { aged, buildRundown, cleanPlan, drawRundown, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
-import { EMOTES, VOICES } from './emotes.js';
+import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
 import { distance, EXIT, GOAT_SPOT, PARCEL_SPOTS, roomOf, SEAT, SEAT_OUT, SPAWNS } from './layout.js';
 import * as shopping from './shopping.js';
 import * as clip from './clip.js';
@@ -21,7 +21,7 @@ import * as host from './host.js';
 import * as cooking from './cooking.js';
 import * as standin from './standin.js';
 import { onMark } from './actor.js';
-import { BOARD } from './soundboard.js';
+import { BOARD } from '../../core/soundboard/board.js';
 
 export const MAX_PLAYERS = 8;
 export const GREEN = 0.4;          // Tonpegel zwischen -GREEN und +GREEN ist gut

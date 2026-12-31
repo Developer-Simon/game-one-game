@@ -2,7 +2,7 @@
 import { distance, PARCEL_SPOTS, roomOf, STAGE_SPOT } from './layout.js';
 import { opOf, sees } from './cameras.js';
 import { PROPS } from './mishaps.js';
-import { EMOTES } from './emotes.js';
+import { EMOTES } from '../../core/gestures/emotes.js';
 import { offAir } from './clip.js';
 import { RUBRICS } from './rundown.js';
 

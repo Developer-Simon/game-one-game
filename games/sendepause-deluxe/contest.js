@@ -1,7 +1,7 @@
 // Quiz: Zwei Kandidaten am Pult, die Regie kennt nur das richtige Zeichen, der Rest sagt mit Emotes heimlich vor. Reine Regeln, läuft nur beim Host.
 import { DESKS, distance } from './layout.js';
 import { cast, rotate } from './cast.js';
-import { EMOTES } from './emotes.js';
+import { EMOTES } from '../../core/gestures/emotes.js';
 import { inShot } from './spot.js';
 
 // Dieselbe Reihenfolge wie hostContest in speech/lines.json

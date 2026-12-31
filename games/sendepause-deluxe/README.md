@@ -84,7 +84,7 @@ Q halten öffnet das Emote-Rad: aus der Mitte in eine Kategorie ziehen, dahinter
 
 Die Tondateien gehören nicht zum Spiel. Jeder lädt sie einmal selbst („Sounds laden“ in der Lobby oder im Esc-Menü, alle Dateien auf einmal oder hineinziehen). Der Browser merkt sie sich, übers Netz geht nur, welcher Knopf gedrückt wurde. Eine Datei heißt wie ihr Knopf, etwa `stop-it.mp3`; die Kennungen stehen in `soundboard.js`.
 
-Wem eine Datei fehlt, der hört eine nachgesprochene Fassung in der Stimme der Figur (`speech/board-<id>-<1 bis 4>.mp3`, Texte in `speech/board.json`, erzeugt mit `audio-workshop/memes.py` im Ordner darüber).
+Wem eine Datei fehlt, der hört eine nachgesprochene Fassung in der Stimme der Figur (`core/soundboard/clips/board-<id>-<1 bis 4>.mp3`, Texte in `core/soundboard/clips/board.json`, erzeugt mit `audio-workshop/memes.py` im Ordner darüber).
 
 Der Ordner `lokal/` ist nicht im Git. Er enthält die Originale (`lokal/memes/`), die fertigen Schnipsel zum Teilen (`lokal/schnipsel/`) und den Schnittplatz (`lokal/schnittplatz/`). Liegt er da, bedient `npm run soundlab` zusätzlich http://localhost:8090/schnittplatz/. Ein Ordner an anderer Stelle geht mit `LOKAL=/pfad npm run soundlab`.
 
@@ -104,4 +104,4 @@ Den Schwierigkeitsgrad stellt der Host in der Lobby ein. Wie oft Pannen kommen, 
 
 ## Lizenz
 
-[MIT](LICENSE). In `vendor/` liegen [Three.js](https://threejs.org) und [PeerJS](https://peerjs.com), beide unter MIT-Lizenz.
+[MIT](LICENSE). In `core/vendor/` liegen [Three.js](https://threejs.org) und [PeerJS](https://peerjs.com), beide unter MIT-Lizenz.

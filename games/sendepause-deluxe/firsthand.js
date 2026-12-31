@@ -3,7 +3,7 @@
 // Kameramaß: x rechts, y oben, -z nach vorn.
 import * as THREE from 'three';
 import { makeHand, mat, mesh, moveHand } from './people.js';
-import { metres } from './textures.js';
+import { metres } from '../../core/textures.js';
 import { memeHands } from './memeposes.js';
 
 const UPPER = 0.3, LOWER = 0.27, SHOULDER = [0.19, -0.27, 0.06], PALM = 0.05; // PALM: Handgelenk bis Handmitte

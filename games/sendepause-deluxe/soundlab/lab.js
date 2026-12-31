@@ -1,4 +1,4 @@
-import { VOICES } from '../emotes.js';
+import { VOICES } from '../../../core/gestures/emotes.js';
 import { barsOf, SONGS } from '../music.js';
 import { audio, getMusic, getVolume, loadRecordings, play, playTake, rewind, setMusic, setMusicVolume, setRush, setVolume, songPlace, SOUNDS, unlock } from '../sounds.js';
 import { cut, findSound, loudness, openMicrophone, toWav } from './recorder.js';

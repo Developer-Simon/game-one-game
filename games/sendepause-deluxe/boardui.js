@@ -1,8 +1,8 @@
 // Emote-Rad: Q halten, aus der Mitte in eine Kategorie ziehen, weiter in den Fächer, loslassen.
 // Dazu das Fenster zum Laden der eigenen Sounds.
-import { BOARD } from './soundboard.js';
-import { EMOTES } from './emotes.js';
-import { CATEGORIES, RADIUS, aim, heading } from './wheel.js';
+import { BOARD } from '../../core/soundboard/board.js';
+import { EMOTES } from '../../core/gestures/emotes.js';
+import { CATEGORIES, RADIUS, aim, heading } from '../../core/soundboard/wheel.js';
 import { addFiles, clearMemes, loadStored, memes, onMemes } from './memes.js';
 
 const $ = (id) => document.getElementById(id);

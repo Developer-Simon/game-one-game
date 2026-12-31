@@ -15,7 +15,7 @@ import { curtainBox, exposed } from './curtain.js';
 import { clinging, near, tick as grope } from './fan.js';
 import { HOLD, LASTS, PLACES, running } from './weather.js';
 import { atDesk, CALL as DESK_CALL, FAR, LADY, QUESTIONS as RIDDLES } from './contest.js';
-import { EMOTES } from './emotes.js';
+import { EMOTES } from '../../core/gestures/emotes.js';
 import { needs, SMOKE, TASTE } from './cooking.js';
 import { CALL as MARK_CALL, front, onMark } from './actor.js';
 import { card as standCard, hurt, presenter, WHY } from './standin.js';

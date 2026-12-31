@@ -1,9 +1,9 @@
 # Hört die nachgesprochenen Fassungen ab: meldet verpatzte Sätze und trägt die Zeitpunkte der Posen
-# je Stimme in speech/board.json ein. Braucht output/board16/*.wav (memes.sh).
+# je Stimme in core/soundboard/clips/board.json ein. Braucht output/board16/*.wav (memes.sh).
 import difflib, json, os, re, wave, numpy as np, torch
 from transformers import pipeline
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BOARD, WAVS = ROOT + "/games/sendepause-deluxe/speech/board.json", ROOT + "/audio-workshop/output/board16"
+BOARD, WAVS = ROOT + "/core/soundboard/clips/board.json", ROOT + "/audio-workshop/output/board16"
 # Je Zeitpunkt: (Wortanfang, wievielter Treffer, Versatz in Sekunden), Reihenfolge wie die cues in soundboard.js
 ANCHORS = {
     "stop-it": [("get", 1, 0)], "nicht-so-gut-gelaufen": [("aber", 1, 0)],

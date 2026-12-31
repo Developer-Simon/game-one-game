@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import * as L from './layout.js';
 import { mat, mesh, rbox } from './people.js';
 import { NAMES } from './change.js';
-import { metres } from './textures.js';
+import { metres } from '../../core/textures.js';
 
 const BLUE = '#2f8fff', ORANGE = '#ff8a2a', YELLOW = '#ffd23f';
 const LETTERS = ['A', 'B', 'C'];

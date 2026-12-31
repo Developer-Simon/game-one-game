@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Macht aus output/board/*.wav (memes.py) gleich laute MP3s im Spiel und 16-kHz-Kopien für memes_cues.py
 set -e
-cd "$(dirname "$0")"; to=../games/sendepause-deluxe/speech
+cd "$(dirname "$0")"; to=../core/soundboard/clips
 mkdir -p output/board16
 for f in output/board/*.wav; do n=$(basename "$f" .wav)
   pad=; case $n in man-*) pad=",adelay=250,asetpts=N/SR/TB" ;; esac

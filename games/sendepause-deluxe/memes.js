@@ -1,5 +1,5 @@
 // Die selbst geladenen Soundboard-Schnipsel. Sie bleiben im Browser (IndexedDB) und gehen nie übers Netz.
-import { BOARD, matchFiles } from './soundboard.js';
+import { BOARD, matchFiles } from '../../core/soundboard/board.js';
 
 export const memes = new Map(); // Kennung -> AudioBuffer
 const listeners = new Set(), MAX = 5_000_000;
@@ -58,18 +58,18 @@ export async function clearMemes() {
   changed();
 }
 
-// Nachgesprochene Fassung (speech/board-<id>-<Stimme>.mp3) für alle, denen die Datei fehlt
+// Nachgesprochene Fassung (core/soundboard/clips/board-<id>-<Stimme>.mp3) für alle, denen die Datei fehlt
 const backups = new Map();
 export function backup(id, voice) {
   const key = `${id}-${voice + 1}`;
-  if (!backups.has(key)) backups.set(key, fetch(new URL(`speech/board-${key}.mp3`, import.meta.url))
+  if (!backups.has(key)) backups.set(key, fetch(new URL(`../../core/soundboard/clips/board-${key}.mp3`, import.meta.url))
     .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then(decode)
     .catch(() => { backups.delete(key); return null; }));
   return backups.get(key);
 }
 // Zeitpunkte der nachgesprochenen Fassungen: { id: { cues: [je Stimme] } }
 let spoken = {};
-fetch(new URL('speech/board.json', import.meta.url)).then((r) => r.json()).then((all) => { spoken = all; }).catch(() => {});
+fetch(new URL('../../core/soundboard/clips/board.json', import.meta.url)).then((r) => r.json()).then((all) => { spoken = all; }).catch(() => {});
 // Ohne eigene Zeitpunkte werden die der Originale auf die neue Länge gestreckt
 export function backupCues(id, voice, seconds) {
   const entry = BOARD.find((b) => b.id === id);

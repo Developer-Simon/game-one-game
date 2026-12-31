@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOARD } from './soundboard.js';
-import { EMOTES } from './emotes.js';
+import { BOARD } from './board.js';
+import { EMOTES } from '../gestures/emotes.js';
 import { CATEGORIES, RADIUS, aim } from './wheel.js';
 
 // Winkel in Grad, im Uhrzeigersinn von oben
