@@ -1,7 +1,7 @@
 // Ausstattung ohne Spielfunktion. Alles steht an Wänden oder auf Möbeln, damit die Laufwege aus layout.js frei bleiben.
 import * as THREE from 'three';
 import * as L from './layout.js';
-import { bake, mat, mesh, rbox } from './people.js';
+import { bake, mat, mesh, rbox } from '../../core/figure.js';
 import { metres } from '../../core/textures.js';
 
 export function decorate(scene, { board, font, kitchen }) {

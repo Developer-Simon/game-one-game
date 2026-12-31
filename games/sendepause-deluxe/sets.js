@@ -1,7 +1,7 @@
 // Kulissen auf Rollen, Requisitenraum und Bodenmarkierungen. Nur Anzeige, wo etwas steht, sagt der Host.
 import * as THREE from 'three';
 import * as L from './layout.js';
-import { mat, mesh, rbox } from './people.js';
+import { mat, mesh, rbox } from '../../core/figure.js';
 import { NAMES } from './change.js';
 import { metres } from '../../core/textures.js';
 

@@ -1,7 +1,7 @@
 // Zu jedem Soundboard-Knopf eine eigene Pose. k läuft in Sekunden seit Beginn, d ist die Dauer.
 // Vorher stellt pose(p, null) die Grundhaltung her, hier kommt nur das Besondere dazu.
 import * as THREE from 'three';
-import { reach } from './people.js';
+import { reach } from '../figure.js';
 
 const { sin, cos, abs, min, max, PI } = Math;
 const step = (x) => min(1, max(0, x)); // 0 bis 1

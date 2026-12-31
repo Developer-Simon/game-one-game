@@ -1,7 +1,8 @@
 // Die Einspieler: kleine Filme mit den Figuren aus dem Studio, in eigener Kulisse
 import * as THREE from 'three';
 import { CLIPS, RUN } from './clip.js';
-import { goat as makeGoat, life, mat, mesh, person, rbox, reach, settle, walk } from './people.js';
+import { life, mat, mesh, person, rbox, reach, settle, walk } from '../../core/figure.js';
+import { goat as makeGoat } from './props.js';
 
 export function createCinema(board, font) {
   const scene = new THREE.Scene(), eye = new THREE.PerspectiveCamera(32, 16 / 9, 0.1, 30);

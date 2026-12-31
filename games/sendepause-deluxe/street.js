@@ -1,7 +1,8 @@
 // Die Straße vor der braunen Tür: Nacht, Haltestelle, Imbiss, Passanten, Bus und Kamera 4. Nur Anzeige, die Regeln stehen in outside.js.
 import * as THREE from 'three';
 import * as L from './layout.js';
-import { item, life, mat, mesh, person, reach, rbox, settle, SKINS } from './people.js';
+import { life, mat, mesh, person, reach, rbox, settle, SKINS } from '../../core/figure.js';
+import { item } from './props.js';
 import { metres } from '../../core/textures.js';
 import { fieldLens, freshField } from './cameras.js';
 import { BUS, bubbles, PEOPLE } from './outside.js';
