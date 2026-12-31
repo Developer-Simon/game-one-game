@@ -10,7 +10,7 @@ import { segmentAt } from './rundown.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { BOARD } from '../../core/soundboard/board.js';
 import { memePose } from '../../core/gestures/memeposes.js';
-import { MOUTH_RATE } from './memes.js';
+import { MOUTH_RATE } from '../../core/soundboard/memes.js';
 import { HAIRS, idle, life, mat, pose, mesh, person, rbox, reach, settle, sit, SKINS, walk } from '../../core/figure.js';
 import { goat as makeGoat, item } from './props.js';
 import { reflections } from '../../core/textures.js';

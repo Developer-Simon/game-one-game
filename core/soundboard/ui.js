@@ -1,17 +1,17 @@
-// Emote-Rad: Q halten, aus der Mitte in eine Kategorie ziehen, weiter in den Fächer, loslassen.
-// Dazu das Fenster zum Laden der eigenen Sounds.
-import { BOARD } from '../../core/soundboard/board.js';
-import { EMOTES } from '../../core/gestures/emotes.js';
-import { CATEGORIES, RADIUS, aim, heading } from '../../core/soundboard/wheel.js';
+// Emote wheel: hold Q, drag from the middle into a category, on into the fan, let go.
+// Plus the dialog for loading your own sounds.
+import { BOARD } from './board.js';
+import { EMOTES } from '../gestures/emotes.js';
+import { CATEGORIES, RADIUS, aim, heading } from './wheel.js';
 import { addFiles, clearMemes, loadStored, memes, onMemes } from './memes.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
-const HOLD = 160; // ms bis das Rad erscheint
+const HOLD = 160; // ms until the wheel appears
 const face = (b) => [el('span', { className: 'icon', ariaHidden: 'true' }, b.icon), el('span', { className: 'name' }, b.name)];
 const entry = (id) => (id.startsWith('emote:') ? EMOTES[Number(id.slice(6))] : BOARD.find((b) => b.id === id));
 
-// Ringstück als SVG-Pfad, Winkel im Uhrzeigersinn von oben
+// A ring segment as an SVG path, angles clockwise from the top
 function wedge(from, to, inner, outer) {
   const at = (a, r) => `${(Math.sin(a) * r).toFixed(1)} ${(-Math.cos(a) * r).toFixed(1)}`, big = to - from > Math.PI ? 1 : 0;
   return `M${at(from, outer)}A${outer} ${outer} 0 ${big} 1 ${at(to, outer)}L${at(to, inner)}A${inner} ${inner} 0 ${big} 0 ${at(from, inner)}Z`;
@@ -23,7 +23,7 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
   const board = $('board'), wheel = $('wheel'), svg = $('wheelShape'), labels = $('wheelLabels'), dot = $('boardDot'), dialog = $('soundsDialog');
   let timer = 0, open = false, sticky = false, x = 0, y = 0, scale = 1, category = -1, item = -1;
 
-  // Ring mit den Kategorien
+  // Ring with the categories
   const step = Math.PI * 2 / CATEGORIES.length, gap = 0.012;
   const sectors = CATEGORIES.map((c, i) => {
     const shape = path(wedge(heading(i) - step / 2 + gap, heading(i) + step / 2 - gap, RADIUS.dead + 4, RADIUS.ring - 4), 'sector');
@@ -31,7 +31,7 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
     svg.append(shape); labels.append(label);
     return [shape, label];
   });
-  // Der Fächer wird für die offene Kategorie neu gebaut
+  // The fan is rebuilt for the open category
   const fan = el('div', { className: 'fan' }), slices = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   svg.append(slices); labels.append(fan);
   let leaves = [];
@@ -47,13 +47,13 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
       slices.append(shape); fan.append(label);
       return [shape, label];
     });
-    // wächst aus der Mitte in die Richtung der Kategorie
+    // grows out of the middle towards the category
     for (const node of [slices, fan]) node.animate(matchMedia('(prefers-reduced-motion: reduce)').matches ? [{ opacity: 0 }, { opacity: 1 }]
       : [{ opacity: 0, transform: 'scale(.82)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 180, easing: 'cubic-bezier(.22, 1, .36, 1)' });
   }
   const light = (pair, on) => pair?.forEach((n) => n.classList.toggle('picked', on));
   function pick(next) {
-    // In der Totzone bleibt der Fächer stehen, damit man umgreifen kann
+    // In the dead zone the fan stays, so you can change your grip
     if (next.category >= 0 && next.category !== category) {
       light(sectors[category], false);
       category = next.category; item = -1;
@@ -87,7 +87,7 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
     category = -1; item = -1;
     spread(-1);
   }
-  // Mit freiem Mauszeiger (Lobby): zeigen und klicken
+  // With a free mouse pointer (lobby): point and click
   const follow = (e) => { if (!sticky || !open) return; const r = wheel.getBoundingClientRect(); x = (e.clientX - r.left) / scale; y = (e.clientY - r.top) / scale; point(); };
   board.onpointermove = follow;
   board.onclick = (e) => {
@@ -97,7 +97,7 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
   };
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) hide(); });
 
-  // ---------- Laden ----------
+  // ---------- Loading ----------
   const list = $('soundList'), note = $('soundNote');
   const slots = BOARD.map((b) => el('button', { type: 'button', className: 'tile', onclick: () => preview(b.id) }, ...face(b)));
   list.append(...slots);
@@ -129,7 +129,7 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
   const input = $('soundFiles');
   input.onchange = () => { load([...input.files]); input.value = ''; };
 
-  // Das Fenster wächst aus dem Knopf, der es öffnet, und geht auf demselben Weg wieder
+  // The dialog grows out of the button that opens it and leaves the same way
   function openDialog(from) {
     disarm();
     const r = from?.getBoundingClientRect();
@@ -144,7 +144,7 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
   $('memeVolume').value = volume();
   $('memeVolume').oninput = () => setVolume(Number($('memeVolume').value));
 
-  // Alles entfernen erst beim zweiten Druck
+  // Remove all only on the second press
   let armed = 0;
   const disarm = () => { clearTimeout(armed); armed = 0; $('soundClear').textContent = 'Alle entfernen'; };
   $('soundClear').onclick = () => {
@@ -153,7 +153,7 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
     armed = setTimeout(disarm, 3500);
   };
 
-  // Dateien dürfen irgendwo aufs Fenster gezogen werden
+  // Files may be dropped anywhere on the window
   const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
   addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); openDialog(); dialog.classList.add('over'); } });
   addEventListener('dragleave', (e) => { if (!e.relatedTarget) dialog.classList.remove('over'); });
@@ -161,7 +161,7 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
 
   return {
     get open() { return open; },
-    // Q gedrückt: erst nach einem Moment oder bei der ersten Mausbewegung erscheint das Rad
+    // Q pressed: the wheel appears only after a moment or on the first mouse movement
     hold() { if (!open && !timer) timer = setTimeout(show, HOLD); },
     move(dx, dy) {
       if (timer) show();
@@ -172,7 +172,7 @@ export function createSoundboard({ send, preview, volume, setVolume }) {
       point();
       return true;
     },
-    // Q losgelassen. true: es war nur ein kurzes Antippen
+    // Q released. true: it was only a short tap
     release() {
       if (timer) { hide(); return true; }
       if (open && !sticky) { if (chosen()) send(chosen()); hide(); }

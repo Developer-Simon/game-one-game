@@ -29,12 +29,12 @@ import * as standin from './standin.js';
 import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
-import { createSoundboard } from './boardui.js';
+import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createControls } from '../../core/controls.js';
 import { createCards, createToast, floatIcon } from '../../core/hud.js';
 import { createUse, pickMate, pickTarget } from '../../core/interact.js';
 import { BOARD } from '../../core/soundboard/board.js';
-import { backup, backupCues, memes, mouthOf } from './memes.js';
+import { backup, backupCues, memes, mouthOf } from '../../core/soundboard/memes.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };

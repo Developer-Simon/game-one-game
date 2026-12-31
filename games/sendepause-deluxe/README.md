@@ -56,7 +56,7 @@ Kein Build-Schritt.
 | `spot.js` | Aus Versehen im Bild: was die Kameras sehen und wen der Moderator holt |
 | `rules.js` | Spielregeln, laufen nur beim Host |
 | `emotes.js` | Emotes auf den Tasten 1 bis 6 |
-| `soundboard.js`, `memes.js`, `boardui.js` | Soundboard: Knöpfe, selbst geladene Sounds, Brett und Ladefenster |
+| `soundboard.js` | Soundboard: die Knöpfe im Studio. Brett, Ladefenster und eigene Sounds liegen in `core/soundboard/` |
 | `wheel.js` | Kategorien und Zielgeometrie des Emote-Rads |
 | `memeposes.js` | Zu jedem Soundboard-Knopf eine Pose |
 | `layout.js` | Raumplan, Hindernisse, Positionen |

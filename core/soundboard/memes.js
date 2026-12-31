@@ -1,12 +1,12 @@
-// Die selbst geladenen Soundboard-Schnipsel. Sie bleiben im Browser (IndexedDB) und gehen nie übers Netz.
-import { BOARD, matchFiles } from '../../core/soundboard/board.js';
+// The soundboard snippets the players load themselves. They stay in the browser (IndexedDB) and never go over the network.
+import { BOARD, matchFiles } from './board.js';
 
-export const memes = new Map(); // Kennung -> AudioBuffer
+export const memes = new Map(); // id -> AudioBuffer
 const listeners = new Set(), MAX = 5_000_000;
 export const onMemes = (fn) => listeners.add(fn);
 const changed = () => listeners.forEach((fn) => fn());
 
-// AudioBuffer passen in jeden AudioContext, zum Dekodieren braucht es keinen Klick
+// An AudioBuffer fits every AudioContext, and decoding needs no click
 const decode = async (blob) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(await blob.arrayBuffer());
 
 const done = (request) => new Promise((ok, fail) => { request.onsuccess = () => ok(request.result); request.onerror = () => fail(request.error); });
@@ -28,11 +28,11 @@ export async function loadStored() {
       if (!BOARD.some((b) => b.id === id)) continue;
       try { memes.set(id, await decode(await done((await store('readonly')).get(id)))); } catch { console.warn(`Sound unlesbar: ${id}`); }
     }
-  } catch { /* privates Fenster: dann eben nur für diese Sitzung */ }
+  } catch { /* private window: then only for this session */ }
   changed();
 }
 
-// Liefert, wie viele zugeordnet wurden und welche Dateien nirgends passen
+// Returns how many were matched and which files fit nowhere
 export async function addFiles(list) {
   const files = [], unreadable = [];
   for (const blob of list) {
@@ -54,29 +54,29 @@ export async function addFiles(list) {
 
 export async function clearMemes() {
   memes.clear();
-  try { await done((await store('readwrite')).clear()); } catch { /* nichts gespeichert */ }
+  try { await done((await store('readwrite')).clear()); } catch { /* nothing stored */ }
   changed();
 }
 
-// Nachgesprochene Fassung (core/soundboard/clips/board-<id>-<Stimme>.mp3) für alle, denen die Datei fehlt
+// Re-spoken version (clips/board-<id>-<voice>.mp3) for everyone who lacks the file
 const backups = new Map();
 export function backup(id, voice) {
   const key = `${id}-${voice + 1}`;
-  if (!backups.has(key)) backups.set(key, fetch(new URL(`../../core/soundboard/clips/board-${key}.mp3`, import.meta.url))
+  if (!backups.has(key)) backups.set(key, fetch(new URL(`./clips/board-${key}.mp3`, import.meta.url))
     .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(r.status)))).then(decode)
     .catch(() => { backups.delete(key); return null; }));
   return backups.get(key);
 }
-// Zeitpunkte der nachgesprochenen Fassungen: { id: { cues: [je Stimme] } }
+// Cue times of the re-spoken versions: { id: { cues: [per voice] } }
 let spoken = {};
-fetch(new URL('../../core/soundboard/clips/board.json', import.meta.url)).then((r) => r.json()).then((all) => { spoken = all; }).catch(() => {});
-// Ohne eigene Zeitpunkte werden die der Originale auf die neue Länge gestreckt
+fetch(new URL('./clips/board.json', import.meta.url)).then((r) => r.json()).then((all) => { spoken = all; }).catch(() => {});
+// Without own cues, those of the originals are stretched to the new length
 export function backupCues(id, voice, seconds) {
   const entry = BOARD.find((b) => b.id === id);
   return spoken[id]?.cues?.[voice] ?? (entry?.cues ?? []).map((c) => c * seconds / (entry.seconds ?? seconds));
 }
 
-// Wie weit der Mund aufgeht: Lautstärke in Stücken von 1/MOUTH_RATE Sekunden, 0 bis 1
+// How far the mouth opens: loudness in slices of 1/MOUTH_RATE seconds, 0 to 1
 export const MOUTH_RATE = 30;
 const envelopes = new WeakMap();
 export function mouthOf(buffer) {
