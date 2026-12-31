@@ -31,11 +31,16 @@ import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
 import { createSoundboard } from './boardui.js';
 import { createControls } from '../../core/controls.js';
+import { createCards, createToast, floatIcon } from '../../core/hud.js';
+import { createUse, pickMate, pickTarget } from '../../core/interact.js';
 import { BOARD } from '../../core/soundboard/board.js';
 import { backup, backupCues, memes, mouthOf } from './memes.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const toast = createToast($('toast'));
+const showCards = createCards($('hints'));
+const said = (icon) => floatIcon($('said'), icon);
 const POSTS = {
   control: ['Regie', 'Im Regieraum (links hinten): Schalte immer auf die Kamera, in die der Moderator schaut.'],
   booth: ['Ton', 'In der Tonkabine (links vorn): Halte den Pegel im grünen Bereich und piepe Flüche weg.'],
@@ -365,15 +370,7 @@ function drawBar(rundown) {
   }));
 }
 
-let socialSeen = 0, laughs = 0, newsSeen = 0, segmentSeen = null, toastTimer;
-const hintCards = new Map();
-
-function toast(text, kind = '') {
-  $('toast').textContent = text;
-  $('toast').className = `glass shown ${kind}`;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $('toast').classList.remove('shown'), 4500);
-}
+let socialSeen = 0, laughs = 0, newsSeen = 0, segmentSeen = null;
 
 const RESULT_SOUNDS = { 'goat-bad': 'burp', 'parcel-bad': 'ring', 'sneeze-good': 'sneeze', 'sneeze-bad': 'sneeze', 'applause-good': 'ovation', 'blackout-good': 'powerup', 'shop-good': 'kasse', 'show-good': 'cheer', 'spot-good': 'cheer', 'change-good': 'lock', 'weather-good': 'cheer', 'quiz-good': 'cheer', 'street-good': 'cheer', 'cook-good': 'plop', 'taste-good': 'cheer', 'taste-bad': 'gasp' };
 function renderHud() {
@@ -410,7 +407,7 @@ function renderHud() {
   if (v.laughs > laughs) { laughs = v.laughs; play('laugh', AUDIENCE, 1.6); }
 
   // Hilfe hängt vom Raum ab: Was man nicht sieht, müssen die anderen sagen
-  const here = L.roomOf(me.x, me.z), seen = new Set(), cards = [];
+  const here = L.roomOf(me.x, me.z), cards = [];
   for (const m of v.mishaps) {
     const def = MISHAPS[m.type], texts = m.phase === 'warn' ? def.omen ?? def.hints : def.hints;
     const mine = v.players.find((p) => p.id === myId)?.item;
@@ -444,18 +441,7 @@ function renderHud() {
     const jobs = v.players.find((p) => p.id === myId)?.posts ?? [];
     cards.splice(0, cards.length, ...preshow.cards(v, myId, `Deine Aufgabe: ${jobs.map((o) => POSTS[o][0]).join(' und ')}. ${jobs.map((o) => POSTS[o][1]).join(' ')}`));
   }
-  for (const { key, text, kind = '', bar } of cards) {
-    seen.add(key);
-    if (!hintCards.has(key)) {
-      const li = el('li', { className: `glass ${kind}` }, el('span'), el('div', { hidden: bar === undefined }, el('i')));
-      hintCards.set(key, li);
-      $('hints').append(li);
-    }
-    const li = hintCards.get(key);
-    li.firstChild.textContent = text;
-    li.querySelector('i').style.transform = `scaleX(${bar ?? 1})`;
-  }
-  for (const [key, li] of hintCards) if (!seen.has(key)) { li.remove(); hintCards.delete(key); }
+  showCards(cards);
 }
 
 // ---------- Miteinander ----------
@@ -521,14 +507,6 @@ function laughAt(from) {
   for (const q of near) world.gesture(q.id, 'laughing');
   if (near.length) play('laugh', view.phase !== 'running' || p.id === myId ? null : { x: p.x, z: p.z, room: L.roomOf(p.x, p.z) }, 0.8);
 }
-function said(icon) {
-  if (!icon) return;
-  $('said').textContent = icon;
-  $('said').getAnimations().forEach((a) => a.cancel());
-  $('said').animate(reduced.matches ? [{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]
-    : [{ opacity: 0, transform: 'translate(-50%, 1.5rem) scale(.6)' }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.18 }, { opacity: 1, transform: 'translate(-50%, 0)', offset: 0.8 }, { opacity: 0, transform: 'translate(-50%, -.6rem)' }], { duration: 1300, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-}
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let emotedAt = 0;
 function emote(i) {
   const now = performance.now();
@@ -567,50 +545,42 @@ $('quality').onchange = () => { const q = $('quality').checked ? 'high' : 'low';
 world.setQuality($('quality').checked ? 'high' : 'low');
 
 // ---------- Anfassen ----------
-let target = null, holding = null;
-const forward = new THREE.Vector3(), toTarget = new THREE.Vector3();
+let target = null;
+const forward = new THREE.Vector3();
 
 function findTarget() {
   forward.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch));
   if (change.heldBy(view, myId)) return { id: 'letgo', label: 'Loslassen' };
   if (cameras.opOf(view, myId)) return { id: 'drop', label: 'Loslassen' };
-  const here = L.roomOf(me.x, me.z);
-  let best = null, bestAngle = Infinity;
-  for (const t of world.targets(view, me)) {
-    toTarget.copy(t.pos).sub(world.camera.position);
-    const flat = Math.hypot(toTarget.x, toTarget.z), angle = toTarget.angleTo(forward);
-    if (flat > t.range || L.roomOf(t.pos.x, t.pos.z) !== here) continue;
-    if (angle < (t.tight ? 0.2 : t.wide ? 0.6 : 0.42) && angle < bestAngle) { best = t; bestAngle = angle; }
-  }
-  if (!best && outside.canTurn(view, myId)) best = { id: 'turn', label: view.stage.mic === 'self' ? 'Mikro hinhalten' : 'Mikro zu dir' };
-  if (!best && view.mishaps.some((m) => m.type === 'applause')) best = { id: 'clap', label: 'Klatschen' };
+  const look = { eye: world.camera.position, forward, here: L.roomOf(me.x, me.z), roomOf: L.roomOf };
+  const best = pickTarget(world.targets(view, me), look);
+  if (best) return best;
+  if (outside.canTurn(view, myId)) return { id: 'turn', label: view.stage.mic === 'self' ? 'Mikro hinhalten' : 'Mikro zu dir' };
+  if (view.mishaps.some((m) => m.type === 'applause')) return { id: 'clap', label: 'Klatschen' };
   // Mitspieler nur, wenn nichts Wichtigeres im Blick ist
-  const mine = view.players.find((p) => p.id === myId);
-  if (!best) for (const p of view.players) {
-    if (p.id === myId || Math.hypot(p.x - me.x, p.z - me.z) > 2.3 || L.roomOf(p.x, p.z) !== here) continue;
-    const angle = toTarget.set(p.x, 1.35, p.z).sub(world.camera.position).angleTo(forward);
-    if (angle > 0.42 || angle > bestAngle) continue;
-    bestAngle = angle;
-    const give = mine?.item && !p.item, offered = p.five?.to === myId && view.t - p.five.t < 3000;
-    best = { id: 'mate', mate: p.id, act: give ? 'give' : 'five', label: give ? `An ${p.name} weitergeben` : offered ? `Bei ${p.name} einschlagen` : `High five mit ${p.name}` };
-  }
-  return best;
+  return pickMate(view.players, { ...look, me: { id: myId, x: me.x, z: me.z, item: view.players.find((p) => p.id === myId)?.item }, time: view.t });
 }
 
 const PRESS_SOUNDS = { cut: 'click', quieter: 'click', louder: 'click', lever: 'lever', beep: 'beep', cable: 'snip', clap: 'clap', goat: 'goat', extinguisher: 'pickup', fire: 'spray', cam: 'rattle', fuse: 'lever', prop: 'pickup', host: 'pickup', fan: 'squeal', coffee: 'coffee', laugh: 'click', grip: 'lock', stick: 'click', drop: 'lock', table: 'lock', mic: 'pickup', shoulder: 'lock', ask: 'click', turn: 'rustle', shoo: 'click', price: 'click', film: 'lever', sit: 'seat', sign: 'pickup', chair: 'seat', read: 'click', hide: 'pickup', pull: 'pickup', stack: 'pickup', toss: 'toss', grab: 'lock', letgo: 'lock', sun: 'click', wind: 'lever', thunder: 'click', tool: 'pickup', pour: 'pickup', desk: 'seat', answer: 'buzzer', mark: 'seat', feed: 'pickup', throw: 'plop', stir: 'stir', cool: 'click', curtain: 'pickup' };
 const sound = (id) => play(id === 'prop0' ? 'quack' : PRESS_SOUNDS[id.replace(/\d/, '')]);
-function press() {
-  if (!playing() || !target) return;
-  $('prompt').classList.add('down');
-  if (target.mate) return sendAct(target.act, target.mate);
-  sound(target.id);
-  me.holding = !!target.hold;
-  if (target.hold) { holding = { id: target.id, since: performance.now(), time: target.hold * 1000 }; return; }
-  world.press(target.id);
-  if (target.id === 'beep') { beepedAt = performance.now(); bleep(); }
-  sendAct(target.id, target.id === 'beep' ? me.curse?.progress ?? 0 : target.id === 'laugh' ? laughTiming() : target.value); // Timing lokal gemessen, damit Lag nicht stört
-}
-function release() { holding = null; me.holding = false; $('prompt').classList.remove('down'); }
+const use = createUse({
+  onStart(t) {
+    $('prompt').classList.add('down');
+    if (t.mate) return;
+    sound(t.id);
+    me.holding = !!t.hold;
+  },
+  onDone(t) {
+    if (t.mate) return sendAct(t.act, t.mate);
+    if (t.hold) return sendAct(t.id);
+    world.press(t.id);
+    if (t.id === 'beep') { beepedAt = performance.now(); bleep(); }
+    sendAct(t.id, t.id === 'beep' ? me.curse?.progress ?? 0 : t.id === 'laugh' ? laughTiming() : t.value); // Timing lokal gemessen, damit Lag nicht stört
+  },
+  onEnd() { me.holding = false; $('prompt').classList.remove('down'); },
+});
+function press() { if (playing() && target) use.press(target, performance.now()); }
+function release() { use.release(); }
 
 // Wo jemand festsitzt: im Sessel, am Pult, an der Kulisse, am Tisch oder im Publikum
 const placeOf = (v, id) => (guestShow.onChair(v) === id ? 'chair' : contest.deskOf(v, id) >= 0 ? 'desk' : onMark(v) === id ? 'mark' : standin.presenter(v) === id ? 'table' : v.seat === id ? 'crowd' : null);
@@ -883,10 +853,7 @@ function frame(now) {
   if (view?.phase === 'running') {
     target = playing() ? findTarget() : null;
     me.target = target?.id;
-    if (holding && holding.id !== target?.id) release();
-    const done = holding ? (now - holding.since) / holding.time : 0;
-    $('prompt').style.setProperty('--hold', Math.min(1, done));
-    if (done >= 1) { sendAct(holding.id); release(); }
+    $('prompt').style.setProperty('--hold', use.tick(target, now));
     $('prompt').classList.toggle('shown', !!target);
     $('crosshair').classList.toggle('on', !!target);
     $('pushKey').hidden = $('pushLabel').hidden = !target?.mate;
