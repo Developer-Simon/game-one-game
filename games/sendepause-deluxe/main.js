@@ -33,8 +33,8 @@ import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createControls } from '../../core/controls.js';
 import { createCards, createToast, floatIcon } from '../../core/hud.js';
 import { createUse, pickMate, pickTarget } from '../../core/interact.js';
-import { BOARD } from '../../core/soundboard/board.js';
-import { backup, backupCues, memes, mouthOf } from '../../core/soundboard/memes.js';
+import { createReactions } from '../../core/soundboard/reactions.js';
+import { backup, memes } from '../../core/soundboard/memes.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -445,68 +445,13 @@ function renderHud() {
 }
 
 // ---------- Miteinander ----------
-function socialEvent({ type, from, to, dx, dz, sound }) {
-  const p = view.players.find((q) => q.id === from), mine = to === myId;
-  if (!p) return;
-  if (type === 'board') return memeEvent(p, sound);
-  world.gesture(from, type);
-  if (type === 'five') world.gesture(to, 'five');
-  if (type === 'push') world.gesture(to, 'stumble');
-  const at = view.phase !== 'running' || from === myId || (mine && type !== 'offer') ? null : { x: p.x, z: p.z, room: L.roomOf(p.x, p.z) };
-  // Jeder in der Crew hat seine Stimme und je Emote zwei Rufe. Beim Schubsen meldet sich der Geschubste
-  const speaker = type === 'push' ? view.players.find((q) => q.id === to) ?? p : p, line = lineOf(type, speaker.voice + VOICES.length * Math.floor(Math.random() * 2));
-  if (line) shout(line, at); else play(type === 'give' ? 'pickup' : type, at);
-  if (from === myId) said(EMOTES.find((e) => e.id === type)?.icon ?? { offer: '✋', five: '✨' }[type]);
-  if (type === 'five' && mine) said('✨');
-  if (type === 'offer' && mine) toast(`${p.name} will einen High five. Schau hin und drück E!`);
-  if (type === 'give' && mine) toast(`${p.name} hat dir etwas in die Hand gedrückt.`);
-  if (type === 'push' && mine) { me.shove.x += dx * 9; me.shove.z += dz * 9; toast(`${p.name} hat dich geschubst.`); }
-}
-// Soundboard: Wer die Datei nicht hat, hört die nachgesprochene Fassung in der Stimme des Spielers
-const memeTurn = new Map(); // Spieler-ID -> laufende Nummer, ein neuer Spruch bricht die Folgen des alten ab
-async function memeEvent(p, id) {
-  const entry = BOARD.find((b) => b.id === id);
-  if (!entry) return;
-  const turn = (memeTurn.get(p.id) ?? 0) + 1;
-  memeTurn.set(p.id, turn);
-  if (p.id === myId) said(entry.icon);
-  const own = memes.get(id), buffer = own ?? await backup(id, p.voice);
-  if (memeTurn.get(p.id) !== turn || !view) return;
-  const cues = own || !buffer ? entry.cues ?? [] : backupCues(id, p.voice, buffer.duration);
-  world.gesture(p.id, `meme:${id}`, buffer ? { seconds: buffer.duration, cues, mouth: mouthOf(buffer) } : undefined);
-  const at = view.phase !== 'running' || p.id === myId ? null : { x: p.x, z: p.z, room: L.roomOf(p.x, p.z) };
-  if (buffer) playMeme(p.id, buffer, at);
-  const later = (seconds, fn) => setTimeout(() => { if (memeTurn.get(p.id) === turn && view) fn(); }, seconds * 1000);
-  if (id === 'man' && !own) later(cues[0] ?? 0.2, () => play('thud', at));
-  if (id === 'hast-du-n-problem') later(cues[0] ?? 2.15, () => slap(p, !own));
-  if (id === 'brotaufstrich') later((buffer?.duration ?? entry.seconds) - 0.1, () => laughAt(p));
-}
-// Die Backpfeife trifft, wer direkt davor steht. In der Lobby (Gruppenbild) den Nebenmann
-function slap(from, sound) {
-  const p = view.players.find((q) => q.id === from.id);
-  if (!p) return;
-  let target;
-  if (view.phase === 'running') {
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-    const near = (q) => Math.hypot(q.x - p.x, q.z - p.z);
-    target = view.players.filter((q) => q.id !== p.id && near(q) < 1.9 && ((q.x - p.x) * fx + (q.z - p.z) * fz) > near(q) * 0.5).sort((a, b) => near(a) - near(b))[0];
-  } else {
-    const i = view.players.indexOf(p);
-    target = view.players[i + 1] ?? view.players[i - 1];
-  }
-  if (!target) return;
-  world.gesture(target.id, 'slapped');
-  if (sound) play('slap', target.id === myId || view.phase !== 'running' ? null : { x: target.x, z: target.z, room: L.roomOf(target.x, target.z) });
-  if (target.id === myId) { said('💫'); toast(`${p.name} hat dir eine geknallt.`); }
-}
-// Über „Nee, Brotaufstrich“ lachen alle, die nah genug stehen
-function laughAt(from) {
-  const p = view.players.find((q) => q.id === from.id);
-  if (!p) return;
-  const near = view.players.filter((q) => q.id !== p.id && (view.phase !== 'running' || Math.hypot(q.x - p.x, q.z - p.z) < 5));
-  for (const q of near) world.gesture(q.id, 'laughing');
-  if (near.length) play('laugh', view.phase !== 'running' || p.id === myId ? null : { x: p.x, z: p.z, room: L.roomOf(p.x, p.z) }, 0.8);
-}
+const socialEvent = createReactions({
+  view: () => view, myId: () => myId, say: said, toast,
+  gesture: (id, kind, more) => world.gesture(id, kind, more),
+  place: (p) => ({ x: p.x, z: p.z, room: L.roomOf(p.x, p.z) }),
+  lobby: () => view.phase !== 'running',
+  shove: (x, z) => { me.shove.x += x; me.shove.z += z; },
+});
 let emotedAt = 0;
 function emote(i) {
   const now = performance.now();
