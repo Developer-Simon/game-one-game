@@ -62,17 +62,14 @@ Kein Build-Schritt.
 | `layout.js` | Raumplan, Hindernisse, Positionen |
 | `world.js`, `decor.js` | 3D-Studio und Ausstattung |
 | `sets.js` | Kulissen, Requisitenraum und Wettereffekte in 3D |
-| `people.js` | Figuren mit Gelenken, Haltungen, Mimik, Requisiten, Ziege |
-| `firsthand.js` | Die eigenen Hände in der Ich-Perspektive |
-| `textures.js` | Oberflächen wie Stoff, Holz und Fell |
-| `sounds.js` | Geräusche, im Browser erzeugt, dazu Mischpult und eigene Aufnahmen |
+| `sounds.js` | Geräusche des Studios, im Browser erzeugt |
 | `music.js` | Die Studioband: Instrumente, fünf Stücke als Noten, Jingle und Schlussfanfare |
-| `recordings/` | Eigene Aufnahmen, `list.json` ordnet sie den Klängen zu |
-| `speech/` | Gesprochene Sätze von Moderator und Gast, Texte in `lines.json`. Erzeugt mit `audio-workshop/` im Projektordner |
+| `recordings/` | Eigene Aufnahmen, `list.json` ordnet sie den Klängen zu. Schritte, Landen und High five liegen in `core/voices/` |
+| `speech/` | Gesprochene Sätze von Moderator und Gast, Texte in `lines.json`. Die Rufe der Crew liegen in `core/voices/`. Erzeugt mit `audio-workshop/` |
 | `soundlab/` | Werkzeug zum Anhören und Aufnehmen, für das Spiel nicht nötig |
-| `net.js` | Direktverbindung zum Host über PeerJS |
 | `loading.js` | Was vor dem Start geladen wird, Anteile am Ladebalken |
 | `main.js` | Steuerung, Anzeige, Ablauf |
+| [`core/`](../../core) | Mit anderen Spielen geteilt: Figuren, Hände, Steuerung, Verbindung, Ton, Soundboard, Anzeige |
 
 ## Bedienung
 
