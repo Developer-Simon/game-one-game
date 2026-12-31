@@ -1,7 +1,7 @@
 // Reine Spielregeln: kein Netzwerk, kein 3D. Läuft nur beim Host.
 import { TALK } from './speech/talk.js';
 import { ANYTIME, COLORS, CURSES, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
-import { aged, buildRundown, cleanPlan, drawRundown, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
+import { aged, buildRundown, cleanPlan, drawRundown, moveEnd, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
 import { distance, EXIT, GOAT_SPOT, PARCEL_SPOTS, roomOf, SEAT, SEAT_OUT, SPAWNS } from './layout.js';
 import * as shopping from './shopping.js';
@@ -13,6 +13,7 @@ import * as outside from './outside.js';
 import * as preshow from './preshow.js';
 import * as spot from './spot.js';
 import * as change from './change.js';
+import * as flow from './flow.js';
 import * as curtain from './curtain.js';
 import * as doors from './doors.js';
 import * as fan from './fan.js';
@@ -264,7 +265,8 @@ export function createGame(random = Math.random, { events = true, rundown = null
       change.tick(ctx, dt, frozen); // vor der Rubrik: Ist er fertig, geht es sofort weiter
       curtain.tick(ctx, dt, frozen);
       runStage(dt, frozen);
-      if (!frozen) { if (standins) standin.tick(ctx, dt); host.tick(ctx, dt); cameras.tick(s, dt); daily(dt); }
+      if (!frozen) { if (standins) standin.tick(ctx, dt); host.tick(ctx, dt); cameras.tick(s, dt); daily(dt); flow.tick(ctx, dt); }
+      else if (flow.holds(s)) moveEnd(s, segment().n, dt); // eingefroren, aber die wartende Rubrik darf nicht ablaufen
       if (!frozen && spots) spot.tick(ctx, dt, showTime(s.rundown));
       for (const m of [...s.mishaps]) {
         if (frozen && m.type !== 'boss') continue;

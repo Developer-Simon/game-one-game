@@ -75,3 +75,10 @@ export function drawRundown(random, ages = {}, players = 4, plan = PLAN) {
 export const aged = (ages, rundown) => Object.fromEntries(Object.keys(RUBRICS).filter((id) => RUBRICS[id].slot).map((id) => [id, rundown.some((g) => g.id === id) ? 0 : (ages[id] ?? 0) + 1]));
 export const segmentAt = (rundown, t) => { const g = rundown.find((x) => t < x.until) ?? rundown.at(-1); return { ...RUBRICS[g.id], ...g }; };
 export const showTime = (rundown) => rundown.at(-1).until;
+// Ende, das erst durch Ereignisse gesetzt wird: weit genug weg, um nie zu laufen
+export const FAR_OFF = 1e12;
+// Verschiebt das Ende von Rubrik n und alles danach um by ms. Nie vor Beginn der Rubrik oder vor jetzt
+export function moveEnd(s, n, by) {
+  const g = s.rundown.find((x) => x.n === n), delta = Math.max(by, Math.max(s.t, g.from) - g.until);
+  s.rundown = s.rundown.map((x) => (x.n === n ? { ...x, until: x.until + delta } : x.n > n ? { ...x, from: x.from + delta, until: x.until + delta } : x));
+}
