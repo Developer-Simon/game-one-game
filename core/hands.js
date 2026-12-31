@@ -1,15 +1,15 @@
-// Die eigenen Arme in der Ich-Perspektive. Reine Anzeige, die Spielregeln wissen davon nichts.
-// Schultern sitzen fest unter der Kamera, der Ellbogen wird berechnet. So bleibt jede Haltung für einen Menschen machbar.
-// Kameramaß: x rechts, y oben, -z nach vorn.
+// The player's own arms in first person. Display only, the game rules know nothing about them.
+// Shoulders sit fixed under the camera, the elbow is computed. This keeps every pose doable for a human.
+// Camera units: x right, y up, -z forward.
 import * as THREE from 'three';
 import { makeHand, mat, mesh, moveHand } from './figure.js';
 import { metres } from './textures.js';
 import { memeHands } from './gestures/memeposes.js';
 
-const UPPER = 0.3, LOWER = 0.27, SHOULDER = [0.19, -0.27, 0.06], PALM = 0.05; // PALM: Handgelenk bis Handmitte
-// p Handmitte, f Richtung der Finger, n Richtung der Handfläche. Für die rechte Hand gedacht, links wird gespiegelt.
+const UPPER = 0.3, LOWER = 0.27, SHOULDER = [0.19, -0.27, 0.06], PALM = 0.05; // PALM: wrist to palm centre
+// p palm centre, f direction of the fingers, n direction of the palm. Meant for the right hand, the left is mirrored.
 const REST = { p: [0.24, -0.44, -0.25], f: [-0.1, -0.2, -1], n: [-1, 0, 0], shape: 'relaxed' };
-const RAISED = { f: [0, 1, -0.2], n: [0, -0.2, -1], shape: 'open' }; // Handfläche nach vorn
+const RAISED = { f: [0, 1, -0.2], n: [0, -0.2, -1], shape: 'open' }; // palm facing forward
 const BUTTON = /^(cut|quieter|louder|beep|laugh|coffee|aim)/, WORK = /^(cam|fire)/, FAST = ['five', 'push', 'stumble', 'toss'];
 
 export function createHands(camera, { goals: gameGoals } = {}) {
@@ -77,7 +77,7 @@ export function createHands(camera, { goals: gameGoals } = {}) {
       age += dt;
       tap = Math.max(0, tap - dt);
       dress(state.shirt, state.skin);
-      // Neue Haltung: sanft anfahren, danach folgt die Hand der Bewegung enger
+      // New pose: ease into it, then the hand follows the movement more closely
       const now = `${state.gesture ?? state.target?.replace(/\d/, '')}${state.item}${state.goat}${state.offer}`;
       if (now !== doing) { doing = now; since = 0; }
       since += dt;
@@ -104,7 +104,7 @@ export function createHands(camera, { goals: gameGoals } = {}) {
         wrist.quaternion.copy(arm.q);
         fore.position.copy(wrist.position);
         fore.quaternion.setFromUnitVectors(up, at.copy(elbow).sub(wrist.position).normalize());
-        arm.bend = Math.PI - f.angleTo(at); // Knick im Handgelenk, bis etwa 70 Grad ist bequem
+        arm.bend = Math.PI - f.angleTo(at); // Bend at the wrist, up to about 70 degrees is comfortable
         upper.position.copy(elbow);
         upper.quaternion.setFromUnitVectors(up, at.copy(shoulder).sub(elbow).normalize());
         hand.userData.shape = g.shape;

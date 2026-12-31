@@ -9,7 +9,7 @@ export function stepBody(me, { fx = 0, fz = 0, jump = false, crouch = false }, d
   let landed = false;
   if (stays) { fx = fz = 0; me.shove.x = me.shove.z = 0; }
   me.low = !stays && me.y === 0 && crouch;
-  if (!stays && !me.low && me.y === 0 && jump) me.vy = 3.33; // 0,5 m hoch, 0,6 s lang
+  if (!stays && !me.low && me.y === 0 && jump) me.vy = 3.33; // 0.5 m high, 0.6 s long
   if (me.vy || me.y) {
     me.y = Math.max(0, me.y + me.vy * dt);
     me.vy = me.y ? me.vy - 11.1 * dt : 0;
@@ -32,7 +32,7 @@ export function stepBody(me, { fx = 0, fz = 0, jump = false, crouch = false }, d
   me.shove.z *= Math.exp(-8 * dt);
   if (Math.hypot(me.shove.x, me.shove.z) < 0.1) me.shove.x = me.shove.z = 0;
   me.speed = dt ? Math.hypot(me.x - px, me.z - pz) / dt : 0;
-  if (!me.y) me.stride += me.speed * dt * 0.62; // in der Luft zählt kein Schritt
+  if (!me.y) me.stride += me.speed * dt * 0.62; // no step counts while airborne
   const footstep = !me.y && Math.floor(me.stride) !== me.stepped;
   if (footstep) me.stepped = Math.floor(me.stride);
   return { landed, footstep };

@@ -1,4 +1,4 @@
-// Das Emote-Rad: innen ein Ring aus Kategorien, dahinter in Zugrichtung ein Fächer über 180 Grad
+// The emote wheel: a ring of categories inside, and behind it, in the drag direction, a fan spanning 180 degrees
 export const CATEGORIES = [
   { name: 'Standard', icon: '👋', items: ['emote:0', 'emote:1', 'emote:2', 'emote:3', 'emote:4', 'emote:5'] },
   { name: 'Lob', icon: '👌', items: ['geil-gemacht', 'in-der-tat', 'flammkuchen'] },
@@ -8,14 +8,14 @@ export const CATEGORIES = [
   { name: 'Spott', icon: '😏', items: ['nicht-so-gut-gelaufen', 'brotaufstrich', 'stop-it', 'wie-alt-bist-du', 'haha-nein', 'forza'] },
   { name: 'Pardon', icon: '🙏', items: ['saui'] },
 ];
-// Maße in Pixeln bei voller Größe: Totzone, Ende des Kategorienrings, Außenrand des Fächers
+// Sizes in pixels at full size: dead zone, outer edge of the category ring, outer edge of the fan
 export const RADIUS = { dead: 34, ring: 138, out: 290 };
 const SECTOR = Math.PI * 2 / CATEGORIES.length;
 
-// Winkel im Uhrzeigersinn von oben, Mitte einer Kategorie
+// Angles clockwise from the top, centre of a category
 export const heading = (category) => category * SECTOR;
 
-// Was liegt unter dem Zeiger? x, y ab der Radmitte, open: die Kategorie, deren Fächer offen ist
+// What is under the pointer? x, y from the wheel centre, open: the category whose fan is open
 export function aim(x, y, open = -1) {
   const r = Math.hypot(x, y);
   if (r < RADIUS.dead) return { category: -1, item: -1 };

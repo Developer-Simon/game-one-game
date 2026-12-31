@@ -1,5 +1,5 @@
-// Figuren mit Gelenken bis in die Finger. Alle schauen im Ruhezustand nach +z.
-// Drehrichtungen: Bein/Arm x negativ = nach vorn, Knie x positiv = beugen, Ellbogen x negativ = beugen.
+// Figures with joints down to the fingers. At rest, all of them look towards +z.
+// Rotation directions: leg/arm x negative = forward, knee x positive = bend, elbow x negative = bend.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { metres, surface } from './textures.js';
@@ -7,7 +7,7 @@ import { SKINS, HAIRS } from './look.js';
 
 const cache = new Map();
 export const geo = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
-// tex: Oberfläche aus textures.js, bump: Stärke der Struktur
+// tex: surface from textures.js, bump: strength of the structure
 export const mat = (color, { tex, bump = 1, ...options } = {}) => geo(`m${color}${tex}${bump}${JSON.stringify(options)}`, () => new THREE.MeshStandardMaterial({
   color, roughness: 0.7, ...(tex && { ...surface(tex), normalScale: new THREE.Vector2(bump, bump) }), ...options,
 }));
@@ -24,7 +24,7 @@ const halfBall = (r, part = 0.52) => geo(`h${r},${part}`, () => metres(new THREE
 export const ring = (r, t, arc = Math.PI * 2) => geo(`r${r},${t},${arc}`, () => new THREE.TorusGeometry(r, t, 8, 24, arc));
 const lathe = (key, points) => geo(`l${key}`, () => metres(new THREE.LatheGeometry(new THREE.SplineCurve(points.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(22), 28)));
 
-// Fasst feste Teile einer Gruppe je Material zu einem Mesh zusammen. Spart viele Zeichenaufrufe.
+// Merges the fixed parts of a group into one mesh per material. Saves many draw calls.
 export function bake(group, keep = []) {
   const byMaterial = new Map();
   for (const m of group.children) if (m.isMesh && !m.children.length && !keep.includes(m) && !Array.isArray(m.material)) byMaterial.set(m.material, [...(byMaterial.get(m.material) ?? []), m]);
@@ -57,8 +57,8 @@ export function bake(group, keep = []) {
   return group;
 }
 
-// ---------- Hände ----------
-// Zeigefinger bis kleiner Finger: [Grundgelenk, Mittelgelenk], dazu Daumen: [abspreizen, beugen]
+// ---------- Hands ----------
+// Index to little finger: [knuckle, middle joint], plus thumb: [spread, bend]
 const HANDS = {
   relaxed: [[0.25, 0.35], [0.32, 0.42], [0.4, 0.5], [0.48, 0.55], [0.65, 0.2]],
   flat: [[0.06, 0.08], [0.06, 0.08], [0.08, 0.1], [0.1, 0.12], [0.75, 0.05]],
@@ -72,7 +72,7 @@ const HANDS = {
   three: [[0, 0.05], [0, 0.05], [0.02, 0.05], [1.5, 1.5], [0.6, 0.85]],
   two: [[0, 0.05], [0, 0.05], [1.5, 1.5], [1.5, 1.5], [0.45, 0.8]],
 };
-// Hängt nach unten, Handfläche zur Körpermitte, Daumen vorn. side: 1 = +x, -1 = -x
+// Hangs down, palm towards the body's centre, thumb in front. side: 1 = +x, -1 = -x
 export function makeHand(side, skin, { simple } = {}) {
   const g = new THREE.Group(), m = skin.isMaterial ? skin : mat(skin, { tex: 'skin', roughness: 0.6 });
   g.userData = { side, fingers: [], shape: 'relaxed' };
@@ -117,8 +117,8 @@ export function moveHand(hand, dt, time = 0) {
   });
 }
 
-// ---------- Schuhe ----------
-// Umriss von oben, Spitze nach vorn. Schuh und Sohle entstehen aus derselben Form.
+// ---------- Shoes ----------
+// Outline from above, tip forward. Shoe and sole are made from the same shape.
 const footprint = (inset) => {
   const w = 0.066 - inset, heel = 0.052 - inset, back = -0.082 + inset, front = 0.172 - inset, f = new THREE.Shape();
   f.moveTo(0, back);
@@ -133,9 +133,9 @@ const footprint = (inset) => {
 const shoeTop = () => geo('shoeTop', () => metres(new THREE.ExtrudeGeometry(footprint(0.02), { depth: 0.055, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 5, curveSegments: 10 }).rotateX(Math.PI / 2)));
 const shoeSole = () => geo('shoeSole', () => metres(new THREE.ExtrudeGeometry(footprint(0), { depth: 0.022, bevelEnabled: false, curveSegments: 10 }).rotateX(Math.PI / 2)));
 
-// ---------- Menschen ----------
+// ---------- People ----------
 export { SKINS, HAIRS };
-const UPPER = 0.27, LOWER = 0.33; // Schulter bis Ellbogen, Ellbogen bis Handmitte
+const UPPER = 0.27, LOWER = 0.33; // shoulder to elbow, elbow to palm centre
 
 function hairdo(head, style, color) {
   const m = mat(color, { tex: 'hair', roughness: 0.75 });
@@ -167,7 +167,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
     knees.push(knee); feet.push(foot);
     return hip;
   });
-  // Alles über der Hüfte hängt an der Taille, damit sich der Oberkörper allein beugen kann
+  // Everything above the hips hangs from the waist, so the upper body can bend on its own
   const waist = joint(0, 0.84, 0, rig), upper = joint(0, -0.84, 0, waist), chest = joint(0, 0.8, 0, upper), hips = joint(0, 0.8, 0, rig);
   const torso = mesh(lathe('torso', [[0.001, -0.06], [0.15, -0.04], [0.205, 0.04], [0.2, 0.16], [0.218, 0.3], [0.232, 0.42], [0.2, 0.52], [0.1, 0.575], [0.07, 0.59]]), top, 0, 0, 0, chest);
   torso.scale.z = 0.78;
@@ -202,14 +202,14 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
     if (s < 0 && !simple) { const w = mesh(ring(0.036, 0.009), shoe, 0, -0.228, 0, elbow); w.rotation.x = Math.PI / 2; mesh(rbox(0.016, 0.034, 0.034, 0.008), mat('#d9dde6', { metalness: 0.9, roughness: 0.2 }), -0.04, -0.228, 0, elbow); }
     bake(shoulder); bake(elbow);
     const hand = makeHand(s, flesh, { simple });
-    hand.scale.setScalar(1.18); // Spielzeughände dürfen etwas größer sein
+    hand.scale.setScalar(1.18); // toy hands may be a bit bigger
     wrist.add(hand);
     elbows.push(elbow); hands.push(hand);
     shoulder.userData.wrist = wrist;
     return shoulder;
   });
 
-  // Kopf: Das erste Kind ist das Gesicht, dessen Farbe die Welt beim Moderator ändert
+  // Head: the first child is the face, whose colour the world changes for the moderator
   const head = joint(0, 1.5, 0, upper);
   const face = mesh(ball(0.2), flesh, 0, 0.12, 0, head); face.scale.set(0.95, 1.08, 0.95);
   const nose = mesh(ball(0.032), flesh, 0, 0.09, 0.197, head); nose.scale.set(0.95, 0.9, 1);
@@ -241,7 +241,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
     const pad = mat('#15151c', { tex: 'leather', roughness: 0.5 }), shell = mat(headset, { emissive: headset, emissiveIntensity: 0.25, roughness: 0.35 });
     mesh(geo('band2', () => metres(new THREE.TorusGeometry(0.232, 0.02, 8, 28, Math.PI))), pad, 0, 0.14, -0.01, extras);
     for (const s of [-1, 1]) { const c = mesh(geo('cup', () => new THREE.CylinderGeometry(0.062, 0.062, 0.04, 24)), shell, s * 0.222, 0.115, -0.005, extras); c.rotation.z = Math.PI / 2; mesh(ball(0.06), pad, s * 0.2, 0.115, -0.005, extras).scale.x = 0.45; }
-    // Der Bügel fängt in der Ohrmuschel an und hört im Puschel auf
+    // The boom arm starts at the ear cup and ends at the tip ball
     const bow = [[0.226, 0.09, 0.02], [0.222, 0.045, 0.09], [0.185, 0.008, 0.165], [0.115, -0.008, 0.215]].map((p) => new THREE.Vector3(...p)), tip = bow.at(-1);
     mesh(geo('boom', () => metres(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bow), 20, 0.0065, 8))), pad, 0, 0, 0, extras);
     mesh(ball(0.024), pad, tip.x, tip.y, tip.z, extras);
@@ -262,14 +262,14 @@ const FACES = {
   wow: { brows: [[0.15, 0.034], [0.15, 0.034]], lids: 0 },
 };
 
-// Atmen, Blinzeln, Blicke, Finger. mood: -1 wütend bis 1 fröhlich, sleepy: 0 wach bis 1 schläft
+// Breathing, blinking, glances, fingers. mood: -1 angry to 1 happy, sleepy: 0 awake to 1 asleep
 export function life(p, time, dt) {
   const u = p.userData, t = time + u.seed, beat = t % 3.7;
   const blink = beat < 0.15 ? Math.sin(beat / 0.15 * Math.PI) : 0, shut = Math.max(blink, u.sleepy);
   for (const l of u.lids) l.rotation.x = -0.42 + shut * 1.22;
   const gaze = Math.floor(t / 1.9), gx = Math.sin(gaze * 12.9) * 0.3, gy = Math.cos(gaze * 7.1) * 0.13, k = 1 - Math.exp(-22 * dt);
   for (const e of u.eyes) { e.rotation.y += (gx - e.rotation.y) * k; e.rotation.x += (gy - e.rotation.x) * k; }
-  // face überschreibt die Stimmung: je Braue [Neigung (+ besorgt, - wütend), Höhe], dazu Lider und Nase
+  // face overrides the mood: per brow [tilt (+ worried, - angry), height], plus lids and nose
   const face = FACES[u.face];
   u.brows.forEach((b, i) => {
     const s = i ? 1 : -1, [tilt, lift] = face?.brows[i] ?? [Math.min(0, u.mood) * 0.5, u.mood * 0.012];
@@ -305,13 +305,13 @@ export function walk(p, speed, dt) {
   u.waist.rotation.set(0, 0, 0);
 }
 
-// Wer steht, steht nicht still: Gewicht von einem Bein aufs andere, kleine Drehungen, ab und zu ein Blick zur Seite.
-// Nach walk() und pose() aufrufen. k: 1 im Stand, 0 beim Laufen
+// Standing is not standing still: weight shifts from one leg to the other, small turns, and now and then a glance to the side.
+// Call after walk() and pose(). k: 1 when standing, 0 when walking
 const GLANCES = [0, 0.3, 0, -0.26, 0, 0, 0.14, -0.12];
 export function idle(p, time, k) {
   const u = p.userData, t = time + u.seed, shift = Math.tanh(Math.sin(t * 0.6) * 2.2) * k, way = shift * 0.032;
   u.rig.position.x = way;
-  u.legs.forEach((l, i) => { // die Füße bleiben, wo sie sind, das freie Knie gibt nach
+  u.legs.forEach((l, i) => { // the feet stay where they are, the free knee gives way
     const loose = Math.max(0, i ? -shift : shift) * 0.13;
     l.rotation.z -= way / 0.8; l.rotation.x -= loose; u.knees[i].rotation.x += loose * 2; u.feet[i].rotation.x -= loose;
   });
@@ -321,14 +321,14 @@ export function idle(p, time, k) {
   u.head.rotation.x += Math.sin(t * 0.47) * 0.03 * k;
 }
 
-// Führt die Hand zu einem Punkt (im Maß der Figur). Rechnet Schulter und Ellbogen aus.
-// fingers und palm legen fest, wohin die Finger und die Handfläche zeigen. Ohne sie folgt die Hand dem Unterarm.
+// Moves the hand to a point (in the figure's units). Works out the shoulder and elbow.
+// fingers and palm set where the fingers and the palm point. Without them the hand follows the forearm.
 const A = new THREE.Matrix4(), B = new THREE.Matrix4(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), e3 = new THREE.Vector3(), w1 = new THREE.Vector3(), w2 = new THREE.Vector3(), w3 = new THREE.Vector3(), aim = new THREE.Vector3(), turned = new THREE.Quaternion();
 export function reach(p, i, x, y, z, { shape = 'relaxed', twist = 0, out = 0.6, fingers, palm } = {}) {
   const u = p.userData, shoulder = u.arms[i], elbow = u.elbows[i], side = i ? 1 : -1;
   const lower = fingers ? 0.255 : LOWER;
   w1.set(x, y, z);
-  if (fingers) w1.addScaledVector(aim.set(...fingers).normalize(), -0.1); // bis zum Handgelenk statt bis zur Handmitte
+  if (fingers) w1.addScaledVector(aim.set(...fingers).normalize(), -0.1); // to the wrist instead of to the palm centre
   w1.sub(shoulder.position);
   const d = Math.min(UPPER + lower - 0.012, Math.max(0.14, w1.length())), bend = Math.PI - Math.acos((UPPER ** 2 + lower ** 2 - d * d) / (2 * UPPER * lower));
   w1.normalize();
@@ -348,7 +348,7 @@ export function reach(p, i, x, y, z, { shape = 'relaxed', twist = 0, out = 0.6, 
   u.hands[i].userData.shape = shape;
 }
 
-// Emotes und Gesten. k läuft in Sekunden seit Beginn, vorher setzt walk() Arme und Beine
+// Emotes and gestures. k runs in seconds since the start; before that walk() sets the arms and legs
 const FRONT = [0, 0, 1], UPWARD = [0, 1, 0];
 export function pose(p, kind, k) {
   const u = p.userData, { head, rig, legs, knees, hands, elbows } = u, wag = Math.sin(k * 11);
@@ -368,18 +368,18 @@ export function pose(p, kind, k) {
     head.rotation.z = s * 0.2; u.mood = 1;
   }
   if (kind) head.rotation.y = 0;
-  if (kind === 'facepalm') { // nach einem Moment resigniertes Kopfschütteln, die Hand geht mit
+  if (kind === 'facepalm') { // after a moment, a resigned head shake, the hand goes along
     const t = Math.min(1, Math.max(0, (k - 0.5) / 1.6)), no = Math.sin(t * Math.PI * 4) * Math.sin(t * Math.PI) * 0.14;
     reach(p, 1, 0.015 + no * 0.2, 1.59, 0.262, { shape: 'flat', out: 1.1, fingers: [-0.55, 0.8, 0.23], palm: [0, 0.27, -1] }); head.rotation.x = 0.28; head.rotation.y = no; u.mood = -0.6;
   }
-  if (kind === 'help') { // beide Arme rudern in eigenem Takt, seitlich und vor und zurück
+  if (kind === 'help') { // both arms flail in their own rhythm, sideways and forward and back
     [[k * 10.5, k * 7.3], [k * 8.7 + 2, k * 9.1 + 1.2]].forEach(([a, b], i) => {
       const side = i ? 1 : -1, x = Math.sin(a), z = Math.sin(b);
       reach(p, i, side * (0.43 + x * 0.07), 1.76 - Math.abs(z) * 0.04, 0.12 + z * 0.17, { shape: 'open', out: 1.8, fingers: [side * (0.15 + x * 0.3), 1, z * 0.4], palm: FRONT });
     });
     head.rotation.z = Math.sin(k * 6) * 0.08; u.mood = -0.7;
   }
-  if (kind === 'bow') { // nur der Oberkörper beugt sich, die Beine bleiben stehen
+  if (kind === 'bow') { // only the upper body bends, the legs stay put
     const b = Math.sin(Math.min(1, k / 1.8) * Math.PI);
     u.waist.rotation.x = b * 0.95; head.rotation.x = b * 0.25;
     reach(p, 1, 0, 1.12, 0.215, { shape: 'flat', fingers: [-1, 0.1, 0], palm: [0, 0, -1] });
@@ -388,18 +388,18 @@ export function pose(p, kind, k) {
   }
   if (kind === 'offer') { reach(p, 1, 0.3 + Math.sin(k * 5) * 0.03, 1.74, 0.28, { shape: 'open', out: 1.2, fingers: UPWARD, palm: FRONT }); u.mood = 1; }
   if (kind === 'five') { const q = Math.min(1, k * 5); reach(p, 1, 0.22, 1.7 - q * 0.12, 0.2 + q * 0.27, { shape: 'open', out: 1.2, fingers: UPWARD, palm: FRONT }); u.mood = 1; }
-  if (kind === 'toss') { // von unten geworfen, der Oberkörper geht mit
+  if (kind === 'toss') { // thrown underhand, the upper body goes along
     const q = Math.min(1, k / 0.28), b = Math.sin(Math.min(1, k / 0.6) * Math.PI);
     reach(p, 1, 0.22 - q * 0.04, 0.82 + q * 0.75, 0.05 + q * 0.42, { shape: 'open', fingers: [0, -0.4 + q * 1.4, 1], palm: [0, 1, 0.3] });
     rig.rotation.y = 0.25 - b * 0.45; head.rotation.x = -b * 0.12; u.mood = 1;
   }
   if (kind === 'push') for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.16, 1.36, 0.46, { shape: 'open', fingers: UPWARD, palm: FRONT });
-  if (kind === 'laughing') { // hält sich den Bauch und schüttelt sich
+  if (kind === 'laughing') { // holds its belly and shakes
     const s = Math.abs(Math.sin(k * 13));
     for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.09, 1.02 + s * 0.02, 0.24, { shape: 'flat', fingers: [i ? -1 : 1, 0, 0], palm: [0, 0, -1] });
     u.waist.rotation.x = 0.12 + s * 0.16; head.rotation.x = -0.3 + s * 0.14; head.rotation.z = Math.sin(k * 3) * 0.14; u.mood = 1;
   }
-  if (kind === 'slapped') { // der Kopf fliegt zur Seite, dann die Hand an die Wange
+  if (kind === 'slapped') { // the head flies to the side, then the hand to the cheek
     const hit = Math.max(0, 1 - k * 2.5), hold = Math.min(1, Math.max(0, (k - 0.25) * 5));
     head.rotation.y = hit * 1.1; head.rotation.z = -hit * 0.35; u.waist.rotation.z = -hit * 0.2;
     if (hold) reach(p, 0, -0.17, 1.55, 0.17, { shape: 'flat', fingers: [0.2, 1, 0], palm: [1, 0, -0.3] });
@@ -408,8 +408,8 @@ export function pose(p, kind, k) {
   if (kind === 'stumble') { p.rotation.x = -Math.sin(k / 0.6 * Math.PI) * 0.35; for (const i of [0, 1]) reach(p, i, (i ? 1 : -1) * 0.5, 1.6 + Math.sin(k * 25 + i * 3) * 0.12, 0.25, { shape: 'open' }); u.mood = -1; }
 }
 
-// Macht aus harten Haltungswechseln weiche Bewegungen. Nach walk/pose/reach aufrufen, wenn die jedes Bild alles neu setzen.
-// Ändert sich key, fährt die Figur sanft in die neue Haltung und folgt ihr danach enger. quick: für schnelle Gesten
+// Turns abrupt pose changes into soft movements. Call after walk/pose/reach when they set everything anew each frame.
+// When key changes, the figure eases into the new pose and then follows it more closely. quick: for quick gestures
 export function settle(p, dt, key = '', quick = false) {
   const u = p.userData, joints = [...u.arms, ...u.elbows, ...u.wrists, ...u.legs, ...u.knees, u.head, u.rig, u.waist];
   if (key !== u.key) { u.key = key; u.since = 0; }

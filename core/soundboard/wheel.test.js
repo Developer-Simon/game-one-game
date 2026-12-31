@@ -4,8 +4,8 @@ import { BOARD } from './board.js';
 import { EMOTES } from '../gestures/emotes.js';
 import { CATEGORIES, RADIUS, aim } from './wheel.js';
 
-// Winkel in Grad, im Uhrzeigersinn von oben
-const S = 360 / CATEGORIES.length; // Grad je Kategorie
+// Angles in degrees, clockwise from the top
+const S = 360 / CATEGORIES.length; // degrees per category
 const at = (degrees, r, open = -1) => aim(Math.sin(degrees * Math.PI / 180) * r, -Math.cos(degrees * Math.PI / 180) * r, open);
 
 test('jeder Spruch und jedes Emote liegt in genau einer Kategorie, höchstens 12 je Fächer', () => {
@@ -25,7 +25,7 @@ test('im Ring wählt die Richtung die Kategorie, oben ist die erste', () => {
 });
 
 test('dahinter fächert die offene Kategorie über 180 Grad auf', () => {
-  const n = CATEGORIES[1].items.length, out = RADIUS.ring + 50; // Kategorie 1 zeigt nach S Grad
+  const n = CATEGORIES[1].items.length, out = RADIUS.ring + 50; // category 1 points at S degrees
   assert.deepEqual(at(S - 89, out, 1), { category: 1, item: 0 });
   assert.deepEqual(at(S + 89, out, 1), { category: 1, item: n - 1 });
   assert.deepEqual(at(S + 100, out, 1), { category: 1, item: -1 });

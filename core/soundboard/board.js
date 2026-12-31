@@ -1,6 +1,6 @@
-// Die Knöpfe des Soundboards. Die Tondateien heißen <id>.mp3 und liegen nicht im Repo: jeder lädt sie selbst (Ordner kommt über Discord).
-// cues: Sekunden im Schnipsel, an denen die Pose umschaltet (Schlag, zweiter Satz).
-// seconds: Länge des Schnipsels. Daran wird eine umbenannte Datei erkannt, und so lange dauert die Pose bei denen, die den Ton nicht haben.
+// The buttons of the soundboard. The sound files are called <id>.mp3 and are not in the repo: everyone loads them themselves (the folder comes via Discord).
+// cues: seconds into the clip at which the pose switches (hit, second sentence).
+// seconds: length of the clip. A renamed file is recognised by it, and it is also how long the pose lasts for those who do not have the sound.
 export const BOARD = [
   ['kaufland', 'Kaufland', '🛒', undefined, [2.4]], ['geil-gemacht', 'Geil gemacht', '👌', 1.68], ['brotaufstrich', 'Brotaufstrich', '🍞', 4.46, [1.12]],
   ['man', 'Man!', '😡', 1.56, [0.19]], ['hammerschmidt', 'Hammerschmidt', '🔨'], ['stop-it', 'Stop it!', '⏹️', 2.46, [1.34]],
@@ -17,7 +17,7 @@ export const BOARD = [
 
 const bare = (name) => name.toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/\s*\(\d+\)$|[_ ]\d$/, '').replace(/[^a-z0-9]/g, '');
 
-// Ordnet Dateien [{ name, seconds, ... }] den Knöpfen zu: zuerst nach Namen, den Rest nach Länge, wenn sie eindeutig passt
+// Assigns files [{ name, seconds, ... }] to the buttons: first by name, the rest by length, if that match is unambiguous
 export function matchFiles(files, board = BOARD) {
   const found = new Map(), rest = [];
   for (const file of files) {

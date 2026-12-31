@@ -1,11 +1,11 @@
-// Oberflächen, beim Laden im Browser gemalt. Farbe kommt vom Material, die Textur ist fast weiß und liefert nur Struktur.
-// Jede Textur kachelt nahtlos. size: Kantenlänge einer Kachel in Metern
+// Surfaces, painted in the browser on load. The colour comes from the material; the texture is nearly white and only provides structure.
+// Every texture tiles seamlessly. size: edge length of one tile in metres
 import * as THREE from 'three';
 
 const N = 256, TAU = Math.PI * 2;
 const random = (seed) => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
-// Kachelbares Rauschen aus einem Zufallsgitter
+// Tileable noise from a random grid
 function noise(cells, seed, cellsY = cells) {
   const r = random(seed), grid = Float32Array.from({ length: cells * cellsY }, r), smooth = (t) => t * t * (3 - 2 * t);
   return (x, y) => {
@@ -16,7 +16,7 @@ function noise(cells, seed, cellsY = cells) {
 }
 const wave = (v, n) => Math.sin(v / N * TAU * n);
 
-// Jede Funktion liefert [Höhe 0..1, Helligkeit 0..1]
+// Each function returns [height 0..1, brightness 0..1]
 const KINDS = {
   weave: { size: 0.16, bump: 1.6, make() { const n = noise(64, 3); return (x, y) => { const over = (Math.floor(x / 8) + Math.floor(y / 8)) % 2, h = Math.abs(over ? wave(x, 16) : wave(y, 16)); return [h * 0.8 + n(x, y) * 0.2, 0.82 + h * 0.14 + n(x, y) * 0.06]; }; } },
   knit: { size: 0.16, bump: 2.4, make() { return (x, y) => { const u = (x % 32) / 32 - 0.5, v = ((y + Math.abs(u) * 34) % 16) / 16, h = Math.sin(v * Math.PI) * (1 - Math.abs(Math.abs(u) - 0.25) * 2.4); return [h, 0.72 + h * 0.3]; }; } },
@@ -25,7 +25,7 @@ const KINDS = {
   velvet: { size: 0.5, bump: 0.5, make() { const a = noise(6, 9), b = noise(128, 10); return (x, y) => [b(x, y), 0.76 + a(x, y) * 0.16 + b(x, y) * 0.1]; } },
   carpet: { size: 0.7, bump: 2.6, make() { const a = noise(128, 11), b = noise(7, 12), c = noise(64, 13); return (x, y) => { const h = a(x, y) * 0.6 + c(x, y) * 0.4; return [h, 0.6 + h * 0.34 + b(x, y) * 0.1]; }; } },
   plaster: { size: 1.6, bump: 0.35, make() { const a = noise(48, 14), b = noise(110, 15), c = noise(5, 16); return (x, y) => { const h = a(x, y) * 0.6 + b(x, y) * 0.4; return [h, 0.84 + h * 0.06 + c(x, y) * 0.1]; }; } },
-  // Maserung läuft entlang x, vier Dielen je Kachel
+  // Grain runs along x, four planks per tile
   wood: { size: 1.1, bump: 0.8, make() { const g = noise(4, 17, 90), f = noise(12, 18, 128), t = random(19), tone = [t(), t(), t(), t()]; return (x, y) => { const plank = Math.floor(y / 64), gap = y % 64 < 1.6 || Math.abs((x + plank * 97) % N) < 1.4, h = g(x + plank * 60, y) * 0.65 + f(x, y) * 0.35; return gap ? [0, 0.42] : [0.55 + h * 0.45, 0.68 + h * 0.26 + tone[plank] * 0.1]; }; } },
   grain: { size: 0.7, bump: 0.5, make() { const g = noise(3, 20, 70), f = noise(10, 21, 128); return (x, y) => { const h = g(x, y) * 0.65 + f(x, y) * 0.35; return [h, 0.72 + h * 0.3]; }; } },
   metal: { size: 0.4, bump: 0.35, make() { const g = noise(3, 22, 128); return (x, y) => [g(x, y), 0.86 + g(x, y) * 0.14]; } },
@@ -61,7 +61,7 @@ export function surface(kind) {
   const texture = (c, srgb) => {
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.setScalar(1 / size); // UVs sind in Metern, siehe metres()
+    t.repeat.setScalar(1 / size); // UVs are in metres, see metres()
     t.anisotropy = 8;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -71,7 +71,7 @@ export function surface(kind) {
   return result;
 }
 
-// Schreibt die UVs einer Geometrie in Metern: Kästen werden von allen Seiten projiziert, Rundes wird abgewickelt.
+// Writes the UVs of a geometry in metres: boxes are projected from all sides, round shapes are unwrapped.
 export function metres(geometry) {
   if (geometry.userData.metres) return geometry;
   geometry.userData.metres = true;
@@ -92,7 +92,7 @@ export function metres(geometry) {
   return geometry;
 }
 
-// Spiegelungen: ein kleines Studio aus Leuchtflächen
+// Reflections: a small studio made of light panels
 export function reflections(renderer) {
   const room = new THREE.Scene(), box = new THREE.BoxGeometry();
   const put = (color, power, x, y, z, w, h, d, side = THREE.FrontSide) => { const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side })); m.position.set(x, y, z); m.scale.set(w, h, d); room.add(m); };
@@ -107,7 +107,7 @@ export function reflections(renderer) {
   return env;
 }
 
-// Ein Canvas als Textur, das draw nur neu malt, wenn sich der key ändert
+// A canvas as texture; draw only repaints when the key changes
 export function board(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
