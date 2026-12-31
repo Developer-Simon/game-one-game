@@ -4,8 +4,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test \"spiele/**/*.test.js\"",
+    "test": "node --test \"games/**/*.test.js\" \"core/**/*.test.js\" \"tools/**/*.test.js\"",
     "start": "python3 -m http.server 8080 --bind 127.0.0.1",
-    "klanglabor": "node spiele/sendepause-deluxe/klanglabor/server.mjs"
+    "soundlab": "node games/sendepause-deluxe/soundlab/server.mjs"
   }
 }

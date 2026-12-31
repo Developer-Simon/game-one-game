@@ -2,7 +2,7 @@
 
 Die aufgehübschte Fassung von Sendepause: gleiche Regeln, aber mit Texturen, beweglichen Fingern, Mimik und eigenen Händen im Bild. Alle Oberflächen malt der Browser beim Laden selbst, es gibt keine Bilddateien.
 
-**[Jetzt spielen](https://developer-simon.github.io/game-one-game/spiele/sendepause-deluxe/)**
+**[Jetzt spielen](https://developer-simon.github.io/game-one-game/games/sendepause-deluxe/)**
 
 Ihr seid die Crew eines miesen Lokalsenders und haltet zwischen vier und zwanzig Minuten lang eine Live-Sendung am Leben. Eine Ziege frisst den Teleprompter, der Moderator flucht, und der Senderchef schaut auch noch vorbei. Koop-Spiel für 2 bis 8 Leute, am besten nebenbei im Voice-Chat.
 
@@ -22,7 +22,7 @@ Kein Build-Schritt.
 
 - Starten: `npm start`, dann http://localhost:8080 öffnen
 - Regeln testen: `npm test`
-- Klänge aufnehmen und Musik anhören: `npm run klanglabor`, dann http://localhost:8090/klanglabor/ öffnen (braucht Node)
+- Klänge aufnehmen und Musik anhören: `npm run soundlab`, dann http://localhost:8090/soundlab/ öffnen (braucht Node)
 - Allein testen, nur lokal (`localhost`): `?sandbox` an die Adresse hängen oder auf der Startseite „Testraum“ wählen. Dort startet man jede Szene einzeln, auf Wunsch ohne Zeitdruck, und wechselt mit Tab durch die Crew. `?sandbox=2` stellt die Zahl der Leute ein (1 bis 8, sonst 4)
 - Ohne Maussteuerung testen: `?debug` an die Adresse hängen (macht `me`, `world` und `game` in der Konsole verfügbar)
 
@@ -68,8 +68,8 @@ Kein Build-Schritt.
 | `sounds.js` | Geräusche, im Browser erzeugt, dazu Mischpult und eigene Aufnahmen |
 | `music.js` | Die Studioband: Instrumente, fünf Stücke als Noten, Jingle und Schlussfanfare |
 | `recordings/` | Eigene Aufnahmen, `list.json` ordnet sie den Klängen zu |
-| `speech/` | Gesprochene Sätze von Moderator und Gast, Texte in `lines.json`. Erzeugt mit `tonwerkstatt/` im Projektordner |
-| `klanglabor/` | Werkzeug zum Anhören und Aufnehmen, für das Spiel nicht nötig |
+| `speech/` | Gesprochene Sätze von Moderator und Gast, Texte in `lines.json`. Erzeugt mit `audio-workshop/` im Projektordner |
+| `soundlab/` | Werkzeug zum Anhören und Aufnehmen, für das Spiel nicht nötig |
 | `net.js` | Direktverbindung zum Host über PeerJS |
 | `loading.js` | Was vor dem Start geladen wird, Anteile am Ladebalken |
 | `main.js` | Steuerung, Anzeige, Ablauf |
@@ -84,9 +84,9 @@ Q halten öffnet das Emote-Rad: aus der Mitte in eine Kategorie ziehen, dahinter
 
 Die Tondateien gehören nicht zum Spiel. Jeder lädt sie einmal selbst („Sounds laden“ in der Lobby oder im Esc-Menü, alle Dateien auf einmal oder hineinziehen). Der Browser merkt sie sich, übers Netz geht nur, welcher Knopf gedrückt wurde. Eine Datei heißt wie ihr Knopf, etwa `stop-it.mp3`; die Kennungen stehen in `soundboard.js`.
 
-Wem eine Datei fehlt, der hört eine nachgesprochene Fassung in der Stimme der Figur (`speech/board-<id>-<1 bis 4>.mp3`, Texte in `speech/board.json`, erzeugt mit `tonwerkstatt/memes.py` im Ordner darüber).
+Wem eine Datei fehlt, der hört eine nachgesprochene Fassung in der Stimme der Figur (`speech/board-<id>-<1 bis 4>.mp3`, Texte in `speech/board.json`, erzeugt mit `audio-workshop/memes.py` im Ordner darüber).
 
-Der Ordner `lokal/` ist nicht im Git. Er enthält die Originale (`lokal/memes/`), die fertigen Schnipsel zum Teilen (`lokal/schnipsel/`) und den Schnittplatz (`lokal/schnittplatz/`). Liegt er da, bedient `npm run klanglabor` zusätzlich http://localhost:8090/schnittplatz/. Ein Ordner an anderer Stelle geht mit `LOKAL=/pfad npm run klanglabor`.
+Der Ordner `lokal/` ist nicht im Git. Er enthält die Originale (`lokal/memes/`), die fertigen Schnipsel zum Teilen (`lokal/schnipsel/`) und den Schnittplatz (`lokal/schnittplatz/`). Liegt er da, bedient `npm run soundlab` zusätzlich http://localhost:8090/schnittplatz/. Ein Ordner an anderer Stelle geht mit `LOKAL=/pfad npm run soundlab`.
 
 Ein High five klappt nur, wenn beide kurz nacheinander drücken, und macht beide kurz schneller.
 Leertaste springt, C duckt sich, solange man C gedrückt hält. Im Publikum gibt es einen freien Platz. Wer dort sitzt, fällt dem Senderchef nicht auf.

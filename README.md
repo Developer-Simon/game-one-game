@@ -6,16 +6,16 @@ Kleine Koop-Spiele für den Browser. Ohne Installation und ohne Build-Schritt.
 
 | Spiel | Ordner | |
 |---|---|---|
-| Sendepause Deluxe | [`spiele/sendepause-deluxe`](spiele/sendepause-deluxe) | Neue Grafik mit Texturen, Händen und Mimik |
-| Sendepause | [`spiele/sendepause`](spiele/sendepause) | Die erste 3D-Version, bleibt wie sie ist |
+| Sendepause Deluxe | [`games/sendepause-deluxe`](games/sendepause-deluxe) | Neue Grafik mit Texturen, Händen und Mimik |
+| Sendepause | [`games/sendepause`](games/sendepause) | Die erste 3D-Version, bleibt wie sie ist |
 
 - Starten: `npm start`, dann http://localhost:8080 öffnen
 - Regeln aller Spiele testen: `npm test`
 
 ## Neues Spiel dazulegen
 
-1. Ordner unter `spiele/` anlegen. Jedes Spiel bringt alles selbst mit, auch seine Bibliotheken in `vendor/`. So kann eine Änderung kein anderes Spiel kaputt machen.
-2. In `index.html` einen `<article>` kopieren und anpassen, das Bild kommt nach `bilder/`.
+1. Ordner unter `games/` anlegen. Jedes Spiel bringt alles selbst mit, auch seine Bibliotheken in `vendor/`. So kann eine Änderung kein anderes Spiel kaputt machen.
+2. In `index.html` einen `<article>` kopieren und anpassen, das Bild kommt nach `images/`.
 
 Alte Raumlinks der Form `/sendepause/#raumcode` leitet die Startseite an die erste Version weiter.
 

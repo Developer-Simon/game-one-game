@@ -1,5 +1,5 @@
 // Alle Geräusche entstehen im Browser, die Musik spielt die Band in music.js.
-// Eigene Aufnahmen ersetzen den erzeugten Klang. Sie liegen in recordings/, aufnehmen kann man sie im Klanglabor (npm run klanglabor).
+// Eigene Aufnahmen ersetzen den erzeugten Klang. Sie liegen in recordings/, aufnehmen kann man sie im Klanglabor (npm run soundlab).
 import { loadAll } from './loading.js';
 import { CLIP, createBand, LOBBY, prepare, SONGS, STINGS } from './music.js';
 export { LOBBY };
@@ -416,7 +416,7 @@ export function playMeme(who, buffer, at) {
   makeRoom('meme', ctx.currentTime, buffer.duration);
 }
 
-// ---------- Gesprochene Texte: speech/lines.json, vorab erzeugt mit tonwerkstatt/ton.sh ----------
+// ---------- Gesprochene Texte: speech/lines.json, vorab erzeugt mit audio-workshop/audio.sh ----------
 let lines = {}, mouth = null;
 async function loadSpeech() {
   const get = (file) => fetch(new URL(`speech/${file}`, import.meta.url), { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(file); return r; });

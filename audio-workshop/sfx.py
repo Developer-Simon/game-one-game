@@ -1,4 +1,4 @@
-# python sfx.py [klang ...]   erzeugt je Klang vier neue Varianten: ausgabe/sfx_<klang>_<n>.wav
+# python sfx.py [klang ...]   erzeugt je Klang vier neue Varianten: output/sfx_<klang>_<n>.wav
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # /projekt im Container, Repo-Wurzel auf dem Host
 import glob, json, re, sys, time, torch, torchaudio, soundfile as sf
@@ -55,7 +55,7 @@ PROMPTS = {  # Klang im Spiel: (bis zu vier Beschreibungen, Sekunden)
 SHARP = ("pickup", "click", "plop", "lock")  # muss sofort kommen
 SOFT = ("hiss", "roll", "wind", "rain", "servo", "flakes", "thunder", "stir", "street", "bus", "hallway", "crowdin")  # wiederholt sich im Spiel, darum weich einblenden
 HIGHPASS = {"flicker": 700, "spray": 250}  # Brummen darunter wegschneiden
-FOLDER = ROOT + "/tonwerkstatt/ausgabe"
+FOLDER = ROOT + "/audio-workshop/output"
 torch.set_num_threads(6)
 config = json.load(open(ROOT + "/models/model_config.json"))
 model = create_model_from_config(config)

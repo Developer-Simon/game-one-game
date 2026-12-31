@@ -1,12 +1,12 @@
-# Niesen, Lachen und Gähnen mit dem Base-Modell: python mimic.py [klang ...]  →  ausgabe/sfx_<klang>_<n>.wav
-# Die Spielweise kommt aus den Einzelstimmen von voices.py (ausgabe/roh/<klang>_<k>.wav), die Stimme aus stimmen/. SEED ändern = neue Fassungen.
+# Niesen, Lachen und Gähnen mit dem Base-Modell: python mimic.py [klang ...]  →  output/sfx_<klang>_<n>.wav
+# Die Spielweise kommt aus den Einzelstimmen von voices.py (output/raw/<klang>_<k>.wav), die Stimme aus voices/. SEED ändern = neue Fassungen.
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # /projekt im Container, Repo-Wurzel auf dem Host
 import copy, glob, json, random, re, sys, torch, torchaudio, soundfile as sf
 from qwen_tts import Qwen3TTSModel
 torch.backends.cudnn.enabled = False
 GPU = torch.cuda.is_available() and "cuda:0"
-OUT, VOICES, seed = ROOT + "/tonwerkstatt/ausgabe", ROOT + "/tonwerkstatt/stimmen", int(os.environ.get("SEED", 1))
+OUT, VOICES, seed = ROOT + "/audio-workshop/output", ROOT + "/audio-workshop/voices", int(os.environ.get("SEED", 1))
 CAST = ["crew1", "crew2", "crew3", "crew4", "guest", None, None, None]  # None = die Stimme der Vorlage selbst
 # Klang: (was die Vorlagen reihum sagen, neue Texte, Stimmen, Sekunden höchstens, Leute je Mischung, Versatz in Sekunden)
 SOUNDS = {
@@ -30,11 +30,11 @@ def save(name, d, rate):
 
 for name in sys.argv[1:] or SOUNDS:
     said, texts, cast, most, count, spread = SOUNDS[name]
-    styles, jobs = sorted(glob.glob(f"{OUT}/roh/{name}_?.wav")), []
+    styles, jobs = sorted(glob.glob(f"{OUT}/raw/{name}_?.wav")), []
     for i in range(24):
         k = i % len(styles); ref = model.create_voice_clone_prompt(ref_audio=styles[k], ref_text=said[k % len(said)])[0]
         who = cast[(i + i // len(styles)) % len(cast)]
-        if who == "host" and i % 2: ref = model.create_voice_clone_prompt(ref_audio=f"{VOICES}/host.wav", ref_text=json.load(open(f"{VOICES}/texte.json"))["host"])[0]  # jeder zweite in seiner eigenen Sprechweise
+        if who == "host" and i % 2: ref = model.create_voice_clone_prompt(ref_audio=f"{VOICES}/host.wav", ref_text=json.load(open(f"{VOICES}/texts.json"))["host"])[0]  # jeder zweite in seiner eigenen Sprechweise
         elif who: ref = copy.copy(ref); ref.ref_spk_embedding = model.create_voice_clone_prompt(ref_audio=f"{VOICES}/{who}.wav", x_vector_only_mode=True)[0].ref_spk_embedding
         jobs.append((texts[(i + i // len(texts)) % len(texts)], ref))
     wavs, rate = model.generate_voice_clone(text=[t for t, _ in jobs], language=["German"] * 24, voice_clone_prompt=[r for _, r in jobs], max_new_tokens=int((most + 1) * 12.5))

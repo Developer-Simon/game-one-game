@@ -1,10 +1,10 @@
-# Hört alle Sätze gegen: Text verstanden? Klingt es nach derselben Person? Wann fällt das Fluchwort? Ergebnis: ausgabe/speech/check.json
+# Hört alle Sätze gegen: Text verstanden? Klingt es nach derselben Person? Wann fällt das Fluchwort? Ergebnis: output/speech/check.json
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # /projekt im Container, Repo-Wurzel auf dem Host
 import difflib, glob, json, os, re, torch, torchaudio
 F = torchaudio.functional
-OUT = ROOT + "/tonwerkstatt/ausgabe/speech"
-lines = json.load(open(ROOT + "/spiele/sendepause-deluxe/speech/lines.json"))
+OUT = ROOT + "/audio-workshop/output/speech"
+lines = json.load(open(ROOT + "/games/sendepause-deluxe/speech/lines.json"))
 bundle = torchaudio.pipelines.VOXPOPULI_ASR_BASE_10K_DE
 model, labels = bundle.get_model().eval(), bundle.get_labels()
 torch.set_num_threads(12)

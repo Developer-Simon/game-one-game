@@ -58,7 +58,7 @@ $('mic').onclick = useMicrophone;
 // ---------- Aufnahmen ----------
 async function server(method, path, settings, body) {
   const r = await fetch(`../recordings/${path}?${new URLSearchParams(settings ?? {})}`, { method, body }).catch(() => null);
-  if (!r?.ok) { status(`Nicht gespeichert: ${r ? await r.text() : 'Läuft der Server noch?'} (npm run klanglabor)`); return false; }
+  if (!r?.ok) { status(`Nicht gespeichert: ${r ? await r.text() : 'Läuft der Server noch?'} (npm run soundlab)`); return false; }
   list = await r.json();
   await loadRecordings();
   return true;
@@ -234,12 +234,12 @@ const speech = await fetch('../speech/lines.json', { cache: 'no-cache' }).then((
 const speaker = new Audio();
 let vetoes = await fetch('../speech/veto.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 const vetoCount = () => { const n = Object.keys(vetoes).length; $('vetoes').textContent = n ? `${n} mit Veto` : ''; };
-let approved = await fetch('../speech/abnahme.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+let approved = await fetch('../speech/approvals.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
 const painters = []; // zeigen nach jedem Klick den neuen Stand
 const repaint = () => { painters.forEach((p) => p()); vetoCount(); };
 async function post(path, params) {
   const r = await fetch(`../${path}?${new URLSearchParams(params)}`, { method: 'POST' }).catch(() => null);
-  if (!r?.ok) { status('Nicht gespeichert. Klanglabor neu starten: Strg+C, dann npm run klanglabor'); return null; }
+  if (!r?.ok) { status('Nicht gespeichert. Klanglabor neu starten: Strg+C, dann npm run soundlab'); return null; }
   return r.json();
 }
 const vetoButton = (line, reason) => {
@@ -254,7 +254,7 @@ const vetoButton = (line, reason) => {
   return b;
 };
 async function approve(names, ok) {
-  const next = await post('abnahme', [...names.map((n) => ['line', n]), ['ok', ok ? '1' : '0']]);
+  const next = await post('approvals', [...names.map((n) => ['line', n]), ['ok', ok ? '1' : '0']]);
   if (next) { ({ approved, vetoes } = next); repaint(); }
 }
 const approveButton = (line) => {

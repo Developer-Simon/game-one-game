@@ -1,5 +1,5 @@
-# Geräusche, die aus einem Mund kommen, spricht Qwen: python voices.py [klang ...]  →  ausgabe/sfx_<klang>_<n>.wav
-# Einzelne Stimmen liegen in ausgabe/roh/ und werden wiederverwendet. Zum Neusprechen dort löschen, SEED ändern.
+# Geräusche, die aus einem Mund kommen, spricht Qwen: python voices.py [klang ...]  →  output/sfx_<klang>_<n>.wav
+# Einzelne Stimmen liegen in output/raw/ und werden wiederverwendet. Zum Neusprechen dort löschen, SEED ändern.
 # SOLO: jede Zeile ein Vorschlag. CROWD: alle Zeilen sind einzelne Leute, daraus entstehen je vier gemischte Vorschläge.
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # /projekt im Container, Repo-Wurzel auf dem Host
@@ -27,15 +27,15 @@ CROWD = {  # Klang: (Texte reihum, Spielweise, Leute je Mischung, Versatz in Sek
     "relief": (["Aaaah!", "Aaah, na endlich!", "Aaaah!", "Hurra!"], "is relieved and happy because the lights are back on", 7, 0.15),
     "shout": (["Sendepause!"], "shouts loudly and happily like a team chant, one word", 6, 0.06),
 }
-# Vorbilder für die Crew-Stimmen, von Hand nach stimmen/crew<n>.wav kopiert, damit spricht speak.py die Emotes
+# Vorbilder für die Crew-Stimmen, von Hand nach voices/crew<n>.wav kopiert, damit spricht speak.py die Emotes
 SOLO["crew"] = [("Hallo zusammen! Ich bin heute in der Crew dabei, und ich habe richtig Lust auf die Sendung.", w + ", relaxed and in a good mood, a bit cheeky. Native German speaker, clean studio recording.") for w in (WHO[2], WHO[1], WHO[7], "A mature German woman, low-pitched husky female voice, warm contralto, confident and cheeky")]
 LONGEST = {"inhale": 1.8, "sneeze": 2.2, "quack": 1, "laugh": 3, "gasp": 1.2, "cheer": 2.8, "murmur": 4, "snore": 3.5, "yawn": 2.8, "relief": 1.8}  # Sekunden, das Modell hört manchmal nicht auf
-OUT = ROOT + "/tonwerkstatt/ausgabe"
+OUT = ROOT + "/audio-workshop/output"
 names = sys.argv[1:] or [n for n in [*SOLO, *CROWD] if n != "crew"]
 jobs = [(n, k, t, how) for n in names for k, (t, how) in enumerate(SOLO.get(n) or [(CROWD[n][0][i % len(CROWD[n][0])], f"{w} {CROWD[n][1]}. Native German speaker.") for i, w in enumerate(WHO)])]
 jobs.sort(key=lambda j: len(j[2]))  # ähnlich lange zusammen, das spart Rechenzeit
 random.seed(5); torch.set_num_threads(10); torch.manual_seed(int(os.environ.get("SEED", 11)))
-todo, t0 = [j for j in jobs if not os.path.exists(f"{OUT}/roh/{j[0]}_{j[1]}.wav")], time.time()
+todo, t0 = [j for j in jobs if not os.path.exists(f"{OUT}/raw/{j[0]}_{j[1]}.wav")], time.time()
 model = todo and Qwen3TTSModel.from_pretrained(ROOT + "/models/qwen3-tts-voicedesign", device_map=GPU or "cpu", dtype=torch.float16 if GPU else torch.float32)
 
 def trim(w, rate, most):
@@ -51,11 +51,11 @@ def save(name, d, rate):
 for i in range(0, len(todo), 8):
     part = todo[i:i + 8]
     wavs, rate = model.generate_voice_design(text=[j[2] for j in part], language=["German"] * len(part), instruct=[j[3] for j in part], max_new_tokens=120 if "crew" in names else 75)  # höchstens 6 s
-    for (n, k, _, _), w in zip(part, wavs): sf.write(f"{OUT}/roh/{n}_{k}.wav", w, rate)
+    for (n, k, _, _), w in zip(part, wavs): sf.write(f"{OUT}/raw/{n}_{k}.wav", w, rate)
     print(f"{i + len(part)}/{len(todo)} nach {time.time() - t0:.0f} s:", ", ".join(f"{j[0]}{j[1]} {len(w) / rate:.1f}s" for j, w in zip(part, wavs)), flush=True)
 for n in names:
     voices = []
-    for k in sorted(j[1] for j in jobs if j[0] == n): w, rate = sf.read(f"{OUT}/roh/{n}_{k}.wav", dtype="float32"); voices.append(trim(w, rate, LONGEST.get(n, 6)))
+    for k in sorted(j[1] for j in jobs if j[0] == n): w, rate = sf.read(f"{OUT}/raw/{n}_{k}.wav", dtype="float32"); voices.append(trim(w, rate, LONGEST.get(n, 6)))
     if n in SOLO:
         for v in voices: save(n, v, rate)
         continue
