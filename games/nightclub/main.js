@@ -90,17 +90,20 @@ function receive(v, id) {
 const setMessage = (text) => { $('message').textContent = text; };
 const fail = (text) => { guest = view = null; setMessage(text); $('go').disabled = false; document.exitPointerLock?.(); showSheets(); };
 const ERRORS = { 'peer-unavailable': 'Diesen Raum gibt es nicht (mehr).', 'no-connection': 'Keine Direktverbindung zum Host möglich. Lasst mal jemand anderen hosten.' };
-const onError = (type) => fail(ERRORS[type] ?? `Verbindungsproblem (${type}). Versuch es noch mal.`);
+const onError = (type) => {
+  const text = ERRORS[type] ?? `Verbindungsproblem (${type}). Versuch es noch mal.`;
+  if (view) toast(text, 'bad'); // already inside: stay there
+  else fail(text);
+};
 
 function hostGame(name) {
   const game = createClub();
   game.join('host', name);
-  game.start();
   const session = hostSession({
     game,
     open: (h) => createRoom(PREFIX, h),
     onView: receive,
-    onReady: (code) => { $('link').value = `${location.href.split('#')[0]}#${code}`; setMessage(''); session.publish(); },
+    onReady: (code) => { $('link').value = `${location.href.split('#')[0]}#${code}`; setMessage(''); game.start(); session.publish(); },
     onError,
   });
   sendAct = session.act;
