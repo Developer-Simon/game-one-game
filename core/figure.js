@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { metres, surface } from './textures.js';
+import { SKINS, HAIRS } from './look.js';
 
 const cache = new Map();
 export const geo = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
@@ -133,8 +134,7 @@ const shoeTop = () => geo('shoeTop', () => metres(new THREE.ExtrudeGeometry(foot
 const shoeSole = () => geo('shoeSole', () => metres(new THREE.ExtrudeGeometry(footprint(0), { depth: 0.022, bevelEnabled: false, curveSegments: 10 }).rotateX(Math.PI / 2)));
 
 // ---------- Menschen ----------
-export const SKINS = ['#f0bd99', '#e3a47c', '#c98659', '#9a5f3c', '#6f422b', '#f6cdb0'];
-export const HAIRS = ['short', 'curly', 'bun', 'long', 'spiky'];
+export { SKINS, HAIRS };
 const UPPER = 0.27, LOWER = 0.33; // Schulter bis Ellbogen, Ellbogen bis Handmitte
 
 function hairdo(head, style, color) {

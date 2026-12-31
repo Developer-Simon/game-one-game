@@ -16,6 +16,8 @@ import { goat as makeGoat, item } from './props.js';
 import { reflections } from '../../core/textures.js';
 import { decorate } from './decor.js';
 import { createHands } from '../../core/hands.js';
+import { lookFor } from '../../core/look.js';
+import { handGoals } from './handposes.js';
 import { createCinema } from './cinema.js';
 import { lineNow, presenter, prompted, WHY } from './standin.js';
 import { offAir } from './clip.js';
@@ -52,13 +54,6 @@ function board(w, h, draw) {
   return { tex, update(key, ...args) { if (key === last) return; last = key; ctx.clearRect(0, 0, w, h); draw(ctx, w, h, ...args); tex.needsUpdate = true; } };
 }
 const font = (size, weight = 700) => `${weight} ${size}px system-ui, sans-serif`;
-
-// Jeder Mitspieler bekommt aus Farbe und Name ein festes Aussehen, bei allen gleich
-const looks = (p) => {
-  let n = 7;
-  for (const c of p.name + p.color) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-  return { shirt: p.color, skin: SKINS[n % SKINS.length], style: HAIRS[(n >> 4) % HAIRS.length], hair: ['#2a1d16', '#6b3f22', '#d8b25e', '#a8452a', '#4a4d5c'][(n >> 8) % 5], glasses: (n >> 12) % 3 === 0 };
-};
 
 export function createWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -479,7 +474,7 @@ export function createWorld(canvas) {
     return Object.assign((kind) => { if (kind === shown) return; shown = kind; g.clear(); if (kind) g.add(kind.startsWith('sign:') ? signItem(kind.slice(5)) : item(kind)); }, { group: g });
   };
   const guestMic = makeHand(guest, 0.1, 1.36, 0.3);
-  const myHand = makeHand(camera, 0.19, -0.185, -0.43, 0.55), myHands = createHands(camera), drift = decorate(scene, { board, font, kitchen });
+  const myHand = makeHand(camera, 0.19, -0.185, -0.43, 0.55), myHands = createHands(camera, { goals: handGoals }), drift = decorate(scene, { board, font, kitchen });
 
   // ---------- Requisitenregal, Sicherungen, Kaffee ----------
   const wood = mat('#a86c3f', { tex: 'grain', roughness: 0.7 });
@@ -1004,7 +999,7 @@ export function createWorld(canvas) {
       seen.add(p.id);
       let a = avatars.get(p.id);
       if (!a) {
-        a = person({ ...looks(p), headset: p.color });
+        a = person({ ...lookFor(p.name, p.color), headset: p.color });
         grounded(a);
         a.add(nameTag(p.name, p.color));
         a.userData.hold = makeHand(a, 0.17, 1.02, 0.44);
@@ -1087,7 +1082,7 @@ export function createWorld(canvas) {
       else { camera.position.set(3.6 + sway * 0.5, 1.75, -1.1); camera.lookAt(wide ? 3.3 : 5, 1.5, -5.4); }
     }
     const mine = me && !me.lobby && running ? v.players.find((p) => p.id === me.id) : null, my = mine && gestures.get(me.id), myAge = my ? time - my.at : 0;
-    myHands.update(mine ? { ...looks(mine), item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my && myAge < my.def.time ? my.kind : null, cues: my?.def.cues, k: myAge, speed: me.speed, stride: me.stride } : null, dt);
+    myHands.update(mine ? { ...lookFor(mine.name, mine.color), item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my && myAge < my.def.time ? my.kind : null, cues: my?.def.cues, k: myAge, speed: me.speed, stride: me.stride } : null, dt);
     if (my?.kind === 'bow' && myAge < 1.8 && !reduced.matches) { const b = Math.sin(myAge / 1.8 * Math.PI); camera.rotation.x -= b * 0.6; camera.position.y -= b * 0.18; } // der Kopf geht mit
     const menu = !me || me.lobby, fov = menu ? 50 : playerFov;
     if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }

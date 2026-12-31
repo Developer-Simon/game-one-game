@@ -12,7 +12,7 @@ const REST = { p: [0.24, -0.44, -0.25], f: [-0.1, -0.2, -1], n: [-1, 0, 0], shap
 const RAISED = { f: [0, 1, -0.2], n: [0, -0.2, -1], shape: 'open' }; // Handfläche nach vorn
 const BUTTON = /^(cut|quieter|louder|beep|laugh|coffee|aim)/, WORK = /^(cam|fire)/, FAST = ['five', 'push', 'stumble', 'toss'];
 
-export function createHands(camera) {
+export function createHands(camera, { goals: gameGoals } = {}) {
   const root = new THREE.Group();
   camera.add(root);
   const arms = [1, -1].map((side) => {
@@ -41,7 +41,8 @@ export function createHands(camera) {
     }
   };
 
-  function goals({ target = '', item, goat, offer, gesture, cues, k, hold }) {
+  function goals(state) {
+    const { target = '', gesture, cues, k, hold } = state;
     const wag = Math.sin(k * 10), both = (g) => [g, g], bump = (speed) => Math.sin(Math.min(1, k * speed) * Math.PI);
     if (gesture?.startsWith('meme:')) return memeHands(gesture.slice(5), k, cues);
     if (gesture === 'wave') return [{ ...RAISED, p: [0.27 + wag * 0.035, -0.08, -0.35], f: [0.05 + wag * 0.32, 1, -0.15] }];
@@ -55,12 +56,8 @@ export function createHands(camera) {
     if (gesture === 'toss') { const q = Math.min(1, k / 0.28); return [{ p: [0.22 - q * 0.08, -0.4 + q * 0.32, -0.2 - q * 0.26], f: [-0.1, -0.5 + q * 1.4, -1], n: [0, 1, -0.4 * q], shape: 'open' }]; }
     if (gesture === 'stumble') return both({ ...RAISED, p: [0.32, -0.1, -0.32], f: [0.35, 1, -0.35] });
     const press = Math.sin(Math.min(1, tap / 0.18) * Math.PI), jab = press * 0.09;
-    if (item && offer) return [{ p: [0.142, -0.1, -0.59], f: [-0.2, 0.05, -1], n: [-1, 0, 0.2], shape: 'grip' }, REST]; // das Mikro hinüberhalten
-    if (item) return [
-      { p: [0.262, -0.185 + (hold ? Math.sin(age * 30) * 0.004 : 0), -0.4], f: [-0.2, 0.05, -1], n: [-1, 0, 0.2], shape: 'grip' },
-      hold ? { p: [-0.05, -0.15, -0.4], f: [-0.6, 0.1, -0.8], n: [-0.8, 0, 0.6], shape: 'grip' } : REST,
-    ];
-    if (goat) return [{ p: [0.08, -0.17, -0.42], f: [-0.6, 0, -0.8], n: [0, -1, 0], shape: 'fist' }, { p: [0.03, -0.165, -0.35], f: [-0.65, 0, -0.75], n: [0, -1, 0], shape: 'fist' }];
+    const own = gameGoals?.(state, { REST, age }); // game-specific poses (items, goat), see games/*/handposes.js
+    if (own) return own;
     if (WORK.test(target)) { const w = hold ? age * 11 : 0; return both({ p: [0.11 + Math.sin(w) * 0.02, -0.11 + Math.cos(w) * 0.015, -0.4], f: [-0.35, 0.2, -1], n: [-1, -0.35 + Math.sin(w) * 0.3, 0.35], shape: hold ? 'pinch' : 'open' }); }
     if (target === 'clap') return both({ p: [0.11 - press * 0.085, -0.13, -0.36], f: [-0.12, 0.75, -0.65], n: [-1, 0, 0.12], shape: 'flat' });
     if (/^cable/.test(target)) return [{ p: [0.09, -0.1, -0.38 - jab], f: [-0.2, 0, -1], n: [-0.7, -0.7, 0.1], shape: 'pinch' }];
