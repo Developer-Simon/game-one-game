@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BOARD } from '../../../core/soundboard/board.js';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), folder = path.join(root, 'recordings'), listFile = path.join(folder, 'list.json');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), core = path.resolve(root, '../../core'), folder = path.join(root, 'recordings'), listFile = path.join(folder, 'list.json');
 // Vom Klangmodell erzeugte Vorschläge, siehe audio-workshop/audio.sh
 const ideas = path.resolve(root, '../../audio-workshop/output'), IDEA = /^sfx_([a-zA-Z]+)_(\d+)\.wav$/;
 const PORT = Number(process.env.PORT ?? 8090), HOSTS = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
@@ -107,8 +107,10 @@ http.createServer(async (req, res) => {
     if (url.pathname === '/ideas/') return send(200, TYPES['.json'], JSON.stringify(await listIdeas()));
     const idea = url.pathname.match(/^\/ideas\/([^/]+)$/)?.[1];
     if (idea) return IDEA.test(idea) ? send(200, TYPES['.wav'], await fs.readFile(path.join(ideas, idea))) : send(404, 'text/plain', 'Unbekannt');
-    let file = path.join(root, decodeURIComponent(url.pathname));
-    if (file !== root && !file.startsWith(root + path.sep)) return send(403, 'text/plain', 'Nein');
+    // /core/ liegt im Repo neben dem Spiel und wird von dort ausgeliefert
+    const shared = url.pathname.startsWith('/core/'), base = shared ? core : root;
+    let file = path.join(base, decodeURIComponent(shared ? url.pathname.slice('/core'.length) : url.pathname));
+    if (file !== base && !file.startsWith(base + path.sep)) return send(403, 'text/plain', 'Nein');
     if (url.pathname.endsWith('/')) file = path.join(file, 'index.html');
     send(200, TYPES[path.extname(file)] ?? 'application/octet-stream', await fs.readFile(file));
   } catch (e) {

@@ -39,6 +39,7 @@ const POSTS = {
   crowd: ['Publikum', 'Im Studio: Zieh am roten Hebel, bevor das Publikum einschläft.'],
 };
 const STEP = 1000 / 12; // so oft gehen Positionen und Spielstand übers Netz
+const ROOM_PREFIX = 'sendepause-';
 const query = new URLSearchParams(location.search), debug = query.has('debug'), onLocalhost = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname), testing = onLocalhost && query.has('sandbox'); // den Testraum gibt es nur auf dem eigenen Rechner
 
 // ---------- Ladebildschirm ----------
@@ -113,7 +114,7 @@ function hostGame(name) {
     const v = game.view();
     for (const p of game.s.players) if (p.id === 'host') receive(v, 'host'); else net.send(p.id, { t: 'view', v, id: p.id });
   };
-  const net = createRoom({
+  const net = createRoom(ROOM_PREFIX, {
     onReady: (code) => { $('link').value = `${location.href.split('#')[0]}#${code}`; setMessage(''); broadcast(); },
     onMessage: (id, m) => {
       if (m?.t === 'move') return game.move(id, m);
@@ -196,7 +197,7 @@ function testRoom(name) {
 }
 
 function joinGame(name) {
-  const net = joinRoom(room, {
+  const net = joinRoom(ROOM_PREFIX, room, {
     onReady: () => { guest = net; net.send({ t: 'join', name }); },
     onMessage: (m) => {
       if (m.t === 'view') { setMessage(''); receive(m.v, m.id); }

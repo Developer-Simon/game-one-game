@@ -1,15 +1,14 @@
-// Dünne Schicht um PeerJS. Der Host ist das Zentrum, alle anderen verbinden sich mit ihm.
-const PREFIX = 'sendepause-';
+// Thin layer over PeerJS. The host is the hub; everyone else connects to it.
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-const TIMEOUT = 10_000; // so lange ohne Lebenszeichen, dann gilt jemand als weg
+const TIMEOUT = 10_000; // silence for this long means the peer is gone
 
-// Nur für Tests: ?broker=localhost:9000 nutzt einen eigenen Vermittlungsserver
+// Tests only: ?broker=localhost:9000 uses a custom broker server
 const broker = new URLSearchParams(location.search).get('broker')?.split(':');
 const options = broker ? { host: broker[0], port: +broker[1], path: '/' } : {};
 
-export function createRoom({ onReady, onMessage, onLeave, onError }) {
+export function createRoom(prefix, { onReady, onMessage, onLeave, onError }) {
   const code = [...crypto.getRandomValues(new Uint8Array(8))].map((b) => ALPHABET[b % ALPHABET.length]).join('');
-  const peer = new Peer(PREFIX + code, options);
+  const peer = new Peer(prefix + code, options);
   const conns = new Map();
   const disconnect = (id) => {
     const c = conns.get(id);
@@ -20,7 +19,7 @@ export function createRoom({ onReady, onMessage, onLeave, onError }) {
   };
   let opened = false;
   peer.on('open', () => { if (!opened) { opened = true; onReady(code); } });
-  // Vermittler weg: laufende Verbindungen bleiben, für neue Gäste wieder anmelden
+  // Broker gone: open connections stay, reconnect so new guests can find us
   peer.on('disconnected', () => { if (opened) setTimeout(() => !peer.destroyed && peer.reconnect(), 2000); });
   peer.on('error', (e) => onError(e.type));
   peer.on('connection', (conn) => {
@@ -35,7 +34,7 @@ export function createRoom({ onReady, onMessage, onLeave, onError }) {
     conn.on('close', () => disconnect(id));
     conn.on('error', () => disconnect(id));
   });
-  // Lebenszeichen, damit Gäste merken, wenn der Host verschwindet
+  // Heartbeat so guests notice when the host disappears
   setInterval(() => { for (const { conn } of conns.values()) if (conn.open) conn.send({ t: 'ping' }); }, 2000);
   addEventListener('pagehide', () => peer.destroy());
   return {
@@ -44,7 +43,7 @@ export function createRoom({ onReady, onMessage, onLeave, onError }) {
   };
 }
 
-export function joinRoom(code, { onReady, onMessage, onLeave, onError }) {
+export function joinRoom(prefix, code, { onReady, onMessage, onLeave, onError }) {
   const peer = new Peer(options);
   let conn, ping, deadline, lastSeen, done = false;
   const finish = (notify) => {
@@ -58,7 +57,7 @@ export function joinRoom(code, { onReady, onMessage, onLeave, onError }) {
   deadline = setTimeout(() => finish(() => onError('no-connection')), 20_000);
   peer.on('open', () => {
     if (conn) return;
-    conn = peer.connect(PREFIX + code, { reliable: true });
+    conn = peer.connect(prefix + code, { reliable: true });
     conn.on('open', () => {
       clearTimeout(deadline);
       lastSeen = Date.now();
@@ -71,7 +70,7 @@ export function joinRoom(code, { onReady, onMessage, onLeave, onError }) {
     conn.on('data', (m) => { lastSeen = Date.now(); if (m.t !== 'ping') onMessage(m); });
     conn.on('close', () => finish(onLeave));
   });
-  // Steht die Verbindung zum Host, ist ein Ausfall des Vermittlers egal
+  // Once connected to the host, a broker failure does not matter
   peer.on('error', (e) => { if (!conn?.open) finish(() => onError(e.type)); });
   addEventListener('pagehide', () => peer.destroy());
   return { send: (m) => { if (conn?.open) conn.send(m); } };
