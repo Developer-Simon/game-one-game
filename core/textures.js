@@ -106,3 +106,15 @@ export function reflections(renderer) {
   pmrem.dispose();
   return env;
 }
+
+// Ein Canvas als Textur, das draw nur neu malt, wenn sich der key ändert
+export function board(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  let last;
+  return { tex, update(key, ...args) { if (key === last) return; last = key; ctx.clearRect(0, 0, w, h); draw(ctx, w, h, ...args); tex.needsUpdate = true; } };
+}
+export const font = (size, weight = 700) => `${weight} ${size}px system-ui, sans-serif`;

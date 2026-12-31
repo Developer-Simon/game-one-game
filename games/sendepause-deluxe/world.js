@@ -1,9 +1,5 @@
 // Die 3D-Welt: baut das Studio einmal auf und zeigt danach nur noch den Spielstand an.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import * as L from './layout.js';
 import { COLORS, PROPS } from './mishaps.js';
 import { segmentAt } from './rundown.js';
@@ -13,7 +9,8 @@ import { memePose } from '../../core/gestures/memeposes.js';
 import { MOUTH_RATE } from '../../core/soundboard/memes.js';
 import { HAIRS, idle, life, mat, pose, mesh, person, rbox, reach, settle, sit, SKINS, walk } from '../../core/figure.js';
 import { goat as makeGoat, item } from './props.js';
-import { reflections } from '../../core/textures.js';
+import { board, font } from '../../core/textures.js';
+import { createStage } from '../../core/stage.js';
 import { decorate } from './decor.js';
 import { createHands } from '../../core/hands.js';
 import { handGoals } from './handposes.js';
@@ -43,47 +40,11 @@ const turn = (from, to, speed, dt) => from + Math.atan2(Math.sin(to - from), Mat
 const HEAT = -0.55; // Hitzeregler, gemessen von der Mitte des Herds
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-function board(w, h, draw) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const ctx = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  let last;
-  return { tex, update(key, ...args) { if (key === last) return; last = key; ctx.clearRect(0, 0, w, h); draw(ctx, w, h, ...args); tex.needsUpdate = true; } };
-}
-const font = (size, weight = 700) => `${weight} ${size}px system-ui, sans-serif`;
-
 export function createWorld(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
-  renderer.shadowMap.enabled = true;
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#07080d');
-  scene.fog = new THREE.Fog('#0b0d16', 16, 34);
-  scene.environment = reflections(renderer);
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 60);
-  camera.rotation.order = 'YXZ';
-  scene.add(camera);
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.38, 0.55, 1.15);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
-  let quality = 'high', playerFov = 62;
+  const studio = createStage(canvas);
+  const { renderer, scene, camera, resize } = studio;
+  let playerFov = 62;
   const lamps = []; // alles, was bei Stromausfall ausgeht
-
-  const resize = () => {
-    const w = innerWidth, h = innerHeight;
-    renderer.setPixelRatio(quality === 'high' ? Math.min(devicePixelRatio, 1.5) : Math.min(devicePixelRatio, 1));
-    renderer.setSize(w, h, false);
-    composer.setPixelRatio(renderer.getPixelRatio());
-    composer.setSize(w, h);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  };
-  addEventListener('resize', resize);
 
   // ---------- Räume ----------
   const add = (geometry, material, x, y, z, shadow = true) => {
@@ -1084,7 +1045,7 @@ export function createWorld(canvas) {
     myHands.update(mine ? { ...mine.look, item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my && myAge < my.def.time ? my.kind : null, cues: my?.def.cues, k: myAge, speed: me.speed, stride: me.stride } : null, dt);
     if (my?.kind === 'bow' && myAge < 1.8 && !reduced.matches) { const b = Math.sin(myAge / 1.8 * Math.PI); camera.rotation.x -= b * 0.6; camera.position.y -= b * 0.18; } // der Kopf geht mit
     const menu = !me || me.lobby, fov = menu ? 50 : playerFov;
-    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    studio.setFov(fov);
     for (const c of cams) c.body.parent.visible = !menu;
     prompter.visible = !menu;
   }
@@ -1155,7 +1116,7 @@ export function createWorld(canvas) {
       return;
     }
     screens.visible = false;
-    confetti.visible &&= quality === 'high';
+    confetti.visible &&= studio.quality === 'high';
     const auto = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
     cams[i].body.visible = false;
@@ -1181,12 +1142,7 @@ export function createWorld(canvas) {
     setFov(f) { playerFov = f; },
     setFinder(box) { finderBox = box; },
     camYaw: (i) => cams[i].yaw,
-    setQuality(q) {
-      quality = q;
-      renderer.shadowMap.enabled = q === 'high';
-      scene.traverse((o) => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; });
-      resize();
-    },
+    setQuality: (q) => studio.setQuality(q),
     // Alles, was man gerade anfassen kann
     targets(v, me) {
       if (v.seat === me.id) return [];
@@ -1305,7 +1261,7 @@ export function createWorld(canvas) {
       const op = me && !me.lobby && opOf(v, me.id);
       const carries = me && !me.lobby && filmer && filmer === me.id, through = op?.hand ? op.cam : carries ? FIELD : null;
       if (through !== null && frame % 2 === 0) renderFeeds(through);
-      if (quality === 'high') composer.render(dt); else renderer.render(scene, camera);
+      studio.render(dt);
       if (through !== null && finderBox) { // das Sucherbild, dort wo die Seite den Rahmen zeichnet
         const { x, y, width, height } = finderBox;
         finder.material.map = through === FIELD ? street.target.texture : cams[through].target.texture;
