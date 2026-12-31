@@ -3,11 +3,8 @@ import * as THREE from 'three';
 import * as L from './layout.js';
 import { COLORS, PROPS } from './mishaps.js';
 import { segmentAt } from './rundown.js';
-import { EMOTES } from '../../core/gestures/emotes.js';
-import { BOARD } from '../../core/soundboard/board.js';
-import { memePose } from '../../core/gestures/memeposes.js';
-import { MOUTH_RATE } from '../../core/soundboard/memes.js';
-import { HAIRS, idle, life, mat, pose, mesh, person, rbox, reach, settle, sit, SKINS, walk } from '../../core/figure.js';
+import { HAIRS, life, mat, mesh, person, rbox, reach, settle, sit, SKINS, walk } from '../../core/figure.js';
+import { createAvatars, damp, moveModel, turn } from '../../core/avatars.js';
 import { goat as makeGoat, item } from './props.js';
 import { board, font } from '../../core/textures.js';
 import { createStage } from '../../core/stage.js';
@@ -35,8 +32,6 @@ const CABLE_COLORS = { Rot: '#ff4a3d', Blau: '#3b8cff', Grün: '#3ecf5a', Gelb: 
 const CALM = new THREE.Color(SKINS[0]), ANGRY = new THREE.Color('#ff4a3a');
 const PINK = '#ff3d8b', CYAN = '#2fd4ff';
 const glow = (color, strength = 1.6) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(strength) });
-const damp = (from, to, speed, dt) => from + (to - from) * (1 - Math.exp(-speed * dt));
-const turn = (from, to, speed, dt) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * (1 - Math.exp(-speed * dt));
 const HEAT = -0.55; // Hitzeregler, gemessen von der Mitte des Herds
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -592,34 +587,10 @@ export function createWorld(canvas) {
   grounded(goat, 0.7, 1.3);
 
   // ---------- Mitspieler ----------
-  const avatars = new Map();
-  const nameTag = (name, color) => {
-    const b = board(384, 96, (c, W, HH) => { c.font = font(46, 700); const w = Math.min(W - 8, c.measureText(name).width + 60); c.fillStyle = 'rgba(12,14,22,.75)'; c.beginPath(); c.roundRect((W - w) / 2, 8, w, 78, 39); c.fill(); c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, W / 2, 50, W - 40); });
-    b.update(1);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: b.tex, transparent: true, fog: false }));
-    s.scale.set(1.1, 0.275, 1);
-    s.position.y = 2.08;
-    return s;
-  };
-
-  // Sprechblase mit Symbol über dem Kopf
-  const icons = new Map();
-  const iconTexture = (icon) => {
-    if (!icons.has(icon)) {
-      const b = board(160, 160, (c) => { c.fillStyle = '#ffffff'; c.beginPath(); c.arc(80, 72, 66, 0, 7); c.fill(); c.beginPath(); c.moveTo(56, 126); c.lineTo(80, 158); c.lineTo(104, 126); c.fill(); c.fillStyle = '#111'; c.font = '84px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(icon, 80, 78); });
-      b.update(1);
-      icons.set(icon, b.tex);
-    }
-    return icons.get(icon);
-  };
-  const GESTURES = { ...Object.fromEntries(EMOTES.map((e) => [e.id, e])), offer: { icon: '✋', time: 3 }, five: { icon: '✨', time: 0.8 }, push: { time: 0.4 }, toss: { time: 0.7 }, stumble: { time: 0.6 }, laughing: { icon: '😂', time: 2.6 }, slapped: { time: 1.6 } };
-  const gestures = new Map(); // Spieler-ID -> { kind, at, def }
-  // Soundboard-Posen heißen 'meme:<id>' und dauern so lange wie der Ton
-  const gestureOf = (kind, { seconds, cues, mouth } = {}) => {
-    if (!kind.startsWith('meme:')) return GESTURES[kind];
-    const entry = BOARD.find((b) => b.id === kind.slice(5));
-    return entry && { icon: entry.icon, meme: entry.id, cues: cues ?? entry.cues ?? [], mouth, time: Math.max(1.8, Math.min(9.8, (seconds ?? entry.seconds ?? 2.5) + 0.3)) };
-  };
+  const avatars = createAvatars(scene, {
+    clock: () => time,
+    onCreate(a) { grounded(a); a.userData.hold = makeHand(a, 0.17, 1.02, 0.44); },
+  });
 
   let time = 0, frame = 0, crowdCheer = 0, lastMood = 1, lastNews = 0, hostTurn = 0, shake = 0, power = 1, lastDt = 0, lastChef = null;
   const pressed = {};
@@ -836,7 +807,7 @@ export function createWorld(canvas) {
     callText.update(call, call);
     callSprite.visible = !!call;
     { const beat = reduced.matches ? 1 : 1 + Math.abs(Math.sin(time * 5)) * 0.06; callSprite.scale.set(2.6 * beat, 0.81 * beat, 1); }
-    if (act?.flight && act.flight.at !== flight?.at) { flight = { ...act.flight, since: time }; if (flight.kind !== 'drop') gestures.set(flight.by, { kind: 'toss', at: time }); }
+    if (act?.flight && act.flight.at !== flight?.at) { flight = { ...act.flight, since: time }; if (flight.kind !== 'drop') avatars.gesture(flight.by, 'toss'); }
     if (flight && (!act?.flight || time - flight.since > 1.5)) flight = act?.flight ? { at: flight.at } : null;
     actProps.forEach((p, i) => {
       const k = used.indexOf(PROPS[i].id);
@@ -953,60 +924,28 @@ export function createWorld(canvas) {
     if (frame % 4 === 0) noise.update(frame);
 
     // Mitspieler
-    const seen = new Set();
-    for (const p of v?.players ?? []) {
-      if (p.id === me?.id && !me.lobby) continue;
-      seen.add(p.id);
-      let a = avatars.get(p.id);
-      if (!a) {
-        a = person({ ...p.look, headset: p.color });
-        grounded(a);
-        a.add(nameTag(p.name, p.color));
-        a.userData.hold = makeHand(a, 0.17, 1.02, 0.44);
-        const icon = a.userData.icon = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, fog: false }));
-        icon.position.y = 1.6;
-        icon.center.set(-0.45, 0.1); // rechts neben dem Kopf, egal von wo man schaut
-        a.add(icon);
-        a.position.set(p.x, 0, p.z);
-        scene.add(a);
-        avatars.set(p.id, a);
-      }
-      a.userData.hold(p.item);
-      const cooks = running && stageNow?.kind === 'cooking' && onMark(v) === p.id;
-      if (cooks) a.userData.hat ??= chefHat(a);
-      if (a.userData.hat) a.userData.hat.visible = cooks;
-      let { x, z } = p;
-      if (v.phase === 'lobby') { // Gruppenbild neben der Karte
-        const i = v.players.indexOf(p), row = Math.floor(i / 4), columns = Math.min(4, v.players.length - row * 4);
-        x = 4.65 + ((columns - 1) / 2 - i % 4) * 0.95 + row * 0.4;
-        z = 2 + row * 1.1;
-      }
-      moveModel(a, x, z, dt, p.yaw + Math.PI);
-      const chair = running && onChair(v) === p.id, seated = chair || (running && v.seat === p.id); if (seated) sit(a); a.userData.low = p.low && !seated;
-      const act = gestures.get(p.id), k = act ? time - act.at : 0, gesture = act && k < act.def.time ? act.def : null;
-      pose(a, gesture && !gesture.meme ? act.kind : null, k);
-      if (gesture?.meme) memePose(a, gesture.meme, k, gesture.time, gesture.cues);
-      if (!gesture && !seated && !p.low && !reduced.matches) idle(a, time, Math.max(0, 1 - (a.userData.pace ?? 0) * 2));
-      const asks = running && stageNow?.kind === 'outside' && stageNow.rep === p.id && stageNow.phase === 'talk' && stageNow.turn === 'rep';
-      a.userData.mouth.scale.y = gesture?.meme ? 0.2 + (gesture.mouth?.[Math.floor(k * MOUTH_RATE)] ?? 0) * 0.85 : gesture && ['dance', 'help', 'stumble', 'five'].includes(act.kind) ? 0.7 : asks ? 0.3 + Math.abs(Math.sin(time * 10)) * 0.6 : 0.2;
-      if (p.item === 'mic') { const far = stageNow?.mic === 'passer'; if (!gesture) reach(a, 1, 0.1, 1.34, far ? 0.6 : 0.26, { shape: 'grip' }); a.userData.hold.group.position.lerp(v1.set(0.1, 1.36, far ? 0.62 : 0.3), 1 - Math.exp(-12 * dt)); } else if (!gesture && p.item === 'cam') { reach(a, 1, 0.3, 1.42, 0.3, { shape: 'grip' }); reach(a, 0, 0.12, 1.45, 0.36, { shape: 'grip' }); } else a.userData.hold.group.position.set(0.17, 1.02, 0.44);
-      if (!gesture && p.item && p.item !== 'mic' && p.item !== 'cam') { reach(a, 1, 0.21, 1.02, 0.4, { shape: 'grip' }); if (p.item === 'extinguisher') reach(a, 0, 0.02, 1.2, 0.36, { shape: 'grip' }); }
-      const pushed = running && !gesture && heldBy(v, p.id);
-      if (pushed) { const g = sets.groups[pushed.id].position, dx = g.x - a.position.x, dz = g.z - a.position.z; a.rotation.y = turn(a.rotation.y, Math.atan2(dx, dz), 14, dt); for (const i of [0, 1]) reach(a, i, i ? 0.2 : -0.2, 1.02, 0.42, { shape: 'open', twist: 1.2 }); }
-      if (!gesture && holder && holder === p.id) for (const i of [0, 1]) reach(a, i, i ? 0.1 : -0.02, 0.98 + i * 0.05, 0.42, { shape: 'fist' });
-      settle(a, dt, `${gesture && act.kind}${p.item}${p.item === 'mic' && stageNow?.mic}${holder === p.id}${seated}${!!pushed}`, !!gesture && (!!gesture.meme || ['five', 'push', 'stumble', 'toss', 'slapped'].includes(act.kind)));
-      const crouch = a.userData.crouch = damp(a.userData.crouch ?? 0, p.low && !seated ? 1 : 0, 12, dt), up = a.userData.up = damp(a.userData.up ?? 0, seated ? 0 : p.y ?? 0, 18, dt);
-      a.userData.legs.forEach((l, i) => { l.rotation.x -= crouch; a.userData.knees[i].rotation.x += crouch * 2; a.userData.feet[i].rotation.x -= crouch; });
-      a.position.y += chair ? -0.2 : seated ? -0.26 : up - 0.84 * (1 - Math.cos(crouch)); // pose setzt position.y in jedem Bild zurück, deshalb darf hier addiert werden
-      life(a, time, dt);
-      a.userData.icon.visible = !!gesture?.icon;
-      if (gesture?.icon) {
-        const map = iconTexture(gesture.icon), m = a.userData.icon.material;
-        if (m.map !== map) { m.map = map; m.needsUpdate = true; }
-        a.userData.icon.scale.setScalar(0.5 * (reduced.matches ? 1 : 1 - Math.exp(-14 * k)) + 0.001);
-      }
-    }
-    for (const [id, a] of avatars) if (!seen.has(id)) { scene.remove(a); avatars.delete(id); }
+    avatars.update(v?.players ?? [], {
+      dt, time,
+      skip: (p) => p.id === me?.id && !me.lobby,
+      place(p) {
+        if (v.phase !== 'lobby') return p;
+        const i = v.players.indexOf(p), row = Math.floor(i / 4), columns = Math.min(4, v.players.length - row * 4); // Gruppenbild neben der Karte
+        return { x: 4.65 + ((columns - 1) / 2 - i % 4) * 0.95 + row * 0.4, z: 2 + row * 1.1 };
+      },
+      seated: (p) => (running && onChair(v) === p.id ? 'chair' : running && v.seat === p.id ? 'seat' : null),
+      decorate(a, p, { gesture }) {
+        const cooks = running && stageNow?.kind === 'cooking' && onMark(v) === p.id;
+        if (cooks) a.userData.hat ??= chefHat(a);
+        if (a.userData.hat) a.userData.hat.visible = cooks;
+        if (p.item === 'mic') { const far = stageNow?.mic === 'passer'; if (!gesture) reach(a, 1, 0.1, 1.34, far ? 0.6 : 0.26, { shape: 'grip' }); a.userData.hold.group.position.lerp(v1.set(0.1, 1.36, far ? 0.62 : 0.3), 1 - Math.exp(-12 * dt)); } else if (!gesture && p.item === 'cam') { reach(a, 1, 0.3, 1.42, 0.3, { shape: 'grip' }); reach(a, 0, 0.12, 1.45, 0.36, { shape: 'grip' }); } else a.userData.hold.group.position.set(0.17, 1.02, 0.44);
+        if (!gesture && p.item && p.item !== 'mic' && p.item !== 'cam') { reach(a, 1, 0.21, 1.02, 0.4, { shape: 'grip' }); if (p.item === 'extinguisher') reach(a, 0, 0.02, 1.2, 0.36, { shape: 'grip' }); }
+        const pushed = running && !gesture && heldBy(v, p.id);
+        if (pushed) { const g = sets.groups[pushed.id].position, dx = g.x - a.position.x, dz = g.z - a.position.z; a.rotation.y = turn(a.rotation.y, Math.atan2(dx, dz), 14, dt); for (const i of [0, 1]) reach(a, i, i ? 0.2 : -0.2, 1.02, 0.42, { shape: 'open', twist: 1.2 }); }
+        if (!gesture && holder && holder === p.id) for (const i of [0, 1]) reach(a, i, i ? 0.1 : -0.02, 0.98 + i * 0.05, 0.42, { shape: 'fist' });
+        const asks = running && stageNow?.kind === 'outside' && stageNow.rep === p.id && stageNow.phase === 'talk' && stageNow.turn === 'rep';
+        return { key: `${p.item === 'mic' && stageNow?.mic}${holder === p.id}${!!pushed}`, mouth: asks ? 0.3 + Math.abs(Math.sin(time * 10)) * 0.6 : undefined };
+      },
+    });
     if (holder) {
       const from = holder === me?.id ? v1.set(me.x + 0.25 * Math.cos(me.yaw), 1.05, me.z - 0.25 * Math.sin(me.yaw)) : v1.copy(avatars.get(holder)?.position ?? goat.position).setY(1);
       const at = rope.geometry.attributes.position;
@@ -1041,9 +980,9 @@ export function createWorld(canvas) {
       if (group) { camera.position.set(5 + sway * 0.2, 1.6, -3.5); camera.lookAt(wide ? 6.9 : 5, 1.15, 3); }
       else { camera.position.set(3.6 + sway * 0.5, 1.75, -1.1); camera.lookAt(wide ? 3.3 : 5, 1.5, -5.4); }
     }
-    const mine = me && !me.lobby && running ? v.players.find((p) => p.id === me.id) : null, my = mine && gestures.get(me.id), myAge = my ? time - my.at : 0;
-    myHands.update(mine ? { ...mine.look, item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my && myAge < my.def.time ? my.kind : null, cues: my?.def.cues, k: myAge, speed: me.speed, stride: me.stride } : null, dt);
-    if (my?.kind === 'bow' && myAge < 1.8 && !reduced.matches) { const b = Math.sin(myAge / 1.8 * Math.PI); camera.rotation.x -= b * 0.6; camera.position.y -= b * 0.18; } // der Kopf geht mit
+    const mine = me && !me.lobby && running ? v.players.find((p) => p.id === me.id) : null, my = mine && avatars.current(me.id);
+    myHands.update(mine ? { ...mine.look, item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my ? my.kind : null, cues: my?.def.cues, k: my?.k ?? 0, speed: me.speed, stride: me.stride } : null, dt);
+    if (my?.kind === 'bow' && my.k < 1.8 && !reduced.matches) { const b = Math.sin(my.k / 1.8 * Math.PI); camera.rotation.x -= b * 0.6; camera.position.y -= b * 0.18; } // der Kopf geht mit
     const menu = !me || me.lobby, fov = menu ? 50 : playerFov;
     studio.setFov(fov);
     for (const c of cams) c.body.parent.visible = !menu;
@@ -1083,16 +1022,6 @@ export function createWorld(canvas) {
     else moveModel(o, o.position.x + (x - o.position.x) / d * Math.min(d, 0.5), o.position.z + (z - o.position.z) / d * Math.min(d, 0.5), lastDt);
   }
 
-  function moveModel(o, x, z, dt, face = null) {
-    const px = o.position.x, pz = o.position.z;
-    o.position.x = damp(px, x, 12, dt);
-    o.position.z = damp(pz, z, 12, dt);
-    const dx = o.position.x - px, dz = o.position.z - pz, speed = dt ? Math.hypot(dx, dz) / dt : 0;
-    if (face !== null) o.rotation.y = turn(o.rotation.y, face, 12, dt);
-    else if (speed > 0.25) o.rotation.y = turn(o.rotation.y, Math.atan2(dx, dz), 9, dt);
-    if (o.userData.arms) { o.userData.pace = damp(o.userData.pace ?? 0, Math.min(4, speed), 14, dt); walk(o, o.userData.pace, dt); }
-    else { o.userData.phase += dt * speed * 5; o.userData.legs.forEach((l, i) => { const q = o.userData.phase + (i % 3 ? Math.PI : 0), size = Math.min(0.5, speed * 0.3); l.rotation.x = Math.sin(q) * size; o.userData.knees[i].rotation.x = Math.max(0, -Math.cos(q)) * size * 1.8; }); }
-  }
 
   const finderScene = new THREE.Scene(), finderEye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), finder = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: cams[0].target.texture }));
   finderScene.add(finder);
@@ -1101,7 +1030,7 @@ export function createWorld(canvas) {
   // Die drei Studiokameras filmen wirklich. Pro Bild nur eine, und nur wenn jemand sie auf einem Monitor sehen kann.
   function renderFeeds(i) {
     if (i === FIELD) { // Kamera 4 filmt die Straße, wer sie trägt, ist nicht im eigenen Bild
-      const auto = renderer.shadowMap.autoUpdate, by = avatars.get(filmer), low = [...avatars.values()].filter((a) => a.userData.low);
+      const auto = renderer.shadowMap.autoUpdate, by = avatars.get(filmer), low = avatars.all().filter((a) => a.userData.low);
       renderer.shadowMap.autoUpdate = false;
       street.body.visible = false;
       if (by) by.visible = false;
@@ -1122,7 +1051,7 @@ export function createWorld(canvas) {
     cams[i].body.visible = false;
     const prompting = prompter.visible;
     prompter.visible = false; // stünde sonst Kamera 2 im Bild, wenn sie zum Herd schwenkt
-    const low = [...avatars.values()].filter((a) => a.userData.low); // geduckt ist man auf Sendung nicht zu sehen
+    const low = avatars.all().filter((a) => a.userData.low); // geduckt ist man auf Sendung nicht zu sehen
     low.forEach((a) => { a.visible = false; });
     renderer.setRenderTarget(cams[i].target);
     renderer.render(scene, cams[i].eye);
@@ -1137,7 +1066,7 @@ export function createWorld(canvas) {
   return {
     doorOpen: () => doorWide,
     camera,
-    gesture(id, kind, more) { const def = gestureOf(kind, more); if (def) gestures.set(id, { kind, at: time, def }); },
+    gesture: (id, kind, more) => avatars.gesture(id, kind, more),
     press(name) { pressed[name] = 0.12; myHands.tap(); },
     setFov(f) { playerFov = f; },
     setFinder(box) { finderBox = box; },
