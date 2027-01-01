@@ -39,7 +39,7 @@ export function review(data, { level, rating, master }) {
     for (const t of data.tasks.filter((t) => t.area === 'stage')) perSeg.set(t.segment, [...(perSeg.get(t.segment) ?? []), t]);
     const segs = [...perSeg].map(([id, list]) => ({ id, name: RUBRICS[id]?.name ?? id, r: rubric(list) })).filter((s) => s.r);
     segments = segs.map((s) => ({ name: s.name, grade: grade(s.r.value) }));
-    const detail = segs.map((s) => `${s.name} ${s.r.solved}`).join(', ');
+    const detail = segments.map((s) => `${s.name} ${s.grade}`).join(', ');
     values.segments = all.value;
     areas.push({ id: 'segments', name: NAMES.segments, grade: grade(all.value), detail });
   }

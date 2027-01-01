@@ -79,3 +79,10 @@ test('Auswertung: Eintrag mit dur 0 ist kein Schritt, aber seine Fehler zählen'
   // 10 Schritte, 10 gelöst, 4 Fehler: 10 - 1 = 9 von 10
   assert.equal(n.areas.find((a) => a.id === 'segments').grade, grade(0.9));
 });
+
+test('Auswertung: Rubriken-Detail zeigt Name und Note je Rubrik', () => {
+  // Quiz: 5 Schritte, 12 Fehler. Kochen: 5 Schritte, gelöst.
+  const n = review(log({ solved: 10, slips: 12 }), opts);
+  assert.deepEqual(n.segments, [{ name: 'Quiz', grade: '5+' }, { name: 'Kochen', grade: '1+' }]);
+  assert.equal(n.areas.find((a) => a.id === 'segments').detail, 'Quiz 5+, Kochen 1+');
+});
