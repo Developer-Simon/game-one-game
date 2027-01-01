@@ -102,7 +102,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   // Niesen und Fluchen warnen auf leichter Stufe länger, die Zeit zum Lösen bleibt gleich
   const warnOf = (type) => Math.round((MISHAPS[type].warn ?? 0) * (['sneeze', 'curse'].includes(type) ? Math.max(1, tune.task) : 1));
   // Reicht eine Panne in eine Rubrik hinein, die sie nicht verträgt?
-  const blocked = (type) => { if (s.standin && standin.WITH_HOST.includes(type)) return true; const until = s.t + warnOf(type) + timeOf(type); return s.rundown.some((g) => g.until > s.t && g.from < until && RUBRICS[g.id].avoid?.includes(type)); };
+  const blocked = (type) => { if (s.standin && standin.WITH_HOST.includes(type)) return true; const until = s.t + warnOf(type) + timeFor(type); return s.rundown.some((g) => g.until > s.t && g.from < until && RUBRICS[g.id].avoid?.includes(type)); };
   // Erst die Pannen, die zum Teil der Sendung passen, danach allgemeine
   const nextType = () => {
     const now = segment(), ok = (t) => t !== lastType && !find(t) && !blocked(t) && can(t) && !(s.novel.includes(t) && s.mishaps.length);
@@ -114,7 +114,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   };
 
   const spawn = (type) => {
-    if (!can(type) || find(type)) return;
+    if (!can(type) || find(type) || (s.novel.includes(type) && s.mishaps.length)) return; // eine neue Panne kommt allein
     const def = MISHAPS[type];
     met.add(type);
     const m = { id: ++counter, type, phase: def.warn ? 'warn' : 'on', left: warnOf(type) || timeFor(type) };
@@ -348,7 +348,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         if (s.mishaps.includes(m) && m.left <= 0 && !MISHAPS[m.type].lasts) (timeout[m.type] ?? ((x) => resolve(x, false)))(m);
       }
       if (events && !find('boss') && !brk) { // wartet, bis der Chef weg ist
-        if (!applauded && s.t >= applauseAt && segment().id === 'finale') { applauded = true; spawn('applause'); }
+        if (!applauded && s.t >= applauseAt && segment().id === 'finale' && !(s.novel.includes('applause') && s.mishaps.length)) { applauded = true; spawn('applause'); }
         if (s.t >= nextAt && s.t < applauseAt - 6000) {
           const type = s.mishaps.length < tune.atOnce && !s.mishaps.some((m) => m.novel) ? nextType() : null;
           if (type) { spawn(type); lastType = type; }

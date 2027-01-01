@@ -1753,3 +1753,10 @@ test('Komplexität bleibt während der Sendung, danach gilt der neue Vorschlag',
   assert.equal(g.s.suggestion.value, 7);
   assert.equal(g.s.complexity, 7);
 });
+
+test('ein neuer Fall kommt auch bei direktem Aufruf allein', () => {
+  const g = knowing(ALL.filter((k) => k !== 'camera'), 4, { events: false });
+  g.start(); g.spawn('curse'); g.spawn('camera');
+  assert.equal(g.s.mishaps.length, 1);
+  assert.equal(g.s.mishaps[0].type, 'curse');
+});
