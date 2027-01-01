@@ -1,6 +1,6 @@
 // Player and social rules: joining, poses, high five, push, give and the soundboard pause.
 // Pure: no three, no DOM.
-import { lookFor } from './look.js';
+import { lookFor, dress } from './look.js';
 import { VOICES } from './gestures/emotes.js';
 import { BOARD } from './soundboard/board.js';
 
@@ -15,7 +15,7 @@ export function addPlayer(players, id, name, { spawns, fallbackName }) {
   const [x, z] = spawns[PLAYER_COLORS.indexOf(color)];
   const voice = Math.max(0, VOICES.findIndex((_, i) => !players.some((p) => p.voice === i)));
   const label = String(name ?? '').trim().slice(0, 20) || fallbackName;
-  const player = { id, voice, name: label, color, look: lookFor(label, color), x, z, yaw: 0, y: 0, low: false, item: null, five: null, fiveAt: 0, pushAt: 0 };
+  const player = { id, voice, name: label, color, look: dress(lookFor(label, color), color), x, z, yaw: 0, y: 0, low: false, item: null, five: null, fiveAt: 0, pushAt: 0 };
   players.push(player);
   return player;
 }
