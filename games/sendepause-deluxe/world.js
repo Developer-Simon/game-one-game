@@ -661,7 +661,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     host.rotation.z = damp(host.rotation.z, find('fan')?.cling && !reduced.matches ? Math.sin(time * 9) * 0.07 : 0, 10, dt); // der Superfan zerrt an ihm
     bubbleSprite.position.set(host.position.x, 2.55, host.position.z + 0.2);
     const quiet = on('boss'), h = host.userData;
-    const talking = 0.3 + Math.abs(Math.sin(time * 9) * Math.sin(time * 3.1)) * 0.7, guestTalks = v?.speaker === 'guest' && !quiet;
+    const talking = 0.3 + Math.abs(Math.sin(time * 9) * Math.sin(time * 3.1)) * 0.7, guestTalks = v?.speaker === 'guest' && !quiet && !on('blackout');
     // Hilfe aus der Crew nach einer überzogenen Aufgabe (s.help): Frau Krawuttke, der Koch, die Praktikanten oder nur der Moderator mit einem Spruch
     const helper = running && v.help ? v.help : null, hWay = helper ? L.guestAt(helper, v.t, L.helpPath(helper)) : null;
     const helpSays = helper && hWay && v.t < helper.until ? helper.text : '';
@@ -724,7 +724,8 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     });
     if (!helpInterns) interns.forEach((p) => { p.userData.shown = false; });
     const away = v?.standin, hostTalks = !quiet && !onAd && (!v?.pre || v.pre.at < v.pre.talk) && (!onAir(v) || (stageNow.phase === 'pause' && stageNow.reply && stageNow.left > 1200)) && (!away || away.phase === 'back') && !offAir(stageNow) && (!guestTalks || curse);
-    h.mouth.scale.y = hostTalks ? talking : 0.2;
+    const greets = quiet && find('boss').total - find('boss').left < 3000; // die Begrüßung für den Chef
+    h.mouth.scale.y = hostTalks || greets ? talking : 0.2;
     h.head.rotation.set(sneeze ? -0.35 * (0.6 + Math.sin(time * 7) * 0.4) : Math.sin(time * 1.7) * 0.05, Math.sin(time * 0.8) * 0.12, Math.sin(time * 1.3) * 0.04);
     const called = running && v.spot ? v.players.find((p) => p.id === v.spot.who) : null;
     if (called) { const to = Math.atan2(called.x - spot.x, called.z - spot.z) - hostTurn; h.head.rotation.y = Math.max(-1.2, Math.min(1.2, Math.atan2(Math.sin(to), Math.cos(to)))); }

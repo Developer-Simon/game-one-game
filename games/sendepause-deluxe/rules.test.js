@@ -1637,3 +1637,19 @@ test('Endscreen: zurück in die Lobby, neue Leute kommen dazu', () => {
   g.start();
   assert.deepEqual([g.s.phase, g.s.round, g.s.players.length], ['running', round + 1, 3]);
 });
+
+test('Studiogast: Im Stromausfall ruht das Gespräch und der Redebeitrag beginnt danach neu', () => {
+  const g = crew(2, 5, 'normal', false, null, undefined, false, { count: 3, off: ['cooking', 'shopping', 'weather', 'quiz', 'outside'], acts: [] });
+  const go = (ms) => { for (let i = 0; i < ms / 50; i++) { g.tick(50); g.s.rating = 60; } };
+  while (!g.s.lady) go(100);
+  go(3000);
+  assert.equal(g.s.speaker, 'host');
+  g.s.mishaps.push({ id: 999, type: 'blackout', phase: 'on', left: 1e9, total: 1e9, fuses: {} });
+  go(20_000);
+  assert.equal(g.s.speaker, 'host', 'im Dunkeln antwortet niemand');
+  g.s.mishaps = [];
+  go(3000);
+  assert.equal(g.s.speaker, 'host', 'er setzt neu an');
+  go(8000);
+  assert.equal(g.s.speaker, 'guest');
+});

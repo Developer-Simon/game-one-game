@@ -199,6 +199,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     // Im Interview reden Moderator und Gast abwechselnd, jeder so lang wie sein gesprochener Text
     const talk = TALK[(s.lady?.talk ?? s.talks) % TALK.length];
     if (!segment().guest || !s.lady || s.lady.from !== visit) { visit = s.lady?.from; s.speaker = standin.speaker(s) ?? s.stage?.speaker ?? 'host'; part = 0; speakIn = talk[0] * 1000 + 2600; } // der Jingle geht vor
+    else if (find('blackout')?.phase === 'on') speakIn = talk[part] * 1000 + 600; // im Dunkeln stockt das Gespräch, danach setzt der Beitrag neu an
     else if ((speakIn -= dt) <= 0 && talk[part + 1] && !find('sneeze') && !find('curse')) { s.speaker = s.speaker === 'host' ? 'guest' : 'host'; speakIn = talk[++part] * 1000 + 600; }
     if ((driftIn -= dt) <= 0) { drift = (random() < 0.5 ? -1 : 1) * (0.05 + random() * 0.03) * pace; driftIn = 6000 + random() * 4000; }
     s.level = Math.max(-1, Math.min(1, s.level + drift * sec));
