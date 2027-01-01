@@ -171,5 +171,12 @@
   "crowdWish-1": true,
   "crowdWish-2": true,
   "crowdWish-3": true,
-  "crowdWish-4": true
+  "crowdWish-4": true,
+  "hostAd-1": true,
+  "hostAd-2": true,
+  "hostAdBack-1": true,
+  "hostAdBack-2": true,
+  "hostWait-1": true,
+  "hostWait-2": true,
+  "hostWait-3": true
 }
