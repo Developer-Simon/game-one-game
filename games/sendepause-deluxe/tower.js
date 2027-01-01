@@ -1,14 +1,14 @@
 // Turm: Die Regie kennt die Reihenfolge, das Studio bringt die Requisiten, der Gast hält das Gleichgewicht (rig.js). Reine Regeln.
 import { distance } from './layout.js';
-import { PROPS } from './mishaps.js';
+import { PROPS, steps } from './mishaps.js';
 import { back, isProp, nameOf, take } from './carry.js';
 
 const HOLD = 4000, SHOW = 45_000; // so lang dauert der Auftritt
+const NUMBER = { 3: 'Drei', 4: 'Vier' }; // Stückzahl je Stufe, siehe steps
 
 export function start(ctx) {
-  const { s, shuffle, random } = ctx, st = s.stage;
-  const time = s.difficulty === 'hard' ? SHOW * 0.85 : SHOW;
-  Object.assign(st, { order: shuffle(PROPS.map((x) => x.id)), tower: [], lean: 0, hold: 0, dropAt: 0, left: time, total: time, speaker: 'host' });
+  const { s, shuffle, random } = ctx, st = s.stage, goal = steps(ctx, [3, 4, 4]), time = Math.round(SHOW * ctx.tune.task);
+  Object.assign(st, { goal, order: shuffle(PROPS.map((x) => x.id)).slice(0, goal), tower: [], lean: 0, hold: 0, dropAt: 0, left: time, total: time, speaker: 'host' });
   ctx.speak('hostTower', Math.floor(random() * 3));
 }
 export function tick(ctx, dt) {
@@ -45,7 +45,7 @@ export const task = ({ stage: st }) => ({ left: st.left, total: st.total, name: 
 
 export function card(v, id, here) {
   const st = v.stage, mine = v.players.find((p) => p.id === id);
-  if (id === st.who) return st.tower.length === st.order.length ? 'Vier Stück! Nur noch kurz halten!' : 'Halt den Turm mit A und D im Gleichgewicht. Das Studio bringt dir das nächste Stück.';
+  if (id === st.who) return st.tower.length === st.order.length ? `${NUMBER[st.goal]} Stück! Nur noch kurz halten!` : 'Halt den Turm mit A und D im Gleichgewicht. Das Studio bringt dir das nächste Stück.';
   if (isProp(mine?.item)) return `Bring dem Gast das Stück: ${nameOf(mine.item)}!`;
   if (st.tower.length === st.order.length) return null;
   if (here === 'control') return `Der Gast baut einen Turm. Als Nächstes kommt: ${nameOf(st.order[st.tower.length])}. Sag es dem Studio!`;

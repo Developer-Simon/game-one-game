@@ -98,7 +98,7 @@ const called = (kind, n) => {
   for (let seed = 1; seed <= 60; seed++) { const g = crew(n, seed * 31, 'normal', false, [kind, 'finale'], null, false, null, true); g.tick(50); if (g.s.stage?.phase === 'call') return g; }
   throw new Error(`kein Anruf: ${kind}`);
 };
-const overtime = (g) => { for (let t = 0; t < CALL + 20_000; t += 50) { g.tick(50); g.s.rating = 50; } };
+const overtime = (g) => { for (let t = 0; t < CALL * TASK.normal + 20_000; t += 50) { g.tick(50); g.s.rating = 50; } };
 test('Überziehen: ein gerufener Koch, der geht, wird binnen 100 ms ersetzt', () => {
   const g = crew(5, 7, 'normal', false, ['cooking', 'finale'], null, false, null, true); g.tick(50);
   const st = g.s.stage; assert.equal(st.phase, 'call');
@@ -132,7 +132,7 @@ test('Überziehen: ein gerufener Studiogast, der geht, wird binnen 100 ms von Fr
   const st = g.s.stage; assert.equal(st.phase, 'call');
   overtime(g); assert.ok(st.left < 0 && st.phase === 'call');
   g.leave(st.who); g.tick(50); g.tick(50);
-  assert.ok(st.phase === 'sub' && g.s.lady.from >= CALL);
+  assert.ok(st.phase === 'sub' && g.s.lady.from >= Math.round(CALL * TASK.normal));
 });
 
 // Schwierigkeit: Zeit und Länge je Stufe, Vorwarnung bei Niesen und Fluchen
@@ -203,7 +203,7 @@ const TABLE = [
 ];
 // Öffnet eine Aufgabe und liefert ihre Stufe; Gäste im Kreuzverhör und Zaubertrick setzen sich erst
 const open = (kind, n, level) => {
-  const act = ['quiz', 'magic'].includes(kind) ? kind : null;
+  const act = ['quiz', 'magic', 'tower', 'juggle'].includes(kind) ? kind : null;
   const g = crew(n, 7, level, false, act ? ['guest', 'finale'] : [kind, 'finale'], act, false, null, true);
   for (let i = 0; i < 3000 && g.s.stage?.kind !== (act ? 'guest' : kind); i++) g.tick(50);
   for (let i = 0; i < 200 && g.s.stage?.phase === 'call'; i++) { g.move(g.s.stage.who, { ...GUEST_OUT, yaw: 0 }); g.act(g.s.stage.who, 'chair'); g.tick(50); }
@@ -231,4 +231,42 @@ test('Stufen Aufgaben: Teleshopping, Wetter, Kreuzverhör und Zaubertrick nach T
       }
     });
   }
+});
+// Öffnet das Quiz mit Kandidaten, das ist die Rubrik Quiz und nicht das Kreuzverhör
+const openContest = (n, level) => {
+  const g = crew(n, 7, level, false, ['quiz', 'finale']);
+  for (let i = 0; i < 3000 && g.s.stage?.kind !== 'contest'; i++) g.tick(50);
+  return g.s.stage;
+};
+test('Stufen Aufgaben: das Quiz mit Kandidaten hat 2 / 3 / 4 Fragen und 14 000 oder 21 000 ms', () => {
+  LEVEL_ORDER.forEach((level, i) => {
+    for (const [n, fewer] of [[2, true], [5, false]]) {
+      const st = openContest(n, level), where = `Quiz ${level} ${n} Leute`;
+      assert.equal(st.count, fewer ? Math.max(2, [2, 3, 4][i] - 1) : [2, 3, 4][i], `Fragen ${where}`);
+      assert.equal(st.time, Math.round((fewer ? 21_000 : 14_000) * TASK[level]), `Zeit ${where}`);
+    }
+  });
+});
+test('Stufen Aufgaben: Turm und Jonglieren haben 3 / 4 / 4 Stück und 45 000 ms Grundzeit', () => {
+  for (const kind of ['tower', 'juggle']) {
+    LEVEL_ORDER.forEach((level, i) => {
+      for (const n of [3, 5]) {
+        const st = open(kind, n, level), where = `${kind} ${level} ${n} Leute`;
+        assert.equal(st.goal, [3, 4, 4][i], `Stücke ${where}`);
+        if (kind === 'tower') assert.equal(st.order.length, [3, 4, 4][i], `Reihenfolge ${where}`);
+        assert.equal(st.total, Math.round(45_000 * TASK[level]), `Zeit ${where}`);
+      }
+    });
+  }
+});
+test('Stufen Aufgaben: der Außenreporter hat 2 / 3 / 3 Interviews und 26 000 ms Anrufzeit', () => {
+  LEVEL_ORDER.forEach((level, i) => {
+    for (const n of [2, 5]) {
+      const g = crew(n, 7, level, false, ['outside', 'finale']);
+      for (let k = 0; k < 3000 && g.s.stage?.kind !== 'outside'; k++) g.tick(50);
+      const st = g.s.stage, where = `Außenreporter ${level} ${n} Leute`;
+      assert.equal(st.rounds, [2, 3, 3][i], `Interviews ${where}`);
+      assert.equal(st.total, Math.round(26_000 * TASK[level]), `Anrufzeit ${where}`);
+    }
+  });
 });

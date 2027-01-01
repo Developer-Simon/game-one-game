@@ -4,6 +4,7 @@ import { cast, rotate } from './cast.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { inShot } from './spot.js';
 import { FAR_OFF } from './rundown.js';
+import { steps } from './mishaps.js';
 
 // Dieselbe Reihenfolge wie hostContest in speech/lines.json
 export const QUESTIONS = [
@@ -32,12 +33,12 @@ export const atDesk = (s, id) => deskOf(s, id) >= 0;
 
 export function start(ctx, seg) {
   const { s, shuffle } = ctx, n = s.players.length, list = cast(ctx, n >= 4 ? 2 : 1);
-  const few = n <= 4 || s.difficulty === 'easy';
+  const few = n <= 4, call = Math.round(CALL * ctx.tune.task);
   const who = [list[0]?.id ?? null, list[1]?.id ?? LADY];
   s.lady = who[1] === LADY ? { from: s.t, until: FAR_OFF, desk: 1 } : null;
   s.stage = {
-    kind: 'contest', phase: 'call', who, ready: who.map((id) => id === LADY), until: seg.until, points: [0, 0], left: CALL, total: CALL,
-    n: 0, count: few ? 2 : 3, time: Math.round((few ? 21_000 : 14_000) * (s.difficulty === 'hard' ? 0.85 : 1)), order: rotate(shuffle, QUESTIONS.map((_, i) => i), s.asked),
+    kind: 'contest', phase: 'call', who, ready: who.map((id) => id === LADY), until: seg.until, points: [0, 0], left: call, total: call,
+    n: 0, count: steps(ctx, [2, 3, 4], few), time: Math.round((few ? 21_000 : 14_000) * ctx.tune.task), order: rotate(shuffle, QUESTIONS.map((_, i) => i), s.asked),
   };
   ctx.say(list.length > 1 ? `und ${list[1].name} treten im Quiz an!` : 'tritt gegen Frau Krawuttke an!', true, 'call', list[0].name);
 }

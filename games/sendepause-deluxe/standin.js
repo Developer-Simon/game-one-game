@@ -35,7 +35,7 @@ function cue(ctx) {
   st.n++;
   st.emote = ctx.pick(EMOTES.map((_, i) => i).filter((i) => i !== last));
   st.gap = 0;
-  st.left = st.total = CUE;
+  st.left = st.total = Math.round(CUE * ctx.tune.task);
 }
 function comeBack(ctx) {
   const { s } = ctx, st = s.standin, right = st.log.filter(Boolean).length;
@@ -53,7 +53,7 @@ export function tick(ctx, dt) {
     s.leaving = null;
     s.outs++;
     s.standin = { who: null, why, n: 0, log: [], texts: ctx.shuffle(TEXTS.map((_, i) => i)).slice(0, CUES), emote: null, gap: 0 };
-    enter(s.standin, 'call', CALL);
+    enter(s.standin, 'call', Math.round(CALL * ctx.tune.task));
     ctx.say('Der Moderator geht hinaus. Der Tisch ist leer, und wir sind live.', false, 'standin');
     ctx.speak('hostOut', Object.keys(WHY).indexOf(why));
     return;
@@ -79,7 +79,7 @@ export function act(ctx, p, name) {
   release(s, p.id);
   Object.assign(p, HOST, { item: null, y: 0, low: false });
   st.who = p.id;
-  enter(st, 'play', CUE);
+  enter(st, 'play', Math.round(CUE * ctx.tune.task));
   cue(ctx);
   ctx.say('übernimmt die Moderation!', true, 'call', p.name);
   return true;
@@ -100,7 +100,7 @@ export const empty = (s) => !!s.standin && !speaker(s); // am Tisch steht gerade
 // ---------- Texte für die Anzeige ----------
 export const lineNow = (v) => { const st = v?.standin; return st?.phase === 'play' ? TEXTS[st.texts[st.n - 1]].replace('▢', st.gap > 0 && st.log.at(-1) ? EMOTES[st.emote].icon : '▢') : ''; };
 // Sitzt niemand in der Regie, hilft der Teleprompter, aber spät
-export const prompted = (v) => { const st = v?.standin; return st?.phase === 'play' && !(st.gap > 0) && st.left < CUE - HINT && !v.players.some((p) => p.id !== st.who && roomOf(p.x, p.z) === 'control') ? EMOTES[st.emote] : null; };
+export const prompted = (v) => { const st = v?.standin; return st?.phase === 'play' && !(st.gap > 0) && st.left < st.total - HINT && !v.players.some((p) => p.id !== st.who && roomOf(p.x, p.z) === 'control') ? EMOTES[st.emote] : null; };
 export function card(v, id, here) {
   const st = v.standin;
   if (!st || st.phase === 'back') return null;

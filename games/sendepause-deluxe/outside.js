@@ -1,9 +1,10 @@
 // Außenreporter: Zwei aus der Crew melden sich von der Straße vor der Tür. Reine Regeln, läuft nur beim Host.
 import { CAM_RACK, CASE, distance, FIELD_HOME, isStreet, PASSERS, PRANK, WAY_OUT } from './layout.js';
 import { cast } from './cast.js';
+import { steps } from './mishaps.js';
 import { FIELD, framed, inFrame, track, zoomField } from './cameras.js';
 
-export const CALL = 26_000, FIND = 7000, ASK = 2600, ANSWER = 4200, ROUNDS = 3, SWITCH = 3000, BUS = 5000, PRANK_TIME = 8000;
+export const CALL = 26_000, FIND = 7000, ASK = 2600, ANSWER = 4200, SWITCH = 3000, BUS = 5000, PRANK_TIME = 8000;
 const PAUSE = 1200, REPLY = 5400, NEAR = 2, FAR = 3, TAKE = 2.6, SHOO = 2.8, SEEN = 2500, ROAR = 0.6, SLOPE = 700, STROLL = 1.9;
 export const LADY = 'lady', GEAR = ['mic', 'cam'];
 // Wer auf der Straße steht. voice: Frau, Mann, Jugendlicher. Je Stimme drei Antworten, dieselbe Reihenfolge wie street in speech/lines.json
@@ -33,14 +34,14 @@ const enter = (st, phase, left) => Object.assign(st, { phase, left, total: left 
 
 export function start(ctx) {
   const { s, shuffle, random } = ctx, n = s.players.length, [rep, op] = cast(ctx, n >= 4 ? 2 : 1).map((p) => p.id);
-  const people = shuffle(PEOPLE.map((_, i) => i)).slice(0, PASSERS.length), prank = 1 + Math.floor(random() * 2);
+  const rounds = steps(ctx, [2, 3, 3]), people = shuffle(PEOPLE.map((_, i) => i)).slice(0, PASSERS.length), prank = 1 + Math.floor(random() * (rounds - 1));
   s.stage = {
     kind: 'outside', rep, op: op ?? null, who: [rep, op].filter(Boolean), people, order: shuffle(PASSERS.map((_, i) => i)), questions: shuffle([0, 1, 2]),
-    n: 0, asked: null, turn: null, mic: 'self', wrong: 0, off: 0, tried: [], log: [], reply: false, lady: null, prank: null, prankAt: prank, bus: null, busAt: 3 - prank, busy: 0,
+    rounds, n: 0, asked: null, turn: null, mic: 'self', wrong: 0, off: 0, tried: [], log: [], reply: false, lady: null, prank: null, prankAt: prank, bus: null, busAt: rounds - prank, busy: 0,
     switchBy: 0, speaker: 'host', hostStays: true,
   };
   Object.assign(s.field, op ? CAM_RACK : FIELD_HOME, { by: null }); // ohne Kameraperson hat sie schon jemand hinausgestellt
-  enter(s.stage, 'call', CALL);
+  enter(s.stage, 'call', Math.round(CALL * ctx.tune.task));
   ctx.say(op ? `und ${player(s, op).name} müssen raus auf die Straße!` : 'muss raus auf die Straße!', true, 'call', player(s, rep).name);
   ctx.speak('hostStreetCall', Math.floor(random() * 2));
 }
@@ -62,7 +63,7 @@ function standIn(ctx) {
 function find(ctx) {
   const st = ctx.s.stage;
   Object.assign(st, { asked: null, turn: null, mic: 'self', wrong: 0, off: 0, tried: [], n: st.n + 1, speaker: 'field' });
-  enter(st, 'find', FIND);
+  enter(st, 'find', Math.round(FIND * ctx.tune.task));
 }
 export const wanted = (st) => st.order[st.n - 1]; // Platz der Person, die befragt werden soll
 function talk(ctx, i) {
@@ -118,7 +119,7 @@ export function tick(ctx, dt, frozen) {
   if (st.phase === 'call') { if (ready(s)) begin(ctx); return; } // wartet, bis Mikro und Kamera draußen sind
   if (st.phase === 'home') { switched(ctx, false); if (!st.switchBy) st.phase = 'done'; return; }
   switched(ctx, true);
-  if (st.phase === 'pause') { if (st.left <= 0) { if (st.n < ROUNDS) find(ctx); else goHome(ctx); } return; }
+  if (st.phase === 'pause') { if (st.left <= 0) { if (st.n < st.rounds) find(ctx); else goHome(ctx); } return; }
   if (st.phase === 'find') { if (st.rep === LADY) stroll(ctx, dt); return; } // wartet, bis die Regie jemanden auswählt
   // Im Gespräch: erst die Frage, dann die Antwort. Das Mikro gehört zu dem, der redet
   const speaks = ASK + ANSWER - st.left < ASK ? 'rep' : 'passer', at = PASSERS[st.asked], who = reporter(s);

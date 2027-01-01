@@ -452,7 +452,7 @@ const contest = (n = 5, level = 'normal') => {
 const free = (g) => g.s.players.find((p) => !g.s.stage.who.includes(p.id));
 
 test('Quiz: Kandidaten je nach Crew, Fragenzahl, Pult hält fest', () => {
-  for (const [n, humans, count, time] of [[2, 1, 2, 21_000], [3, 1, 2, 21_000], [4, 2, 2, 21_000], [8, 2, 3, 14_000]]) {
+  for (const [n, humans, count, time] of [[2, 1, 2, 27_300], [3, 1, 2, 27_300], [4, 2, 2, 27_300], [8, 2, 3, 18_200]]) {
     const [, st] = contest(n);
     assert.equal(st.who.filter((w) => w !== LADY).length, humans); assert.deepEqual([st.count, st.time], [count, time]);
   }
@@ -613,7 +613,7 @@ const pass = (g, ms, keep) => { for (let t = 0; t < ms; t += 50) { g.tick(50); i
 
 test('Studiogast: wird ausgelost, nie zweimal derselbe, muss zum Sessel', () => {
   const { g, st, who } = show('quiz', 4, 'normal', false);
-  assert.ok(st.phase === 'call' && st.total === CALL && g.s.lady === null);
+  assert.ok(st.phase === 'call' && st.total === Math.round(CALL * LEVELS.normal.time) && g.s.lady === null);
   g.move(who, { x: 9, z: 3, yaw: 0 }); g.act(who, 'chair'); assert.equal(onChair(g.s), null, 'zu weit weg');
   const other = g.s.players.find((p) => p.id !== who).id;
   g.move(other, { ...L.GUEST_OUT, yaw: 0 }); g.act(other, 'chair'); assert.equal(onChair(g.s), null, 'nur der Aufgerufene');
@@ -630,10 +630,10 @@ test('Studiogast: bis zwei Leute kommt Frau Krawuttke, sonst springt sie ein', (
   const two = crew(2, 7, 'normal', false, ['guest', 'finale'], 'quiz'); two.tick(50);
   assert.ok(two.s.stage === null && two.s.lady.from === 0);
   const { g, st } = show('quiz', 3, 'normal', false);
-  pass(g, CALL + 50);
+  pass(g, Math.round(CALL * LEVELS.normal.time) + 50);
   assert.ok(st.phase === 'call' && st.left < 0 && !g.s.lady, 'der Gast kommt noch, also springt niemand ein');
   g.leave(st.who); g.tick(50);
-  assert.ok(st.phase === 'sub' && g.s.lady.from >= CALL && g.s.lady.until === 65_000 && !g.s.news[0].good);
+  assert.ok(st.phase === 'sub' && g.s.lady.from >= Math.round(CALL * LEVELS.normal.time) && g.s.lady.until === 65_000 && !g.s.news[0].good);
   let spoke = false; for (let i = 0; i < 800; i++) { g.tick(50); g.s.rating = 50; spoke ||= g.s.speaker === 'guest'; }
   assert.ok(spoke, 'das Gespräch läuft trotzdem');
 });
@@ -701,7 +701,7 @@ test('Im Bild: Warnung, Aufruf, Emote auf der Bühne', () => {
   const g = onAir(), p = g.s.players[0];
   g.move('p0', IN); pass(g, WARN); assert.ok(p.shot >= WARN && !g.s.spot);
   g.move('p0', { ...IN, low: true }); pass(g, 1000); assert.ok(p.shot < 100, 'geduckt unsichtbar');
-  g.move('p0', IN); pass(g, CAUGHT + 100); assert.ok(g.s.spot.who === 'p0' && g.s.spot.total === TIME);
+  g.move('p0', IN); pass(g, CAUGHT + 100); assert.ok(g.s.spot.who === 'p0' && g.s.spot.total === Math.round(TIME * LEVELS.normal.time));
   const r = g.s.rating, want = g.s.spot.emote;
   g.act('p0', 'emote', (want + 1) % EMOTES.length); g.act('p1', 'emote', want); assert.ok(g.s.spot);
   g.move('p0', { x: 5, z: 2, yaw: 0 }); g.act('p0', 'emote', want); assert.ok(g.s.spot, 'nur vor dem Tisch');
@@ -712,7 +712,7 @@ test('Im Bild: Warnung, Aufruf, Emote auf der Bühne', () => {
 test('Im Bild: Sprung fällt sofort auf, Nichtstun kostet, Weggehen beendet es', () => {
   const g = onAir();
   g.move('p0', { ...IN, y: 0.3 }); g.tick(50); assert.equal(g.s.spot?.who, 'p0');
-  pass(g, TIME + 50); assert.ok(!g.s.spot && !g.s.news[0].good);
+  pass(g, Math.round(TIME * LEVELS.normal.time) + 50); assert.ok(!g.s.spot && !g.s.news[0].good);
   const h = onAir(); h.move('p0', { ...IN, y: 0.3 }); h.tick(50); h.leave('p0'); h.tick(50); assert.equal(h.s.spot, null);
   const k = onAir(); k.s.spots = 2; k.move('p0', IN); pass(k, 6000); assert.ok(!k.s.spot && k.s.players[0].shot === 0, 'höchstens zweimal');
   const f = onAir(2, ['clip', 'finale']); f.act('p1', 'film'); f.move('p0', IN); pass(f, 5000); assert.ok(!f.s.spot, 'nicht im Einspieler');
@@ -1113,7 +1113,7 @@ test('Kochen: kurz vor Schluss der Rubrik wird der Topf nicht mehr heiß', () =>
 
 test('Koch, Verkäufer, Wetterfrosch: wer nicht kommt oder geht, wird ersetzt', () => {
   const late = kitchen(5, 'normal', false); assert.ok(late.st.phase === 'call' && late.g.s.speaker === 'host'); late.g.act(late.st.who, 'mark'); assert.equal(late.st.phase, 'call', 'erst hingehen');
-  late.go(MARK_CALL + 100); assert.ok(late.st.phase === 'call' && late.st.who && late.st.left < 0, 'wer nicht kommt, bleibt gerufen');
+  late.go(Math.round(MARK_CALL * LEVELS.normal.time) + 100); assert.ok(late.st.phase === 'call' && late.st.who && late.st.left < 0, 'wer nicht kommt, bleibt gerufen');
   late.g.leave(late.st.who); late.go(50); assert.ok(late.st.chef && late.st.phase === 'wait' && !late.st.who); late.go(5600); assert.equal(late.st.phase, 'step');
   const gone = kitchen(); cookStep(gone); gone.g.leave(gone.st.who); gone.go(50); assert.ok(gone.st.chef && gone.st.log.length === 1); gone.go(5600); assert.ok(gone.st.phase === 'step' && gone.st.log.length === 1);
   const seen = { shopping: [0, 0], weather: [0, 0] };
@@ -1359,7 +1359,7 @@ test('Außenreporter: Das Stativ schwenkt von selbst auf das Gespräch', () => {
 });
 test('Außenreporter: Kommt niemand, bleibt die Crew gerufen, und geht der Reporter, springt Frau Krawuttke ein', () => {
   const g = street(5), { rep } = g.s.stage;
-  for (let i = 0; i < 262; i++) { g.tick(100); g.s.rating = 50; }
+  for (let i = 0; i < 340; i++) { g.tick(100); g.s.rating = 50; }
   const st = g.s.stage;
   assert.equal(st.rep, rep); assert.equal(st.phase, 'call'); assert.ok(st.left < 0, 'wer nicht kommt, bleibt gerufen');
   g.leave(rep); g.tick(50);

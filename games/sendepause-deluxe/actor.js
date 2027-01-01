@@ -13,7 +13,7 @@ export const front = (s) => (s.stage?.marked ? s.stage.spot : s.host); // wer di
 
 export function call(ctx) {
   const { s } = ctx, st = s.stage, job = JOBS[st.kind], [p] = cast(ctx, 1);
-  Object.assign(st, { who: p.id, spot: job.spot, marked: false, phase: 'call', left: CALL, total: CALL, hostStays: true, speaker: 'host' });
+  Object.assign(st, { who: p.id, spot: job.spot, marked: false, phase: 'call', left: Math.round(CALL * ctx.tune.task), total: Math.round(CALL * ctx.tune.task), hostStays: true, speaker: 'host' });
   ctx.say(`ist heute ${job.name}!`, true, 'call', p.name);
   ctx.speak(job.lines, Math.floor(ctx.random() * 2));
 }

@@ -1,15 +1,15 @@
 // Jonglieren: Die Regie sieht den Wunsch des Publikums, das Studio wirft zu, der Gast hält den Takt (rig.js). Reine Regeln.
 import { distance } from './layout.js';
-import { PROPS } from './mishaps.js';
+import { PROPS, steps } from './mishaps.js';
 import { back, isProp, nameOf, take } from './carry.js';
 
-const HOLD = 6000, MOST = 4, SHOW = 45_000; // so lang dauert der Auftritt
+const HOLD = 6000, SHOW = 45_000; // so lang dauert der Auftritt
+const NUMBER = { 3: 'Drei', 4: 'Vier' }; // Stückzahl je Stufe, siehe steps
 const wish = ({ s, pick }) => { const left = PROPS.filter((x) => !s.stage.air.includes(x.id)); s.stage.wish = left.length ? pick(left).id : null; };
 
 export function start(ctx) {
-  const { s, pick, random } = ctx, st = s.stage;
-  const time = s.difficulty === 'hard' ? SHOW * 0.85 : SHOW;
-  Object.assign(st, { air: [pick(PROPS).id], hold: 0, dropAt: 0, flight: null, left: time, total: time, speaker: 'host' });
+  const { s, pick, random } = ctx, st = s.stage, time = Math.round(SHOW * ctx.tune.task);
+  Object.assign(st, { goal: steps(ctx, [3, 4, 4]), air: [pick(PROPS).id], hold: 0, dropAt: 0, flight: null, left: time, total: time, speaker: 'host' });
   wish(ctx);
   ctx.speak('hostJuggle', Math.floor(random() * 3));
 }
@@ -17,11 +17,11 @@ export function tick(ctx, dt) {
   const st = ctx.s.stage;
   st.left -= dt;
   st.speaker = st.total - st.left > 4000 ? 'guest' : 'host';
-  st.hold = st.air.length === MOST ? st.hold + dt : 0;
+  st.hold = st.air.length >= st.goal ? st.hold + dt : 0;
   if (st.hold < HOLD) return;
   ctx.score(7);
   ctx.credit(st.who);
-  ctx.say('Vier Stück in der Luft! Der Fisch wirkt fast lebendig.', true, 'show');
+  ctx.say(`${NUMBER[st.goal]} Stück in der Luft! Der Fisch wirkt fast lebendig.`, true, 'show');
   st.over = true;
 }
 // Was gerade durch die Luft fliegt, nur für die Anzeige. kind: catch gefangen, wrong falsch, drop heruntergefallen
@@ -45,12 +45,12 @@ export function act(ctx, p, name, i) {
   return true;
 }
 export function end() {}
-// Der ganze Auftritt ist offen, bis vier Stück in der Luft sind
+// Der ganze Auftritt ist offen, bis alle Stück in der Luft sind
 export const task = ({ stage: st }) => ({ left: st.left, total: st.total, name: 'das Jonglieren', helper: 'Frau Krawuttke' });
 
 export function card(v, id, here) {
   const st = v.stage, mine = v.players.find((p) => p.id === id);
-  if (id === st.who) return st.wish ? 'Drück A und D im Takt, immer wenn der Punkt außen ist. Das Studio wirft dir mehr zu!' : 'Alle vier in der Luft! Bleib im Takt!';
+  if (id === st.who) return st.wish ? 'Drück A und D im Takt, immer wenn der Punkt außen ist. Das Studio wirft dir mehr zu!' : `Alle ${NUMBER[st.goal].toLowerCase()} in der Luft! Bleib im Takt!`;
   if (isProp(mine?.item)) return `Wirf dem Gast das Stück zu: ${nameOf(mine.item)}!`;
   if (!st.wish) return null;
   if (here === 'control') return `Das Publikum ruft: ${callOf(st)} Sag es dem Studio, falls sie es nicht hören!`;

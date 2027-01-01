@@ -10,7 +10,7 @@ export const CLIPS = [
 export const offAir = (stage) => stage?.kind === 'clip' && ['run', 'over', 'black'].includes(stage.phase);
 const enter = (s, phase, left = 0) => Object.assign(s.stage, { phase, left, total: left });
 
-export function start({ s }, seg) { s.stage = { kind: 'clip', clip: seg.clip ?? 0 }; enter(s, 'wait', 5000); }
+export function start(ctx, seg) { ctx.s.stage = { kind: 'clip', clip: seg.clip ?? 0 }; enter(ctx.s, 'wait', Math.round(5000 * ctx.tune.task)); }
 export function tick({ s, say, fail }, dt) {
   const st = s.stage;
   if (st.phase === 'back') return;

@@ -20,7 +20,7 @@ export function start(ctx, seg) {
   const [p] = cast(ctx, 1), names = Object.keys(ACTS).filter((a) => !s.plan.acts.includes(a)), fresh = names.filter((a) => a !== s.lastAct);
   const act = ctx.forced ?? pick(fresh.length ? fresh : names);
   s.lastAct = act;
-  s.stage = { kind: 'guest', act, who: p.id, phase: 'call', seated: false, left: CALL, total: CALL, until: seg.until - CLOSING, speaker: 'host' };
+  s.stage = { kind: 'guest', act, who: p.id, phase: 'call', seated: false, left: Math.round(CALL * ctx.tune.task), total: Math.round(CALL * ctx.tune.task), until: seg.until - CLOSING, speaker: 'host' };
   ctx.say('ist heute der Studiogast!', true, 'call', p.name);
   ctx.speak('hostCall', Math.floor(random() * 4));
 }
