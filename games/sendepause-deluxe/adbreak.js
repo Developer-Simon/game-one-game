@@ -3,6 +3,7 @@ import { overdue } from './overtime.js';
 import { stageOf } from './stages.js';
 import * as standin from './standin.js';
 import * as change from './change.js';
+import { EMOTES } from '../../core/gestures/emotes.js';
 import { moveEnd, segmentAt } from './rundown.js';
 
 export const ANNOUNCE = 5000, COUNT = 5000;
@@ -32,17 +33,20 @@ export function freeze(s, dt) {
 
 const everyone = (s) => s.players.length > 0 && s.players.every((p) => s.ad.ready.includes(p.id));
 
+const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
+// Will gerade jemand diese Geste sehen? Das Quiz ein Zeichen, der Tisch eine Geste, der Zaubertrick eine Ablenkung vom Gast
+const wanted = (s, p) => (s.standin?.phase === 'play' && s.standin.who === p.id && s.standin.emote === THUMBS)
+  || (s.stage?.kind === 'contest' && s.stage.sign === THUMBS && s.stage.who.includes(p.id)) || (s.stage?.act === 'magic' && s.stage.who === p.id);
+
 // Daumen hoch schaltet die eigene Bereitschaft um. Alle bereit startet den Countdown, wer zurücknimmt, bricht ihn ab.
-// Andere Zeichen zählen in der Pause nicht, und Moderator und Ersatz bekommen sie auch nicht.
+// true: Die Geste ist damit erledigt. Alle anderen Zeichen laufen normal weiter, die Crew arbeitet ja
 export function emoted(ctx, p, id) {
   const { s } = ctx, ad = s.ad;
-  if (!ad) return false;
-  if (id === 'thumbs') {
-    ad.ready = ad.ready.includes(p.id) ? ad.ready.filter((x) => x !== p.id) : [...ad.ready, p.id];
-    if (ad.phase === 'count' && !everyone(s)) Object.assign(ad, { phase: 'on', left: 0, total: 0 });
-    else if (ad.phase === 'on' && everyone(s)) Object.assign(ad, { phase: 'count', left: COUNT, total: COUNT });
-  }
-  return true;
+  if (!ad || id !== 'thumbs') return false;
+  ad.ready = ad.ready.includes(p.id) ? ad.ready.filter((x) => x !== p.id) : [...ad.ready, p.id];
+  if (ad.phase === 'count' && !everyone(s)) Object.assign(ad, { phase: 'on', left: 0, total: 0 });
+  else if (ad.phase === 'on' && everyone(s)) Object.assign(ad, { phase: 'count', left: COUNT, total: COUNT });
+  return !wanted(s, p);
 }
 
 // Die Rettung: Jede offene Aufgabe wird von der Crew aus erledigt, kostet Punkte und gibt an, wer einspringt
