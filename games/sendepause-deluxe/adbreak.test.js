@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { crew } from './testcrew.js';
-import { DRAIN } from './adbreak.js';
-import { MISHAPS, PROPS } from './mishaps.js';
+import { DRAIN, canCall } from './adbreak.js';
+import { tasks } from './overtime.js';
+import { MISHAPS, PROPS, tuning } from './mishaps.js';
+import { DESKS } from './layout.js';
+import { createGame } from './rules.js';
+import { rng } from './testcrew.js';
 import { segmentAt } from './rundown.js';
 import * as L from './layout.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
@@ -168,4 +172,137 @@ test('Werbepause: nach dem Einsteigen gibt es keine Hilfe und nur die Pausenkost
   assert.equal(g.s.ad, null);
   assert.equal(g.s.help, null);
   assert.ok(Math.abs(g.s.rating - (at - DRAIN.normal * 5)) < 1e-6, `Quote ${g.s.rating}`);
+});
+
+// ---------- Rettung: jede offene Aufgabe einmal, mit Kosten und Satz ----------
+const tasksBy = (s) => new Map(tasks(s).map((t) => [t.key, t.left]));
+// Die Quote hält der Test oben: Sonst endet eine untätige Crew vor dem Zustand, den er prüfen will
+const reach = (g, pred, max = 4000) => { for (let i = 0; i < max && !pred(g.s); i++) { g.tick(50); g.s.rating = Math.max(g.s.rating, 60); } assert.ok(pred(g.s), 'Zustand nicht erreicht'); };
+const sitDown = (g) => { const st = g.s.stage; g.move(st.who, { ...L.GUEST, yaw: 0 }); g.act(st.who, 'chair'); };
+const atDesk = (g) => { const st = g.s.stage; g.move(st.who[0], { ...DESKS[0], yaw: 0 }); g.act(st.who[0], 'desk'); };
+// Der Reporter nimmt das Mikro und steht damit auf der Straße: aus der Suche wird die Befragung
+const onStreet = (g) => { const st = g.s.stage; g.move(st.rep, { ...L.CASE, yaw: 0 }); g.act(st.rep, 'mic'); g.move(st.rep, { x: 21, z: 2, yaw: 0 }); };
+// Irgendein Spieler, der nicht gebunden ist, ruft die Pause. Gebundene kommen am Pult nicht hin
+const callBreak = (g) => { for (const p of g.s.players) { if (g.s.ad) return; g.act(p.id, 'adbreak'); } };
+// Alle, die noch nicht bereit sind, geben Daumen hoch. Gibt die Zahl der Ticks zurück, die die Pause lief
+function endBreak(g) {
+  let ticks = 0;
+  while (g.s.ad && ticks++ < 600) {
+    if (g.s.ad.phase === 'on') for (const p of g.s.players) if (!g.s.ad.ready.includes(p.id)) g.act(p.id, 'emote', THUMBS);
+    g.tick(50);
+  }
+  assert.equal(g.s.ad, null, 'Pause endet');
+  return ticks;
+}
+// Eine Sendung ohne Steuerung: Jede Pause wird gerufen, sobald etwas überzogen ist. Ergibt, ob das Finale erreicht wird
+function idleToEnd(g) {
+  let finale = false;
+  for (let i = 0; i < 60_000 && g.s.phase === 'running'; i++) {
+    if (!g.s.ad && canCall(g.s)) callBreak(g);
+    if (g.s.ad) for (const p of g.s.players) if (!g.s.ad.ready.includes(p.id)) g.act(p.id, 'emote', THUMBS);
+    g.s.rating = Math.max(g.s.rating, 60); // wie oben: die Quote ist nicht das Thema, der Ablauf schon
+    g.tick(50);
+    if (segmentAt(g.s.rundown, g.s.t).id === 'finale') finale = true;
+  }
+  return finale;
+}
+// Eine Sendung mit Einspringen: Der Moderator kann gehen, der Tisch braucht dann jemanden
+const standinCrew = (n) => {
+  const g = createGame(rng(7), { events: false, rundown: ['intro', 'finale'], act: null, spots: false, acting: true, standins: true });
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i);
+  g.setDifficulty('normal');
+  g.start();
+  return g;
+};
+const STAND = (over) => ({ who: null, why: 'mood', n: 0, log: [], texts: [0, 1, 2, 3, 4], emote: null, gap: 0, phase: 'call', left: -1, total: 10_000, ...over });
+
+// Jede Zeile der Rettungstabelle: setup baut die überzogene Aufgabe. cost in Punkten je tune.bad
+const overdueAt = (g, until, force) => { reach(g, until); force(g); };
+const ROWS = [
+  { name: 'Koch kommt nicht (actor call)', n: 4, rundown: ['intro', 'cooking', 'finale'], setup: (g) => overdueAt(g, (s) => s.stage?.kind === 'cooking' && s.stage.phase === 'call', (x) => { x.s.stage.left = -1; }), cost: 4, who: 'chef', text: 'Ich mach das schon.' },
+  { name: 'Kochschritt (cooking step)', n: 3, rundown: ['intro', 'cooking', 'finale'], setup: (g) => overdueAt(g, (s) => s.stage?.kind === 'cooking' && s.stage.phase === 'step' && !s.stage.alone, (x) => { x.s.stage.left = -1; }), cost: 6, who: 'chef', text: 'Rein damit!' },
+  { name: 'Teleshopping', n: 2, rundown: ['intro', 'shopping', 'finale'], setup: (g) => overdueAt(g, (s) => s.stage?.kind === 'shopping' && s.stage.phase === 'offer', (x) => { x.s.stage.left = -1; }), cost: 12, who: 'lady', text: 'Nehm ich. Was kostet das?' },
+  { name: 'Wetter', n: 2, rundown: ['intro', 'weather', 'finale'], setup: (g) => overdueAt(g, (s) => s.stage?.kind === 'weather' && s.stage.phase === 'ask', (x) => { x.s.stage.left = -1; }), cost: 12, who: 'host', text: 'Draußen ist … Wetter.' },
+  { name: 'Studiogast kommt nicht (guest call)', n: 3, rundown: ['intro', 'guest', 'finale'], act: 'quiz', setup: (g) => overdueAt(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'call', (x) => { x.s.stage.left = -1; }), cost: 6, who: 'lady', text: 'Ich war eh im Flur.' },
+  { name: 'Kreuzverhör (quiz)', n: 3, rundown: ['intro', 'guest', 'finale'], act: 'quiz', setup: (g) => { reach(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'call'); sitDown(g); overdueAt(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'show', (x) => { x.s.stage.left = -1; }); }, cost: 9, who: 'lady', text: 'Das weiß doch jeder!' },
+  { name: 'Zaubertrick (magic)', n: 3, rundown: ['intro', 'guest', 'finale'], act: 'magic', setup: (g) => { reach(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'call'); sitDown(g); overdueAt(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'show', (x) => { x.s.stage.left = -1; }); }, cost: 9, who: 'lady', text: 'Der Hut ist leer, junger Mann.' },
+  { name: 'Turm (tower)', n: 3, rundown: ['intro', 'guest', 'finale'], act: 'tower', setup: (g) => { reach(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'call'); sitDown(g); overdueAt(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'show', (x) => { x.s.stage.left = -1; }); }, cost: 9, who: 'lady', text: 'Das reicht jetzt.' },
+  { name: 'Jonglieren (juggle)', n: 3, rundown: ['intro', 'guest', 'finale'], act: 'juggle', setup: (g) => { reach(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'call'); sitDown(g); overdueAt(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'show', (x) => { x.s.stage.left = -1; }); }, cost: 9, who: 'lady', text: 'Das reicht jetzt.' },
+  { name: 'Kandidat kommt nicht ans Pult (contest call)', n: 2, rundown: ['intro', 'quiz', 'finale'], setup: (g) => overdueAt(g, (s) => s.stage?.kind === 'contest' && s.stage.phase === 'call', (x) => { x.s.stage.left = -1; }), cost: 4, who: 'lady', text: 'Ich spiele mit!' },
+  { name: 'Quizfrage (contest question)', n: 2, rundown: ['intro', 'quiz', 'finale'], setup: (g) => { reach(g, (s) => s.stage?.kind === 'contest' && s.stage.phase === 'call'); atDesk(g); overdueAt(g, (s) => s.stage?.kind === 'contest' && s.stage.phase === 'ask', (x) => { x.s.stage.left = -1; }); }, cost: 9, who: 'lady', text: 'Das weiß doch jeder!' },
+  { name: 'Reporter kommt nicht (outside call)', n: 2, rundown: ['intro', 'outside', 'finale'], setup: (g) => overdueAt(g, (s) => s.stage?.kind === 'outside' && s.stage.phase === 'call', (x) => { x.s.stage.left = -1; }), cost: 4, who: 'lady', text: 'Geben Sie her!' },
+  { name: 'Befragung fällt aus (outside find)', n: 2, rundown: ['intro', 'outside', 'finale'], setup: (g) => { reach(g, (s) => s.stage?.kind === 'outside' && s.stage.phase === 'call'); onStreet(g); overdueAt(g, (s) => s.stage?.kind === 'outside' && s.stage.phase === 'find', (x) => { x.s.stage.left = -1; }); }, cost: 4, who: 'lady', text: 'Geben Sie her!' },
+  { name: 'Ersatz am Tisch kommt nicht (stand-in call)', n: 3, rundown: ['intro', 'finale'], standins: true, setup: (g) => { Object.assign(g.s, { outs: 1, standin: STAND({}) }); }, cost: 6, who: 'lady', text: 'Setzen Sie sich, ich mach das.' },
+  { name: 'Geste am Tisch verpasst (stand-in gesture)', n: 3, rundown: ['intro', 'finale'], standins: true, setup: (g) => { Object.assign(g.s, { outs: 1, standin: STAND({ who: 'p1', n: 1, emote: 0, phase: 'play', total: 4000 }) }); }, cost: 3, who: 'lady', text: 'Setzen Sie sich, ich mach das.' },
+  { name: 'Umbau zu langsam (change)', n: 3, rundown: ['intro', 'cooking', 'change', 'shopping', 'finale'], setup: (g) => { reach(g, (s) => s.stage?.kind === 'cooking' && s.stage.phase === 'step'); g.s.stage.phase = 'done'; overdueAt(g, (s) => s.change?.phase === 'on', (x) => { x.s.change.left = -1; }); }, cost: 8, who: 'interns', text: 'Fertig, Chef!' },
+  { name: 'Einspieler läuft nicht (clip wait)', n: 2, rundown: ['intro', 'clip', 'finale'], setup: (g) => overdueAt(g, (s) => s.stage?.kind === 'clip' && s.stage.phase === 'wait', (x) => { x.s.stage.left = -1; }), cost: 5, who: 'host', text: 'Verzeihung.' },
+  { name: 'Schwarzbild (clip black)', n: 2, rundown: ['intro', 'clip', 'finale'], setup: (g) => overdueAt(g, (s) => s.stage?.kind === 'clip' && s.stage.phase === 'wait', (x) => { Object.assign(x.s.stage, { phase: 'black', left: -1, total: 5000 }); }), cost: 0, who: 'host', text: 'Verzeihung.' },
+  { name: 'Kamera ausgefallen (camera)', n: 2, rundown: ['intro', 'finale'], setup: (g) => { g.spawn('camera'); Object.assign(g.s.mishaps.find((m) => m.type === 'camera'), { phase: 'on', left: -2000 }); }, cost: 12, who: 'lady', text: 'Einmal draufhauen!' },
+  { name: 'Licht aus (blackout)', n: 2, rundown: ['intro', 'finale'], setup: (g) => { g.spawn('blackout'); Object.assign(g.s.mishaps.find((m) => m.type === 'blackout'), { phase: 'on', left: -2000 }); }, cost: 12, who: 'lady', text: 'Licht an!' },
+  { name: 'Requisite fehlt (prop)', n: 2, rundown: ['intro', 'finale'], setup: (g) => { g.spawn('prop'); Object.assign(g.s.mishaps.find((m) => m.type === 'prop'), { phase: 'on', left: -2000 }); }, cost: 12, who: 'lady', text: 'Bitte schön.' },
+  { name: 'Superfan (fan)', n: 2, rundown: ['intro', 'finale'], setup: (g) => { g.spawn('fan'); Object.assign(g.s.mishaps.find((m) => m.type === 'fan'), { phase: 'on', left: -2000 }); }, cost: 12, who: 'lady', text: 'Raus mit Ihnen!' },
+];
+
+for (const row of ROWS) {
+  test(`Rettung, ${row.name}: einmal, mit Kosten und Satz, danach geht die Sendung weiter`, () => {
+    const g = row.standins ? standinCrew(row.n) : crew(row.n, 7, 'normal', false, row.rundown, row.act, false, null, true);
+    if (row.standins) { g.s.rundown = crew(1, 7, 'normal', false, ['intro', 'finale']).s.rundown; }
+    row.setup(g);
+    g.s.rating = 90;
+    const open = tasksBy(g.s), help = g.s.help;
+    callBreak(g);
+    assert.ok(g.s.ad, 'Pause ruft');
+    const r0 = g.s.rating;
+    const ticks = endBreak(g);
+    const bad = tuning(g.s.players.length, 'normal', g.s.plan.count).bad;
+    const want = r0 - DRAIN.normal * 0.05 * ticks - row.cost * bad;
+    assert.ok(Math.abs(g.s.rating - want) < 1e-9, `Kosten: ${g.s.rating} statt ${want}`);
+    assert.notEqual(g.s.help, help, 'Hilfe gesetzt');
+    assert.equal(g.s.help.who, row.who);
+    assert.equal(g.s.help.text, row.text);
+    for (const t of tasks(g.s)) if (open.get(t.key) >= 0) assert.equal(t.left, open.get(t.key), `${t.key} läuft weiter`);
+    assert.ok(idleToEnd(g), 'Die Sendung erreicht das Finale');
+  });
+}
+
+test('Einspringen, Ersatz: nach der Rettung kommt Frau Krawuttke, dann ist der Tisch wieder leer', () => {
+  const g = standinCrew(3);
+  Object.assign(g.s, { outs: 1, standin: STAND({}) });
+  g.s.rating = 90;
+  callBreak(g);
+  endBreak(g);
+  assert.equal(g.s.standin.phase, 'lady');
+  assert.ok(g.s.rating < 90 - 2 && g.s.lady.table);
+  run(g, 7000);
+  assert.equal(g.s.speaker, 'sub');
+  for (let i = 0; i < 600 && g.s.standin; i++) g.tick(50);
+  assert.equal(g.s.standin, null);
+});
+
+test('Einspringen, Geste: eine gerettete Geste zählt als verpasst', () => {
+  const g = standinCrew(3);
+  Object.assign(g.s, { outs: 1, standin: STAND({ who: 'p1', n: 1, emote: 0, phase: 'play', total: 4000 }) });
+  g.s.rating = 90;
+  callBreak(g);
+  endBreak(g);
+  assert.deepEqual(g.s.standin.log, [false]);
+});
+
+test('Überprüfung 1: ein gerufener Koch verlässt die Sendung, und der Ersatz kommt sofort', () => {
+  const g = crew(4, 7, 'normal', false, ['intro', 'cooking', 'finale'], undefined, false, null, true);
+  reach(g, (s) => s.stage?.kind === 'cooking' && s.stage.phase === 'call');
+  g.leave(g.s.stage.who);
+  g.tick(50);
+  assert.equal(g.s.phase, 'running');
+  assert.equal(g.s.stage.phase, 'wait');
+});
+
+test('Überprüfung 1: ein gebundener Studiogast verlässt die Sendung, und Frau Krawuttke setzt sich', () => {
+  const g = crew(3, 7, 'normal', false, ['intro', 'guest', 'finale'], 'quiz', false, null, true);
+  reach(g, (s) => s.stage?.kind === 'guest' && s.stage.phase === 'call');
+  g.leave(g.s.stage.who);
+  g.s.stage.left = -1;
+  g.tick(50);
+  assert.equal(g.s.phase, 'running');
+  assert.equal(g.s.stage.phase, 'sub');
 });

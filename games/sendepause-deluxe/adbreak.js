@@ -5,6 +5,7 @@ import * as standin from './standin.js';
 import * as change from './change.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { moveEnd, segmentAt } from './rundown.js';
+import { HELP, rescueMishap } from './mishaps.js';
 
 export const ANNOUNCE = 5000, COUNT = 5000;
 export const DRAIN = { easy: 0.15, normal: 0.25, hard: 0.4 }; // Punkte je Sekunde, ohne Faktor für die Crewgröße
@@ -54,7 +55,8 @@ const rescueOf = (s, key) => {
   if (key === 'standin') return standin.rescue;
   if (key === 'stage') return stageOf(s)?.rescue;
   if (key === 'change') return change.rescue;
-  return undefined; // Pannen folgen in Teil B
+  const m = s.mishaps.find((x) => x.id === key);
+  return m && HELP[m.type] ? (ctx) => rescueMishap(ctx, m) : undefined; // Pannen, die bleiben
 };
 function finish(ctx) {
   const { s } = ctx, late = overdue(s).map((t) => t.key);

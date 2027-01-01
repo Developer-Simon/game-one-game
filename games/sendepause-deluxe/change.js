@@ -63,6 +63,17 @@ export function tick(ctx, dt, frozen) {
   ctx.say(fast ? 'Umgebaut in Rekordzeit. Nur eine Schraube ist übrig.' : 'Umgebaut. Der Moderator hatte noch einen Witz, zum Glück.', true, 'change');
   c.phase = 'done';
 }
+// Rettung: Der Umbau ist zu langsam. Die Praktikanten stellen alle Kulissen hin und ziehen den Vorhang zu (8)
+export function rescue(ctx) {
+  const { s } = ctx, c = s.change;
+  ctx.score(-8 * ctx.tune.bad);
+  ctx.fail('Ein Teil der Sendung bestand aus Leuten, die Möbel suchen.');
+  ctx.say('Der Umbau dauert zu lange. Die Praktikanten vom Nachmittag haben geholfen.', false, 'change');
+  for (const k of s.sets) Object.assign(k, goalOf(c, k.id), { at: k.id === c.next ? 'stage' : 'depot', holders: [] });
+  s.curtain.open = false;
+  c.phase = 'done';
+  return { who: 'interns', x: SET_SPOT.x, z: SET_SPOT.z, text: 'Fertig, Chef!' };
+}
 // grab packt an, letgo lässt los
 export function act({ s }, p, name, value) {
   if (name === 'letgo') { const k = heldBy(s, p.id); if (k) k.holders = k.holders.filter((h) => h.id !== p.id); return true; }

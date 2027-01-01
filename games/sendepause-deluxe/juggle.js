@@ -1,5 +1,5 @@
 // Jonglieren: Die Regie sieht den Wunsch des Publikums, das Studio wirft zu, der Gast hält den Takt (rig.js). Reine Regeln.
-import { distance } from './layout.js';
+import { distance, GUEST } from './layout.js';
 import { PROPS, steps } from './mishaps.js';
 import { back, isProp, nameOf, take } from './carry.js';
 
@@ -26,6 +26,15 @@ export function tick(ctx, dt) {
 }
 // Was gerade durch die Luft fliegt, nur für die Anzeige. kind: catch gefangen, wrong falsch, drop heruntergefallen
 const fly = (s, kind, item, p) => { s.stage.flight = { kind, item, at: s.t, by: p.id, x: p.x, z: p.z }; };
+// Rettung: Der Auftritt ist vorbei. Halb in der Luft zählt halb
+export function rescue(ctx) {
+  const st = ctx.s.stage, half = st.air.length >= 3;
+  ctx.score(-9 * ctx.tune.bad * (half ? 0.5 : 1));
+  if (!half) ctx.fail('Der Jongleur beherrschte vor allem das Bücken.');
+  ctx.say(half ? 'Drei Stück, immerhin. Der Applaus ist höflich.' : 'Das war eher Werfen als Jonglieren.', false, 'show');
+  st.over = true;
+  return { who: 'lady', x: GUEST.x, z: GUEST.z, text: 'Das reicht jetzt.' };
+}
 export function act(ctx, p, name, i) {
   const { s } = ctx, st = s.stage, star = p.id === st.who;
   if (!['prop', 'toss', 'drop'].includes(name)) return false;

@@ -1,4 +1,5 @@
 // Pannen und Schwierigkeit. Zeiten in ms. Das Verhalten der Pannen steht in rules.js.
+import { CAMS, FUSES, SHELF } from './layout.js';
 export const ANYTIME = ['curse', 'sneeze', 'camera', 'fan', 'prop', 'blackout']; // wenn der Teil keine eigenen Pannen mehr hat
 
 // ---------- Schwierigkeit ----------
@@ -128,3 +129,22 @@ export const MISHAPS = {
     review: 'Zum Finale klatschte niemand, was wir nachvollziehen können.',
   },
 };
+
+// Rettung in der Werbepause für die Pannen, die bleiben, bis jemand sie behebt: Kosten, wer einspringt, wo er steht
+export const HELP = {
+  camera: { cost: 12, who: 'lady', text: 'Einmal draufhauen!', at: (m) => CAMS[m.cam] },
+  blackout: { cost: 12, who: 'lady', text: 'Licht an!', at: () => FUSES[0] },
+  prop: { cost: 12, who: 'lady', text: 'Bitte schön.', at: () => SHELF },
+  fan: { cost: 12, who: 'lady', text: 'Raus mit Ihnen!', at: (m) => m },
+};
+// Die Panne ist weg, die Kosten zählen, und die Requisiten kommen zurück ins Regal
+export function rescueMishap(ctx, m) {
+  const { s } = ctx, def = MISHAPS[m.type], h = HELP[m.type], at = h.at(m);
+  s.mishaps = s.mishaps.filter((x) => x !== m);
+  ctx.score(-h.cost * ctx.tune.bad);
+  ctx.fail(def.review);
+  ctx.say(def.bad, false, m.type, null, m.want);
+  if (m.type === 'camera') s.cams[m.cam].broken = false;
+  if (m.type === 'prop') s.players.forEach((p) => { if (p.item !== 'extinguisher') p.item = null; });
+  return { who: h.who, x: at.x, z: at.z, text: h.text };
+}

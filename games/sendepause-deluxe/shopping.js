@@ -42,6 +42,17 @@ export function task({ stage: st }) {
   if (st.phase === 'offer') return { left: st.left, total: st.total, name: `Angebot ${st.n}`, helper: 'Frau Krawuttke' };
   return null;
 }
+// Rettung: Niemand ruft an, das Angebot wird geschlossen. Der Kauf fehlt, die Crew zahlt
+export function rescue(ctx) {
+  const st = ctx.s.stage;
+  if (st.phase === 'call') return actor.callRescue(ctx, (c, called) => called && offer(c));
+  ctx.score(-12 * ctx.tune.bad);
+  ctx.fail('Beim Teleshopping kaufte niemand etwas, auch nicht aus Mitleid.');
+  ctx.say('Niemand ruft an. Der Ladenhüter bleibt im Regal.', false, 'shop');
+  close(ctx);
+  const { x, z } = actor.JOBS.shopping.spot;
+  return { who: 'lady', x, z, text: 'Nehm ich. Was kostet das?' };
+}
 export function act(ctx, p, name, i) {
   const { s, score, say } = ctx, st = s.stage;
   if (actor.act(ctx, p, name, () => offer(ctx))) return true;

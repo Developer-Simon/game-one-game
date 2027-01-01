@@ -266,7 +266,8 @@ export function createGame(random = Math.random, { events = true, rundown = null
       }
       s.t += dt;
       const brk = !!s.ad; // die letzte Sekunde der Pause bleibt Pause, auch wenn sie jetzt endet
-      if (brk) { adbreak.freeze(s, dt); adbreak.tick(ctx, dt); nextAt += dt; }
+      // Erst die Pause: Ihr Ende sieht die Uhren so, wie sie am Ende des letzten Ticks standen. Danach das Einfrieren
+      if (brk) { adbreak.tick(ctx, dt); adbreak.freeze(s, dt); nextAt += dt; }
       const applauseAt = showTime(s.rundown) - 15_000;
       // Der Chef hält alles andere an, damit niemand für zwei Dinge gleichzeitig bestraft wird
       const frozen = !!active('boss');

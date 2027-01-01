@@ -82,6 +82,21 @@ function reply(ctx, k, i) {
   ctx.say(`liegt daneben: ${QUESTIONS[st.q].answers[i]}.`, false, 'silly', name);
   if (st.out.every(Boolean)) rest(ctx, null);
 }
+// Rettung: Ein Kandidat kommt nicht ans Pult (4 je Pult), oder die Frage bleibt offen (9). Frau Krawuttke springt ein
+export function rescue(ctx) {
+  const { s } = ctx, st = s.stage;
+  if (st.phase === 'call') {
+    const late = st.who.map((id, k) => k).filter((k) => st.who[k] && !st.ready[k]);
+    for (const k of late) {
+      ctx.score(-4 * ctx.tune.bad);
+      ctx.say('kommt nicht ans Pult. Frau Krawuttke hat ohnehin gerade Zeit.', false, 'call', nameOf(s, st.who[k]));
+      replace(ctx, k);
+    }
+    return { who: 'lady', x: DESKS[late[0]].x, z: DESKS[late[0]].z, text: 'Ich spiele mit!' };
+  }
+  rest(ctx, null); // schließt die Frage: Kosten, Schlagzeile und Pause stehen in rest
+  return { who: 'lady', x: DESKS[0].x, z: DESKS[0].z, text: 'Das weiß doch jeder!' };
+}
 // Frau Krawuttke wartet, bis die Zeit um ist, oder bis beide Menschen raus sind
 const humansOut = (st) => st.who.every((w, j) => w === LADY || st.out[j]);
 function finish(ctx) {

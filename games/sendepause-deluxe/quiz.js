@@ -1,5 +1,5 @@
 // Kreuzverhör: Der Gast kennt die Frage, die Regie den Steckbrief, das Studio hat die Schilder. Reine Regeln.
-import { distance, roomOf } from './layout.js';
+import { distance, GUEST, roomOf } from './layout.js';
 import { steps } from './mishaps.js';
 
 export const TOPICS = ['Haustier', 'Vorstrafe', 'Angst vor', 'Leibspeise', 'Hobby', 'Geheimnis'];
@@ -46,6 +46,14 @@ export function tick(ctx, dt) {
 }
 // Offen, solange der Gast auf seine Frage keine Antwort hat (die Pause zwischen den Fragen läuft von allein)
 export const task = ({ stage: st }) => (st.step === 'ask' ? { left: st.left, total: st.total, name: 'die Antwort des Gasts', helper: 'Frau Krawuttke' } : null);
+// Rettung: Der Gast antwortet nicht, die Pause beginnt
+export function rescue(ctx) {
+  ctx.score(-9 * ctx.tune.bad);
+  ctx.fail('Der Studiogast wusste nichts über sich selbst.');
+  ctx.say('Der Gast stammelt nur. Sehr sympathisch, aber keine Antwort.', false, 'show');
+  rest(ctx);
+  return { who: 'lady', x: GUEST.x, z: GUEST.z, text: 'Das weiß doch jeder!' };
+}
 export function act(ctx, p, name, i, value) {
   const { s, score, say } = ctx, st = s.stage;
   if (st.step !== 'ask') return ['sign', 'read'].includes(name);

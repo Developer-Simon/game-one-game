@@ -93,6 +93,22 @@ export function emoted(ctx, p, i) {
   ctx.say(ok ? 'trifft die Geste. Das wirkt fast wie gelernt.' : 'macht etwas ganz anderes. Zu Hause nicken sie trotzdem.', ok, ok ? 'standin' : 'silly', p.name);
   done(st, ok);
 }
+// Rettung: Niemand hinter dem Tisch (6), oder eine Geste bleibt aus (3). Frau Krawuttke setzt sich, die Geste gilt als verpasst
+export function rescue(ctx) {
+  const { s } = ctx, st = s.standin, help = { who: 'lady', x: HOST.x, z: HOST.z, text: 'Setzen Sie sich, ich mach das.' };
+  if (st.phase === 'call') {
+    ctx.score(-6 * ctx.tune.bad);
+    ctx.fail('Minutenlang moderierte ein leerer Tisch. Er war gut vorbereitet.');
+    ctx.say('Niemand übernimmt. Frau Krawuttke seufzt und macht es selbst.', false, 'standin');
+    s.lady = { from: s.t, until: s.t + LADY, talk: s.lady?.talk ?? 0, table: true };
+    enter(st, 'lady', LADY);
+    return help;
+  }
+  ctx.score(-3 * ctx.tune.bad);
+  ctx.say('schaut stumm in die Kamera. Es wirkt fast wie Absicht.', false, 'silly', s.players.find((p) => p.id === st.who)?.name);
+  done(st, false);
+  return help;
+}
 // Wer spricht: null, solange der Moderator selbst redet oder unterwegs ist
 export const speaker = (s) => (s.standin?.phase === 'play' || (s.standin?.phase === 'lady' && s.t > s.lady.from + WALK) ? 'sub' : null);
 export const empty = (s) => !!s.standin && !speaker(s); // am Tisch steht gerade niemand

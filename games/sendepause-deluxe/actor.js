@@ -31,6 +31,15 @@ export function tick(ctx, dt, frozen, replace) {
 }
 // Offen, solange der gerufene Mitspieler noch nicht am Platz steht
 export const callTask = (st) => (st?.phase === 'call' && st.who ? { left: st.left, total: st.total, name: `der ${JOBS[st.kind].name}`, helper: JOBS[st.kind].helper } : null);
+// Der Gerufene kommt nicht: Die Crew zahlt, und es geht weiter, als wäre er gegangen. replace springt ein wie in tick
+export function callRescue(ctx, replace) {
+  const { s } = ctx, st = s.stage, job = JOBS[st.kind], name = s.players.find((p) => p.id === st.who)?.name;
+  ctx.score(-4 * ctx.tune.bad);
+  ctx.say(`kommt nicht. Dann eben ohne ${job.name}.`, false, 'call', name);
+  dismiss(st);
+  replace(ctx, true);
+  return st.kind === 'cooking' ? { who: 'chef', x: job.spot.x, z: job.spot.z, text: 'Ich mach das schon.' } : { who: 'host', x: job.spot.x, z: job.spot.z, text: 'Dann eben ich.' };
+}
 export function act({ s }, p, name, begin) {
   if (name !== 'mark') return false;
   const st = s.stage;

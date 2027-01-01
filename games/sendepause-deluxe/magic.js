@@ -1,5 +1,5 @@
 // Zaubertrick: Der Gast lenkt ab, ein Kollege schmuggelt die Requisite geduckt unter den Tisch. Reine Regeln.
-import { distance, UNDER } from './layout.js';
+import { distance, GUEST, UNDER } from './layout.js';
 import { PROPS, steps } from './mishaps.js';
 import { back, isProp, nameOf, take } from './carry.js';
 import { inShot } from './spot.js';
@@ -17,6 +17,14 @@ export function start(ctx) {
   Object.assign(s.stage, { count, n: 0, time: Math.round((fewer ? 24_000 : 16_000) * ctx.tune.task), order: shuffle(PROPS.map((x) => x.id)), shown: null, shownUntil: 0 });
   announce(ctx);
   ctx.speak('hostMagic', Math.floor(random() * 3));
+}
+// Rettung: Der Trick wird nicht gezogen, die Pause beginnt
+export function rescue(ctx) {
+  ctx.score(-9 * ctx.tune.bad);
+  ctx.fail('Der Zauberer zog minutenlang nichts aus seinem Hut.');
+  ctx.say('Der Hut ist leer. Der Zauberer schaut selbst noch mal nach.', false, 'show');
+  rest(ctx.s.stage);
+  return { who: 'lady', x: GUEST.x, z: GUEST.z, text: 'Der Hut ist leer, junger Mann.' };
 }
 export function tick(ctx, dt) {
   const { s } = ctx, st = s.stage;

@@ -41,12 +41,21 @@ export function tick(ctx, dt, frozen) {
   ACTS[st.act].tick(ctx, dt);
   if (st.over) finish(ctx);
 }
-function sub(ctx) {
+// Frau Krawuttke übernimmt den Sessel. Der Text sagt, warum
+function sub(ctx, text = 'Der Gast geht. Zum Glück stand Frau Krawuttke schon im Flur.') {
   const { s } = ctx, st = s.stage;
-  ctx.say('Der Gast geht. Zum Glück stand Frau Krawuttke schon im Flur.', false, 'call');
+  ctx.say(text, false, 'call');
   ctx.speak('hostMissing', Math.floor(ctx.random() * 2));
   s.lady = { from: s.t, until: st.until + CLOSING, talk: s.talks++ };
   Object.assign(st, { phase: 'sub', who: null });
+}
+// Rettung: In der Show entscheidet der Auftritt selbst. Sonst kommt der Gast nicht, und Frau Krawuttke setzt sich
+export function rescue(ctx) {
+  const { s } = ctx, st = s.stage;
+  if (st.phase === 'show') return ACTS[st.act].rescue(ctx);
+  ctx.score(-6 * ctx.tune.bad);
+  sub(ctx, 'Der Gast kommt nicht. Zum Glück stand Frau Krawuttke schon im Flur.');
+  return { who: 'lady', x: GUEST.x, z: GUEST.z, text: 'Ich war eh im Flur.' };
 }
 // Offen, solange der Gast nicht im Sessel sitzt oder die Show auf der Bühne läuft (dann die Aufgabe des Auftritts)
 export function task(s) {

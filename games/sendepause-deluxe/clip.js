@@ -1,4 +1,5 @@
 // Einspieler: Die Regie startet den Film und muss pünktlich zurückschalten. Reine Regeln, die Bilder macht cinema.js.
+import { HOST } from './layout.js';
 export const RUN = 12_000;
 const EARLY = 1500, LATE = 2000, BLACK = 5000;
 // at: Sekunde, in der der Satz beginnt. Dieselben Sätze stehen als clip1 bis clip3 in speech/lines.json
@@ -27,6 +28,16 @@ export function task({ stage: st }) {
   if (st.phase === 'wait') return { left: st.left, total: st.total, name: 'der Film', helper: 'der Moderator' };
   if (st.phase === 'black') return { left: st.left, total: st.total, name: 'das Schwarzbild', helper: 'der Moderator' };
   return null;
+}
+// Rettung: Der Film läuft von allein, oder das Schwarzbild endet. Das Schwarzbild hat seine Strafe schon bekommen
+export function rescue(ctx) {
+  const { s } = ctx, st = s.stage;
+  if (st.phase === 'wait') {
+    ctx.score(-5 * ctx.tune.bad);
+    ctx.say('Der Film startet von allein. Er hatte wohl Mitleid.', false, 'clip');
+    enter(s, 'run', RUN);
+  } else enter(s, 'back');
+  return { who: 'host', x: HOST.x, z: HOST.z, text: 'Verzeihung.' };
 }
 export function act({ s, score, say, credit }, p, name) {
   if (name !== 'film') return false;

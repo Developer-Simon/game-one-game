@@ -45,6 +45,17 @@ export function tick(ctx, dt, frozen) {
     return void rest(st);
   }
 }
+// Rettung: Das Wetter fällt aus. Die Crew zahlt, und die Pause beginnt
+export function rescue(ctx) {
+  const { s } = ctx, st = s.stage;
+  if (st.phase === 'call') return actor.callRescue(ctx, (c) => ask(c));
+  ctx.score(-12 * ctx.tune.bad);
+  ctx.fail('Das Wetter fiel aus. Meteorologen sprechen von einem Studio.');
+  ctx.say(`In ${PLACES[st.place]} gibt es heute kein Wetter. Die Leute dort sind verwirrt.`, false, 'weather');
+  rest(st);
+  const { x, z } = actor.JOBS.weather.spot;
+  return { who: 'host', x, z, text: 'Draußen ist … Wetter.' };
+}
 export function act(ctx, p, name, i) {
   const { s } = ctx, st = s.stage;
   if (actor.act(ctx, p, name, () => ask(ctx))) return true;

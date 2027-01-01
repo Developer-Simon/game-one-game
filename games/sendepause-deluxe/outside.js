@@ -182,6 +182,23 @@ export function act(ctx, p, name, i, value) {
   }
   return false;
 }
+// Rettung: Der Reporter steht nicht mit dem Mikro draußen, oder die Befragung fällt aus. Beides kostet 4
+export function rescue(ctx) {
+  const { s } = ctx, st = s.stage;
+  if (st.phase === 'call') {
+    ctx.score(-4 * ctx.tune.bad);
+    ctx.say('steht nicht mit dem Mikro auf der Straße. Frau Krawuttke geht selbst hinaus.', false, 'call', player(s, st.rep)?.name);
+    standIn(ctx);
+    begin(ctx); // ohne Kameramann geht die Kamera mit, sonst fällt er weg
+    return { who: 'lady', x: CASE.x, z: CASE.z, text: 'Geben Sie her!' };
+  }
+  const at = PASSERS[wanted(st)];
+  ctx.score(-4 * ctx.tune.bad);
+  ctx.say('Niemand wurde befragt. Man hört nur den Wind und einen Hund.', false, 'street');
+  Object.assign(st, { log: [...st.log, false], reply: false });
+  enter(st, 'pause', PAUSE);
+  return { who: 'lady', x: at.x, z: at.z, text: 'Geben Sie her!' };
+}
 // Nur aufräumen, ohne Punkte
 export function end(ctx) {
   const { s } = ctx;

@@ -92,6 +92,15 @@ export function task({ stage: st }) {
   if (st.phase === 'step' && !st.alone) return { left: st.left, total: st.total, name: `Rezept, Schritt ${st.log.length + 1}`, helper: 'der Kantinenkoch' };
   return null;
 }
+// Rettung: Der Koch fehlt, oder ein Schritt ist offen. Der Schritt gilt als verpasst, die Crew zahlt
+export function rescue(ctx) {
+  const st = ctx.s.stage;
+  if (st.phase === 'call') return actor.callRescue(ctx, () => (needs(st) ? hire(ctx) : taste(st)));
+  ctx.score(-6 * ctx.tune.bad);
+  ctx.say(`Zu spät. Das Rezept wollte: ${nameOf(needs(st))}.`, false, 'cook');
+  next(st, false);
+  return { who: 'chef', x: COOK.x, z: COOK.z, text: 'Rein damit!' };
+}
 function finish({ s }) {
   const st = s.stage;
   if (st.chef) st.chef = { ...st.chef, until: s.t };

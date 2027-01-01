@@ -1,5 +1,5 @@
 // Turm: Die Regie kennt die Reihenfolge, das Studio bringt die Requisiten, der Gast hält das Gleichgewicht (rig.js). Reine Regeln.
-import { distance } from './layout.js';
+import { distance, GUEST } from './layout.js';
 import { PROPS, steps } from './mishaps.js';
 import { back, isProp, nameOf, take } from './carry.js';
 
@@ -21,6 +21,15 @@ export function tick(ctx, dt) {
   ctx.credit(st.who);
   ctx.say('Der Turm steht! Architekten sind beunruhigt.', true, 'show');
   st.over = true;
+}
+// Rettung: Der Auftritt ist vorbei. Halb gebaut zählt halb
+export function rescue(ctx) {
+  const st = ctx.s.stage, half = st.tower.length >= 3;
+  ctx.score(-9 * ctx.tune.bad * (half ? 0.5 : 1));
+  if (!half) ctx.fail('Ein Turm wurde angekündigt. Gezeigt wurde Boden.');
+  ctx.say(half ? 'Fast ein Turm. Die Zuschauer haben mitgelitten.' : 'Aus dem Turm wurde nichts. Die Statik war dagegen.', false, 'show');
+  st.over = true;
+  return { who: 'lady', x: GUEST.x, z: GUEST.z, text: 'Das reicht jetzt.' };
 }
 export function act(ctx, p, name, i, value) {
   const { s } = ctx, st = s.stage, star = p.id === st.who;
