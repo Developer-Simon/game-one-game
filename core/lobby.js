@@ -10,3 +10,15 @@ export function groupSpot(players, p, origin) {
 export function emoteButtons(list, emote) {
   list.append(...EMOTES.map((e, i) => Object.assign(document.createElement('button'), { type: 'button', title: e.name, ariaLabel: e.name, textContent: e.icon, onclick: () => emote(i) })));
 }
+
+// Points a link at the character editor and keeps the typed name for it: the editor reads the same 'name' key
+export function editorLink(link, nameInput, { location = globalThis.location, storage } = {}) {
+  link.href = `../../character/?back=${encodeURIComponent(location.pathname + location.search + location.hash)}`;
+  const keep = () => {
+    const name = nameInput.value.trim();
+    if (!name) return;
+    try { (storage ?? globalThis.localStorage).setItem('name', name); } catch { /* no storage: the name is just not kept */ }
+  };
+  link.addEventListener('click', keep);
+  link.addEventListener('auxclick', keep);
+}

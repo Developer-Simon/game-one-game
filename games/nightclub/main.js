@@ -15,7 +15,7 @@ import { backup, memes } from '../../core/soundboard/memes.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createReactions } from '../../core/soundboard/reactions.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
-import { emoteButtons } from '../../core/lobby.js';
+import { editorLink, emoteButtons } from '../../core/lobby.js';
 import { getMemeVolume, getVolume, hushMemes, listen, loadSounds, playMeme, setMemeVolume, setVolume, unlock } from '../../core/audio.js';
 
 const PREFIX = 'nightclub-', STEP = 1000 / 12;
@@ -145,6 +145,7 @@ function joinGame(name, look) {
 }
 
 $('name').value = localStorage.getItem('name') ?? '';
+editorLink($('toEditor'), $('name'));
 $('go').textContent = room ? 'Dazukommen' : 'Club aufmachen';
 $('startForm').onsubmit = (ev) => {
   ev.preventDefault();

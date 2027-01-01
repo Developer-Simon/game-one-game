@@ -5,7 +5,7 @@ import { allowed, COUNT, minutes, PLAN, RUBRICS, segmentAt, showTime } from './r
 import * as L from './layout.js';
 import { stepBody } from '../../core/movement.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
-import { emoteButtons } from '../../core/lobby.js';
+import { editorLink, emoteButtons } from '../../core/lobby.js';
 import { createRoom, joinRoom } from '../../core/net.js';
 import { hostSession, joinSession, startClock } from '../../core/session.js';
 import { createLooks } from '../../core/looks.js';
@@ -109,6 +109,7 @@ const controls = createControls({
 // ---------- Beitreten ----------
 const setMessage = (text) => { $('message').textContent = text; };
 $('name').value = localStorage.getItem('name') ?? '';
+editorLink($('toEditor'), $('name'));
 $('go').textContent = testing ? 'Testraum öffnen' : room ? 'Der Crew beitreten' : 'Raum erstellen';
 $('toSandbox').hidden = testing || !onLocalhost;
 $('startForm').onsubmit = (ev) => {

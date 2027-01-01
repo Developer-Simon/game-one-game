@@ -17,6 +17,8 @@ body { min-height: 100vh; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 3re
 header, .kiste, footer { max-width: 68rem; margin-inline: auto; }
 h1 { font-size: clamp(2.8rem, 9vw, 5.5rem); font-weight: 900; line-height: .95; letter-spacing: -.045em; }
 header p { margin: .9rem 0 2.2rem; font-size: 1.2rem; max-width: 34rem; }
+header .figur { margin: -1.2rem 0 2.2rem; font-size: 1rem; }
+header .figur a { color: inherit; font-weight: 700; }
 .kiste { padding: clamp(1rem, 2.5vw, 1.75rem); border-radius: 1.5rem; background: var(--holz) repeating-linear-gradient(0deg, transparent 0 5.8rem, rgba(60, 30, 10, .45) 5.8rem 6rem); border: .7rem solid var(--dunkel); box-shadow: inset 0 1.2rem 2.5rem rgba(50, 20, 0, .5), 0 1.4rem 0 -.3rem rgba(110, 63, 32, .35); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: clamp(1rem, 2.5vw, 1.75rem); }
 article { position: relative; display: flex; flex-direction: column; border-radius: 1rem; background: var(--papier); overflow: hidden; box-shadow: 0 .5rem 0 #d9c49b, 0 1rem 1.6rem rgba(40, 15, 0, .45); transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
 article:hover, article:focus-within { transform: translateY(-.6rem); }
@@ -37,6 +39,7 @@ footer a { color: inherit; }
 <header>
   <h1>Spielekiste</h1>
   <p>Kleine Koop-Spiele für den Browser. Such dir eins aus, erstelle einen Raum und schick den Link herum.</p>
+  <p class="figur"><a href="character/">Meine Figur</a><br>Bau dir eine Figur für Sendepause Deluxe und den Nachtclub.</p>
 </header>
 <main class="kiste">
   <article>
