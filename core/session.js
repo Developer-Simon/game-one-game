@@ -40,7 +40,7 @@ export function hostSession({ game, open, onView, onReady = () => {}, onError = 
     onMessage: (id, m) => {
       if (m?.t === 'move') return game.move(id, m);
       if (m?.t === 'join') {
-        if (game.join(id, m.name)) share(id, m.look);
+        if (game.join(id, m.name, m.profile ?? null)) share(id, m.look);
         else net.send(id, { t: 'full' });
       }
       if (m?.t === 'act') game.act(id, m.what, m.value);
@@ -64,7 +64,7 @@ export function hostSession({ game, open, onView, onReady = () => {}, onError = 
 
 export function joinSession({ open, onReady = () => {}, onView, onFull = () => {}, onLeave = () => {}, onError = () => {}, looks = createLooks() }) {
   const session = {
-    join(name, look) { net.send(look ? { t: 'join', name, look } : { t: 'join', name }); },
+    join(name, look, profile) { net.send({ t: 'join', name, ...(look && { look }), ...(profile && { profile }) }); },
     act(what, value) { net.send({ t: 'act', what, value }); },
     move(msg) { net.send({ t: 'move', ...msg }); },
   };

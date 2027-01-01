@@ -21,8 +21,8 @@ export const PLAN = { count: COUNT.min, off: [], acts: [], pre: true }; // pre: 
 const SLOTS = Object.keys(RUBRICS).filter((id) => RUBRICS[id].slot);
 const MOST_CLIPS = 3;
 // Bleibt mit dieser Crew keine gewählte Rubrik übrig, kommen alle infrage
-export function allowed(plan = PLAN, players = 4) {
-  const fits = SLOTS.filter((id) => players >= (RUBRICS[id].min ?? 1)), left = fits.filter((id) => !plan.off.includes(id));
+export function allowed(plan = PLAN, players = 4, can = () => true) {
+  const fits = SLOTS.filter((id) => players >= (RUBRICS[id].min ?? 1) && can(id)), left = fits.filter((id) => !plan.off.includes(id));
   return left.length ? left : fits;
 }
 export function cleanPlan(plan, acts = []) {
@@ -32,8 +32,8 @@ export function cleanPlan(plan, acts = []) {
 // SPAN: Schätzung der Rubriken und des Umbaus je Stufe. Leicht gibt mehr Zeit, Primetime weniger
 export const SPAN = { easy: 1.2, normal: 1, hard: 0.95 };
 // So lang wird die Sendung ungefähr, in Minuten
-export function minutes(plan, players = 4, level = 'normal') {
-  const ids = allowed(plan, players), mean = ids.reduce((sum, id) => sum + RUBRICS[id].time, 0) / ids.length, span = SPAN[level];
+export function minutes(plan, players = 4, level = 'normal', can = () => true) {
+  const ids = allowed(plan, players, can), mean = ids.reduce((sum, id) => sum + RUBRICS[id].time, 0) / ids.length, span = SPAN[level];
   return Math.round((RUBRICS.intro.time + RUBRICS.finale.time + (plan.count * mean + (ids.length > 1 ? (plan.count - 1) * RUBRICS.change.time : 0)) * span) / 60_000);
 }
 
@@ -67,11 +67,11 @@ function series(random, ids, age, count) {
   return list;
 }
 // ages: Sendungen seit dem letzten Mal. Zwischen zwei Rubriken wird umgebaut, mal mit und mal ohne Einspieler davor
-export function drawRundown(random, ages = {}, players = 4, plan = PLAN, level = 'normal') {
-  const ids = allowed(plan, players), age = (id) => ages[id] ?? 0;
+export function drawRundown(random, ages = {}, players = 4, plan = PLAN, level = 'normal', can = () => true) {
+  const ids = allowed(plan, players, can), age = (id) => ages[id] ?? 0;
   const list = (plan.count === 2 && pair(random, ids, age)) || series(random, ids, age, plan.count);
   let clips = 0;
-  const between = () => { if (ids.length === 1) return []; const clip = clips < MOST_CLIPS && random() < 0.5; clips += clip; return clip ? ['clip', 'change'] : ['change']; };
+  const between = () => { if (ids.length === 1) return []; const clip = clips < MOST_CLIPS && random() < 0.5 && can('clip'); clips += clip; return clip ? ['clip', 'change'] : ['change']; };
   return buildRundown(['intro', ...list.flatMap((id, i) => (i ? [...between(), id] : [id])), 'finale'], Math.floor(random() * CLIP_COUNT), players, level);
 }
 export const aged = (ages, rundown) => Object.fromEntries(Object.keys(RUBRICS).filter((id) => RUBRICS[id].slot).map((id) => [id, rundown.some((g) => g.id === id) ? 0 : (ages[id] ?? 0) + 1]));

@@ -47,6 +47,20 @@ test('a guest who joins receives a view with its own id', () => {
   assert.equal(views.length, 0);
 });
 
+test('a join with a profile hands it to game.join as third argument', () => {
+  const game = fakeGame(), seen = [];
+  game.join = (id, name, profile) => { seen.push([id, name, profile]); return true; };
+  const { net } = setup({ game });
+  net.handlers.onMessage('g4', { t: 'join', name: 'Cora', profile: { level: 3, seen: [] } });
+  assert.deepEqual(seen, [['g4', 'Cora', { level: 3, seen: [] }]]);
+});
+
+test('a guest sends its profile with the join', () => {
+  const { net, session } = joinSetup();
+  session.join('Dora', null, { level: 2, seen: ['clip'] });
+  assert.deepEqual(net.sent, [{ msg: { t: 'join', name: 'Dora', profile: { level: 2, seen: ['clip'] } } }]);
+});
+
 test('a refused join answers full', () => {
   const game = fakeGame();
   game.join = () => false;

@@ -18,6 +18,7 @@ import { HOLD, LASTS, PLACES, running } from './weather.js';
 import { atDesk, CALL as DESK_CALL, FAR, LADY, QUESTIONS as RIDDLES } from './contest.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { needs, SMOKE, TASTE } from './cooking.js';
+import { unlocked } from './progress.js';
 import { CALL as MARK_CALL, front, onMark } from './actor.js';
 import { card as standCard, hurt, presenter, WHY } from './standin.js';
 import { openDoors } from './doors.js';
@@ -1655,4 +1656,39 @@ test('Studiogast: Im Stromausfall ruht das Gespräch und der Redebeitrag beginnt
   assert.equal(g.s.speaker, 'host', 'er setzt neu an');
   go(8000);
   assert.equal(g.s.speaker, 'guest');
+});
+
+const rated = (levels, opts = {}) => {
+  const g = createGame(rng(3), opts);
+  levels.forEach((level, i) => g.join('p' + i, 'P' + i, { level, seen: [] }));
+  return g;
+};
+
+test('Komplexität: Vorschlag, Wahl des Hosts und Grenzen', () => {
+  const g = rated([7, 3]);
+  assert.equal(g.s.complexity, 4);
+  g.setComplexity(9); assert.equal(g.s.complexity, 7); // höchstens das Level des Hosts
+  g.setComplexity(2); assert.equal(g.s.complexity, 2);
+  g.setComplexity('x'); assert.equal(g.s.complexity, 2);
+  g.act('p1', 'profile', { level: 6, seen: [] });
+  assert.equal(g.s.players[1].level, 6);
+});
+
+test('ohne Profil ist alles offen, Unsinn aus dem Netz ist Level 1', () => {
+  const g = createGame(rng(1)); g.join('a', 'A');
+  assert.equal(g.s.complexity, 10);
+  assert.equal(g.s.suggestion, null);
+  g.join('b', 'B', null);
+  assert.equal(g.s.players[1].level, 1);
+});
+
+test('auf jedem Level mit 1 bis 8 Leuten entsteht ein Ablauf ohne Gesperrtes', () => {
+  for (let level = 1; level <= 10; level++) for (let n = 1; n <= 8; n++) {
+    const g = rated(Array(n).fill(level));
+    g.setComplexity(level); g.setPlan({ count: 12, off: [], acts: [] }); g.start();
+    for (const seg of g.s.rundown) assert.ok(['intro', 'finale'].includes(seg.id) || unlocked(seg.id, level), `${seg.id} auf Level ${level}`);
+    const seen = new Set();
+    while (g.s.phase === 'running' && g.s.t < 200_000) { g.tick(250); g.s.mishaps.forEach((m) => seen.add(m.type)); if (g.s.stage?.kind === 'guest' && g.s.stage.act) seen.add('act:' + g.s.stage.act); if (g.s.standin) seen.add('standin'); if (g.s.spot) seen.add('spot'); }
+    for (const key of seen) assert.ok(unlocked(key, level), `${key} auf Level ${level}`);
+  }
 });

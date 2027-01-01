@@ -16,8 +16,9 @@ export const onChair = (s) => (s?.stage?.kind === 'guest' && s.stage.seated ? s.
 export function start(ctx, seg) {
   const { s, pick, random } = ctx;
   s.lady = null;
-  if (s.players.length < 3 || ctx.forced === null) { s.lady = { from: seg.from, until: seg.until, talk: s.talks++ }; return; }
-  const [p] = cast(ctx, 1), names = Object.keys(ACTS).filter((a) => !s.plan.acts.includes(a)), fresh = names.filter((a) => a !== s.lastAct);
+  const names = Object.keys(ACTS).filter((a) => (s.acts ? s.acts.includes(a) : !s.plan.acts.includes(a)));
+  if (s.players.length < 3 || ctx.forced === null || !names.length) { s.lady = { from: seg.from, until: seg.until, talk: s.talks++ }; return; }
+  const [p] = cast(ctx, 1), fresh = names.filter((a) => a !== s.lastAct);
   const act = ctx.forced ?? pick(fresh.length ? fresh : names);
   s.lastAct = act;
   s.stage = { kind: 'guest', act, who: p.id, phase: 'call', seated: false, left: Math.round(CALL * ctx.tune.task), total: Math.round(CALL * ctx.tune.task), until: seg.until - CLOSING, speaker: 'host' };
