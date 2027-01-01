@@ -1,6 +1,6 @@
 // Zaubertrick: Der Gast lenkt ab, ein Kollege schmuggelt die Requisite geduckt unter den Tisch. Reine Regeln.
 import { distance, UNDER } from './layout.js';
-import { PROPS } from './mishaps.js';
+import { PROPS, steps } from './mishaps.js';
 import { back, isProp, nameOf, take } from './carry.js';
 import { inShot } from './spot.js';
 
@@ -13,8 +13,8 @@ function announce(ctx) {
 const rest = (st) => Object.assign(st, { step: 'pause', left: PAUSE, total: PAUSE, hidden: false });
 
 export function start(ctx) {
-  const { s, shuffle, random } = ctx, count = s.players.length >= 5 ? 3 : 2;
-  Object.assign(s.stage, { count, n: 0, time: Math.round((count === 2 ? 24_000 : 16_000) * (s.difficulty === 'hard' ? 0.85 : 1)), order: shuffle(PROPS.map((x) => x.id)), shown: null, shownUntil: 0 });
+  const { s, shuffle, random } = ctx, fewer = s.players.length <= 4, count = steps(ctx, [2, 3, 4], fewer);
+  Object.assign(s.stage, { count, n: 0, time: Math.round((fewer ? 24_000 : 16_000) * ctx.tune.task), order: shuffle(PROPS.map((x) => x.id)), shown: null, shownUntil: 0 });
   announce(ctx);
   ctx.speak('hostMagic', Math.floor(random() * 3));
 }

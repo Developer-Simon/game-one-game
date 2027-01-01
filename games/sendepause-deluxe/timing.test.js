@@ -190,3 +190,45 @@ test('Stufen: die Sendung ist auf leicht am längsten und auf Primetime am kürz
 test('Stufen: die Texte je Stufe', () => {
   assert.equal(LEVELS.easy.text, 'Viel Zeit, kurze Aufgaben'); assert.equal(LEVELS.normal.text, 'So ist es gedacht'); assert.equal(LEVELS.hard.text, 'Hektisch und gnadenlos');
 });
+
+// Aufgaben nach Stufe: Schritte und Zeit. Wenig Leute bekommen einen Schritt weniger, aber dafür mehr Zeit (fewer)
+const TASK = { easy: 2, normal: 1.3, hard: 0.85 };
+const LEVEL_ORDER = ['easy', 'normal', 'hard'];
+// Rubrik, fewer ab so vielen Leuten, Schritte leicht/normal/schwer, Zeit ohne/mit fewer, kleine und große Crew
+const TABLE = [
+  ['shopping', 2, [2, 3, 4], 17_000, 25_000, 2, 5],
+  ['weather', 2, [2, 3, 4], 16_000, 25_000, 2, 5],
+  ['quiz', 3, [2, 3, 4], 15_000, 21_000, 3, 5],
+  ['magic', 4, [2, 3, 4], 16_000, 24_000, 3, 5],
+];
+// Öffnet eine Aufgabe und liefert ihre Stufe; Gäste im Kreuzverhör und Zaubertrick setzen sich erst
+const open = (kind, n, level) => {
+  const act = ['quiz', 'magic'].includes(kind) ? kind : null;
+  const g = crew(n, 7, level, false, act ? ['guest', 'finale'] : [kind, 'finale'], act, false, null, true);
+  for (let i = 0; i < 3000 && g.s.stage?.kind !== (act ? 'guest' : kind); i++) g.tick(50);
+  for (let i = 0; i < 200 && g.s.stage?.phase === 'call'; i++) { g.move(g.s.stage.who, { ...GUEST_OUT, yaw: 0 }); g.act(g.s.stage.who, 'chair'); g.tick(50); }
+  return g.s.stage;
+};
+test('Stufen Aufgaben: der Koch mit vier Leuten hat 28 000 / 18 200 / 11 900 ms und 3 / 4 / 5 Schritte', () => {
+  const cook = (level) => open('cooking', 4, level);
+  assert.deepEqual(LEVEL_ORDER.map((level) => cook(level).time), [28_000, 18_200, 11_900]);
+  assert.deepEqual(LEVEL_ORDER.map((level) => cook(level).recipe.length), [3, 4, 5]);
+});
+test('Stufen Aufgaben: der Koch mit zwei und fünf Leuten hat 14 000 und 11 000 ms Grundzeit', () => {
+  for (const level of LEVEL_ORDER) {
+    assert.equal(open('cooking', 2, level).time, Math.round(14_000 * TASK[level]), `zwei ${level}`);
+    assert.equal(open('cooking', 5, level).time, Math.round(11_000 * TASK[level]), `fünf ${level}`);
+  }
+});
+test('Stufen Aufgaben: Teleshopping, Wetter, Kreuzverhör und Zaubertrick nach Tabelle', () => {
+  for (const [kind, fewerMax, [easy, normal, hard], base, fewerBase, small, large] of TABLE) {
+    LEVEL_ORDER.forEach((level, i) => {
+      const steps = [easy, normal, hard][i];
+      for (const n of [small, large]) {
+        const fewer = n <= fewerMax, st = open(kind, n, level), where = `${kind} ${level} ${n} Leute`;
+        assert.equal(st.count, fewer ? Math.max(2, steps - 1) : steps, `Schritte ${where}`);
+        assert.equal(st.total, Math.round((fewer ? fewerBase : base) * TASK[level]), `Zeit ${where}`);
+      }
+    });
+  }
+});

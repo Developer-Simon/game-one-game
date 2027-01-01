@@ -339,7 +339,7 @@ const shop = (n = 3, level = 'normal') => { const g = crew(n, 7, level, false, [
 
 test('Teleshopping: richtiges Produkt, richtiger Preis', () => {
   const g = shop();
-  assert.equal(g.s.stage.count, 3); assert.equal(g.s.stage.total, 17_000);
+  assert.equal(g.s.stage.count, 3); assert.equal(g.s.stage.total, 22_100);
   assert.equal(new Set(g.s.stage.options).size, 3);
   g.act('p1', priceOf(g)); assert.equal(g.s.stage.phase, 'offer', 'erst das Produkt');
   g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.stage.carrier, 'p0');
@@ -369,9 +369,9 @@ test('Teleshopping: Zeit abgelaufen, Anzahl der Angebote, Träger geht', () => {
   g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.players[0].item, g.s.stage.want);
   for (let i = 0; i < 600; i++) { g.tick(50); g.s.rating = 50; }
   assert.ok(g.s.stage.phase === 'offer' && g.s.stage.left < 0 && g.s.players[0].item === g.s.stage.want, 'das Angebot wartet auf den Verkauf, der Träger bleibt');
-  assert.equal(shop(2).s.stage.count, 2); assert.equal(shop(2).s.stage.total, 25_000);
+  assert.equal(shop(2).s.stage.count, 2); assert.equal(shop(2).s.stage.total, 32_500);
   assert.equal(shop(5, 'easy').s.stage.count, 2);
-  assert.equal(shop(5, 'hard').s.stage.total, 13_940);
+  assert.equal(shop(5, 'hard').s.stage.total, 14_450);
   const wants = new Set(), h = shop(), seller = h.s.players[0];
   for (let i = 0; i < 1200 && h.s.stage; i++) {
     const st = h.s.stage;
@@ -656,7 +656,7 @@ test('Studiogast: Verlassen, Publikumsplatz und Ziege machen keinen Ärger', () 
 
 test('Kreuzverhör: Schild holen, hochhalten, vorlesen', () => {
   const { g, st, who, crewmates: [a, b] } = show('quiz');
-  assert.ok(st.count === 3 && st.total === 15_000 && new Set(st.signs).size === 3 && st.signs.includes(st.right));
+  assert.ok(st.count === 3 && st.total === 19_500 && new Set(st.signs).size === 3 && st.signs.includes(st.right));
   const right = st.signs.indexOf(st.right), wrong = (right + 1) % 3, holder = g.s.players.find((p) => p.id === a);
   g.act(who, 'sign' + right); assert.ok(!g.s.players.some((p) => p.item), 'der Gast holt nichts');
   g.act(a, 'sign' + right); assert.equal(holder.item, 'sign:' + st.right);
@@ -667,7 +667,7 @@ test('Kreuzverhör: Schild holen, hochhalten, vorlesen', () => {
   g.act(a, 'sign' + right); r = g.s.rating; g.act(b, 'read', a); assert.equal(st.step, 'ask', 'nur der Gast liest');
   g.act(who, 'read', a); assert.ok(g.s.rating === r + 7 && st.step === 'pause' && holder.item === null);
   const topic = st.topic; pass(g, 1600); assert.ok(st.step === 'ask' && st.n === 2 && st.topic !== topic);
-  pass(g, 15_050, true); assert.ok(st.step === 'ask' && st.left < 0, 'die Antwort bleibt offen, nichts wird abgezogen');
+  pass(g, 19_550, true); assert.ok(st.step === 'ask' && st.left < 0, 'die Antwort bleibt offen, nichts wird abgezogen');
   g.act(who, 'read', 'nix'); g.act(who, 'read', {}); g.act(a, 'sign9');
   pass(g, 20_000, true); assert.ok(st.step === 'ask' && st.phase === 'show' && onChair(g.s) === who);
   g.leave(who); g.tick(50); assert.ok(st.phase === 'done' && onChair(g.s) === null);
@@ -892,7 +892,7 @@ const sky = (n = 4, level = 'normal') => { const g = crew(n, 11, level, false, [
 
 test('Wetter: beide Effekte zugleich, dann der nächste Ort', () => {
   const g = sky(), st = g.s.stage, first = st.place;
-  assert.ok(st.count === 3 && st.time === 16_000 && st.map.length === 5 && st.needs.length === 2);
+  assert.ok(st.count === 3 && st.time === 20_800 && st.map.length === 5 && st.needs.length === 2);
   assert.equal(new Set(st.map.map((m) => m.place)).size, 5);
   st.needs = ['sun', 'thunder'];
   g.act('p0', 'sun'); pass(g, HOLD + 200, true); assert.equal(st.phase, 'ask', 'einer allein reicht nicht');
@@ -1059,7 +1059,7 @@ const cookStep = ({ g, st, go, crewmate }) => {
 
 test('Kochen: die Crew bringt, der Koch wirft ein und rührt, am Ende probiert der Moderator', () => {
   const k = kitchen(), { g, st, go } = k;
-  assert.ok(onMark(g.s) === st.who && st.phase === 'step' && st.time === 11_000 && st.recipe.length === 4 && g.s.speaker === 'host'); go(50); assert.equal(g.s.speaker, 'star');
+  assert.ok(onMark(g.s) === st.who && st.phase === 'step' && st.time === 14_300 && st.recipe.length === 4 && g.s.speaker === 'host'); go(50); assert.equal(g.s.speaker, 'star');
   assert.equal(new Set(st.recipe.filter((x) => !x.startsWith('stir'))).size, st.recipe.filter((x) => !x.startsWith('stir')).length, 'keine Zutat doppelt');
   g.move(st.who, { x: 0, z: 0, yaw: 0 }); assert.equal(L.distance(g.s.players.find((p) => p.id === st.who), L.COOK), 0, 'der Koch bleibt am Herd');
   g.act(st.who, propOf('duck')); assert.ok(!g.s.players.some((p) => p.item), 'er holt nichts selbst');
@@ -1093,7 +1093,7 @@ test('Kochen: der Topf wird zu heiß, dann brennt es, und beim Löschen steht da
 });
 
 test('Kochen: zu dritt kommt der fremde Koch, er rührt selbst', () => {
-  const k = kitchen(3), { g, st, go, crewmate } = k; assert.ok(st.chef && !st.who && st.time === 14_000 && st.phase === 'step' && g.s.speaker === 'star');
+  const k = kitchen(3), { g, st, go, crewmate } = k; assert.ok(st.chef && !st.who && st.time === 18_200 && st.phase === 'step' && g.s.speaker === 'star');
   assert.ok(L.distance(L.guestAt(st.chef, g.s.t, L.CHEF_PATH), L.COOK) < 0.5, 'er steht am Herd');
   while (st.phase !== 'taste') { if (!st.alone && st.log.length === 1) { g.move(crewmate.id, NEAR); st.hot = 10; g.act(crewmate.id, 'cool'); assert.equal(st.hot, 0, 'die Crew dreht die Hitze'); } cookStep(k); }
   assert.deepEqual(st.log, [true, true, true, true]); go(TASTE + 100); assert.ok(st.chef.until <= g.s.t);

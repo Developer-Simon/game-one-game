@@ -1,5 +1,5 @@
 // Teleshopping: Die Regie kennt die Beschreibung, der Träger den Preis. Reine Regeln, läuft nur beim Host.
-import { PROPS } from './mishaps.js';
+import { PROPS, steps } from './mishaps.js';
 import * as actor from './actor.js';
 
 const OFFERS = {
@@ -25,8 +25,8 @@ function close({ s }) {
 }
 
 export function start(ctx) {
-  const { s, shuffle } = ctx, count = s.players.length <= 2 || s.difficulty === 'easy' ? 2 : 3;
-  s.stage = { kind: 'shopping', count, n: 0, total: Math.round((count === 2 ? 25_000 : 17_000) * (s.difficulty === 'hard' ? 0.82 : 1)), order: shuffle(PROPS.map((x) => x.id)) };
+  const { s, shuffle } = ctx, fewer = s.players.length <= 2, count = steps(ctx, [2, 3, 4], fewer);
+  s.stage = { kind: 'shopping', count, n: 0, total: Math.round((fewer ? 25_000 : 17_000) * ctx.tune.task), order: shuffle(PROPS.map((x) => x.id)) };
   if (ctx.acting && s.players.length >= 6 && ctx.random() < 0.5) { s.stage.count = 2; actor.call(ctx); } else offer(ctx); // der Aufruf kostet Zeit
 }
 export function tick(ctx, dt, frozen) {

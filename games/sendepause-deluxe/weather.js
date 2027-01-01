@@ -2,6 +2,7 @@
 import { distance } from './layout.js';
 import { inShot } from './spot.js';
 import * as actor from './actor.js';
+import { steps } from './mishaps.js';
 
 export const EFFECTS = { sun: 'Sonne', rain: 'Regen', snow: 'Schnee', wind: 'Wind', thunder: 'Donner' };
 export const TOOLS = [{ id: 'can', name: 'Gießkanne', effect: 'rain' }, { id: 'bucket', name: 'Schnipsel-Eimer', effect: 'snow' }];
@@ -22,10 +23,10 @@ const rest = (st) => Object.assign(st, { phase: 'pause', left: PAUSE, total: PAU
 export const running = (st, t) => Object.keys(st?.on ?? {}).filter((e) => st.on[e] > t);
 
 export function start(ctx) {
-  const { s, shuffle } = ctx, n = s.players.length, count = n <= 2 || s.difficulty === 'easy' ? 2 : 3;
+  const { s, shuffle } = ctx, n = s.players.length, fewer = n <= 2, count = steps(ctx, [2, 3, 4], fewer);
   const needs = n === 1 ? shuffle(SINGLES) : [...shuffle(PAIRS).slice(0, 3), ...shuffle(SINGLES).slice(0, 2)], places = shuffle(PLACES.map((_, i) => i));
   const map = [0, 1, 2, 3, 4].map((i) => ({ place: places[i], needs: needs[i] }));
-  s.stage = { kind: 'weather', count, n: 0, time: Math.round((count === 2 ? 25_000 : 16_000) * (s.difficulty === 'hard' ? 0.85 : 1)), map, order: shuffle([0, 1, 2, 3, 4]) };
+  s.stage = { kind: 'weather', count, n: 0, time: Math.round((fewer ? 25_000 : 16_000) * ctx.tune.task), map, order: shuffle([0, 1, 2, 3, 4]) };
   if (ctx.acting && n >= 6 && ctx.random() < 0.5) { s.stage.count = 2; actor.call(ctx); } else ask(ctx);
 }
 export function tick(ctx, dt, frozen) {

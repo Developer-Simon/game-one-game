@@ -1,13 +1,17 @@
 // Kochen: Die Regie hat das Rezept, das Studio die Zutaten, der Ton hört den Topf, und der Koch weiß nichts. Reine Regeln, läuft nur beim Host.
 import { COOK, distance } from './layout.js';
-import { PROPS } from './mishaps.js';
+import { PROPS, steps } from './mishaps.js';
 import * as actor from './actor.js';
 import { hurt } from './standin.js';
 import { FAR_OFF } from './rundown.js';
 
 export const TASTE = 6500, SMOKE = 3000, HOT = 7000, FEED = 3;
 const PAUSE = 900, ARRIVE = 5500, ALONE = 3500; // so lange läuft der fremde Koch herein und rührt er
-const PLANS = [['prop', 'stir', 'prop', 'stir'], ['prop', 'prop', 'stir', 'prop'], ['stir', 'prop', 'prop', 'stir']];
+const PLANS = {
+  3: [['prop', 'stir', 'prop'], ['stir', 'prop', 'prop']],
+  4: [['prop', 'stir', 'prop', 'stir'], ['prop', 'prop', 'stir', 'prop'], ['stir', 'prop', 'prop', 'stir']],
+  5: [['prop', 'stir', 'prop', 'stir', 'prop'], ['stir', 'prop', 'prop', 'stir', 'prop']],
+};
 const STIRS = ['Links herum rühren', 'Rechts herum rühren'];
 const isProp = (item) => PROPS.some((x) => x.id === item);
 const nameOf = (what) => PROPS.find((x) => x.id === what)?.name ?? STIRS[what.at(-1)];
@@ -17,10 +21,10 @@ export const needs = (st) => st.recipe[st.log.length];
 
 export function start(ctx) {
   const { s, pick, shuffle, random } = ctx, n = s.players.length, stock = shuffle(PROPS.map((x) => x.id));
-  const recipe = pick(PLANS).map((what) => (what === 'prop' ? stock.pop() : `stir${Math.floor(random() * 2)}`));
+  const recipe = pick(PLANS[steps(ctx, [3, 4, 5])]).map((what) => (what === 'prop' ? stock.pop() : `stir${Math.floor(random() * 2)}`));
   s.stage = {
     kind: 'cooking', recipe, log: [], spot: COOK, who: null, marked: false, chef: null, hostStays: true, speaker: 'host', until: ctx.segment.until,
-    time: Math.round((n === 1 ? 20_000 : n <= 4 ? 14_000 : 11_000) * (s.difficulty === 'hard' ? 0.85 : 1)), hot: 0, calm: 9000 + random() * 4000,
+    time: Math.round((n === 1 ? 20_000 : n <= 4 ? 14_000 : 11_000) * ctx.tune.task), hot: 0, calm: 9000 + random() * 4000,
   };
   if (n >= 4) actor.call(ctx); else hire(ctx);
 }

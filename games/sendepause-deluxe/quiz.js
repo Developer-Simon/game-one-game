@@ -1,5 +1,6 @@
 // Kreuzverhör: Der Gast kennt die Frage, die Regie den Steckbrief, das Studio hat die Schilder. Reine Regeln.
 import { distance, roomOf } from './layout.js';
+import { steps } from './mishaps.js';
 
 export const TOPICS = ['Haustier', 'Vorstrafe', 'Angst vor', 'Leibspeise', 'Hobby', 'Geheimnis'];
 // Je Thema drei Fragen, dieselbe Reihenfolge wie hostQuiz in speech/lines.json
@@ -33,8 +34,8 @@ function ask(ctx) {
 const rest = ({ s }) => { drop(s); Object.assign(s.stage, { step: 'pause', left: PAUSE, total: PAUSE, speaker: 'host' }); };
 
 export function start(ctx) {
-  const { s, shuffle, random } = ctx, count = s.players.length <= 3 || s.difficulty === 'easy' ? 2 : 3;
-  Object.assign(s.stage, { count, n: 0, time: Math.round((count === 2 ? 21_000 : 15_000) * (s.difficulty === 'hard' ? 0.85 : 1)), role: Math.floor(random() * ROLES.length), order: shuffle([0, 1, 2, 3, 4, 5]) });
+  const { s, shuffle, random } = ctx, fewer = s.players.length <= 3, count = steps(ctx, [2, 3, 4], fewer);
+  Object.assign(s.stage, { count, n: 0, time: Math.round((fewer ? 21_000 : 15_000) * ctx.tune.task), role: Math.floor(random() * ROLES.length), order: shuffle([0, 1, 2, 3, 4, 5]) });
   ask(ctx);
 }
 export function tick(ctx, dt) {
