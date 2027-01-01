@@ -1,6 +1,6 @@
 // Umbau zwischen den beiden wechselnden Rubriken: alte Kulisse ins Lager, neue auf die Bühne. Reine Regeln, läuft nur beim Host.
 import { DEPOT, distance, hitsSolid, SET_SPOT } from './layout.js';
-import { RUBRICS } from './rundown.js';
+import { RUBRICS, SPAN } from './rundown.js';
 import { offAir } from './clip.js';
 import { inShot } from './spot.js';
 import { curtainBox } from './curtain.js';
@@ -21,8 +21,10 @@ export const heldBy = (s, id) => s.sets?.find((k) => k.holders.some((h) => h.id 
 const goalOf = (c, id) => (id === c.next ? SET_SPOT : DEPOT[id]);
 const ready = ({ sets, change: c }) => sets.every((k) => k.at === (k.id === c.next ? 'stage' : 'depot'));
 
-function start({ s }, a, b, seg) {
-  s.change = { n: seg.n, phase: 'on', old: RUBRICS[a.id].set ?? null, next: RUBRICS[b.id].set ?? null, total: seg.until - a.until, left: seg.until - a.until, quick: (seg.until - a.until) * 2 / 3, seen: false };
+function start({ s, tune }, a, b, seg) {
+  // Die Länge im Ablauf ist nur eine Schätzung (SPAN). Die Zeit für die Crew richtet sich nach der Stufe wie bei jeder Aufgabe
+  const total = Math.round((seg.until - a.until) / SPAN[s.difficulty] * tune.task);
+  s.change = { n: seg.n, phase: 'on', old: RUBRICS[a.id].set ?? null, next: RUBRICS[b.id].set ?? null, total, left: total, quick: total * 2 / 3, seen: false };
 }
 function roll(s, k, dt) {
   const at = (h) => { const p = s.players.find((q) => q.id === h.id); return p && { x: p.x + h.dx, z: p.z + h.dz }; };

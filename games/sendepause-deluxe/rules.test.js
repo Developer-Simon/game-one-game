@@ -863,7 +863,7 @@ test('Umbau: zu langsam wartet die Crew, die Zeit läuft über, nichts räumt si
   g.tick(50);
   assert.equal(g.s.stage.kind, 'shopping');
   const d = rebuild(3, ['cooking', 'clip', 'change', 'guest', 'finale']);
-  assert.ok(d.g.s.stage.kind === 'clip' && d.c.phase === 'on' && d.c.next === null && d.c.total === 30_000);
+  assert.ok(d.g.s.stage.kind === 'clip' && d.c.phase === 'on' && d.c.next === null && d.c.total === 39_000);
   Object.assign(d.set('kitchen'), { ...L.DEPOT.kitchen, at: 'depot' }); d.g.tick(50);
   assert.equal(d.c.phase, 'done');
   const change = d.g.s.rundown.find((x) => x.id === 'change'); assert.equal(change.until, change.from, 'entfällt ganz');
