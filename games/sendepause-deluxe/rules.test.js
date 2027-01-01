@@ -23,6 +23,7 @@ import { openDoors } from './doors.js';
 import { callOf } from './juggle.js';
 import { ANSWERS, answerOf, card as outCard, doorOpen, PEOPLE, QUESTIONS as STREET_QUESTIONS, wanted } from './outside.js';
 import * as sandbox from './sandbox.js';
+import { overdue } from './overtime.js';
 import { createRig } from './rig.js';
 import { createProgress, PARTS } from './loading.js';
 import { stageOf } from './stages.js';
@@ -1440,6 +1441,7 @@ test('Testraum: Ohne Zeitdruck wartet jede Szene minutenlang, und nichts wird ab
     const kind = g.s.stage?.kind, who = JSON.stringify(g.s.stage?.who), step = g.s.stage?.phase;
     go(120);
     assert.equal(g.s.phase, 'running', scene.id);
+    if (scene.id !== 'adbreak') assert.deepEqual(overdue(g.s), [], scene.id);
     if (scene.group === 'Studiogast') assert.equal(g.s.stage.phase, 'call', scene.id);
     if (['quiz', 'cooking', 'reporter', 'camera4'].includes(scene.id)) assert.deepEqual([g.s.stage.kind, JSON.stringify(g.s.stage.who), g.s.stage.phase], [kind, who, step], scene.id);
     if (scene.id === 'standin') assert.equal(g.s.standin.phase, 'call');
@@ -1457,6 +1459,23 @@ test('Testraum: In der Regie machen die Kollegen draußen das Interview allein',
   g.act(sandbox.ME, 'cut3');
   go(54);
   assert.ok(g.s.stage.log.length >= 3 && g.s.stage.log.every(Boolean), JSON.stringify(g.s.stage.log));
+});
+
+test('Testraum: Notfall-Werbepause startet sofort, die Kollegen sind nach drei Sekunden bereit, man selbst nicht', () => {
+  const { g, go } = testRoom('adbreak');
+  assert.equal(g.s.stage.left, -6000, 'überzogen ab Start');
+  g.act(sandbox.ME, 'adbreak'); assert.ok(g.s.ad, 'der Knopf geht sofort');
+  go(2.9); assert.deepEqual(g.s.ad.ready, [], 'noch keine Daumen');
+  go(0.2); assert.deepEqual(g.s.ad.ready, sandbox.MATES.slice(0, 3), 'Kollegen, nicht man selbst');
+  go(2); assert.equal(g.s.ad.phase, 'on', 'nach der Ankündigung');
+  g.act(sandbox.ME, 'emote', 1); assert.equal(g.s.ad.phase, 'count', 'alle bereit, Countdown');
+  go(5.1); assert.equal(g.s.ad, null, 'Werbepause vorbei');
+});
+test('Testraum: Ohne Zeitdruck bleibt die Werbepause offen, bis man selbst Daumen hoch zeigt', () => {
+  const { g, go } = testRoom('adbreak');
+  g.act(sandbox.ME, 'adbreak'); go(60);
+  assert.ok(g.s.ad && g.s.ad.phase === 'on', 'nichts läuft von allein ab');
+  assert.equal(g.s.ad.ready.includes(sandbox.ME), false);
 });
 
 // ---------- Vorlauf ----------

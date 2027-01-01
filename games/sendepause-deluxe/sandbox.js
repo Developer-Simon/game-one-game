@@ -6,16 +6,20 @@ import { ACT_NAMES } from './guest.js';
 import { place } from './change.js';
 import { FIELD } from './cameras.js';
 import * as preshow from './preshow.js';
+import { EMOTES } from '../../core/gestures/emotes.js';
 
 export const MATES = ['Mia', 'Tom', 'Ada', 'Ben', 'Eva', 'Kai', 'Lou'];
 export const ME = 'host';
 const HOLD = 0.4; // so viel Zeit bleibt stehen, damit man den Balken noch sieht
 const FLOWS = ['curse', 'boss']; // diese Pannen leben vom Takt und laufen normal weiter
 const WAITS = ['call', 'find', 'ask', 'offer', 'step', 'show', 'over', 'wait'];
+const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
+const AD_WAIT = 3000; // so lange dauert es, bis die Kollegen in der Werbepause Daumen hoch zeigen
 
 const show = (id, more) => ({ id, name: RUBRICS[id].name, group: 'Rubriken', rubric: id, ...more });
 export const SCENES = [
   { id: 'pre', name: 'Vorlauf', group: 'Rubriken', rubric: 'intro' }, show('cooking'), show('shopping'), show('weather'), show('quiz'), show('clip'), { id: 'change', name: 'Umbau', group: 'Rubriken', rubric: 'change' },
+  { id: 'adbreak', name: 'Notfall-Werbepause', group: 'Rubriken', rubric: 'shopping' },
   ...Object.entries(ACT_NAMES).map(([act, name]) => ({ id: act + 'Act', name, group: 'Studiogast', rubric: 'guest', act })),
   { id: 'reporter', name: 'als Reporter', group: 'Außenreporter', rubric: 'outside', rep: ME, op: 'Mia' },
   { id: 'camera4', name: 'an Kamera 4', group: 'Außenreporter', rubric: 'outside', rep: 'Mia', op: ME },
@@ -46,6 +50,7 @@ export function launch(game, scene) {
   if (scene?.id === 'standin') s.leaving = { why: 'mood', at: 0 };
   if (scene?.mishap) game.spawn(scene.mishap);
   if (id === 'outside') { game.tick(1); Object.assign(s.stage, { rep: scene.rep, op: scene.op, who: [scene.rep, scene.op] }); }
+  if (scene?.id === 'adbreak') { game.tick(1); Object.assign(s.stage, { left: -6000 }); } // überzogen, der Knopf am Pult geht sofort
   return scene?.at ? SPOTS[scene.at] : null;
 }
 
@@ -62,7 +67,8 @@ export function hold(s, dt) {
     moveEnd(s, seg.n, dt);
     if (s.change?.phase === 'on') s.change.left += dt;
     const cooks = st?.kind === 'cooking' && (st.alone || st.phase === 'wait'); // der fremde Koch arbeitet selbst
-    if (st && WAITS.includes(st.phase) && (st.step ?? 'ask') === 'ask' && !cooks) wait(st, dt);
+    const overdue = st?.left < 0; // eine überzogene Rubrik bleibt überzogen, der Testraum hält sie nicht an
+    if (st && !overdue && WAITS.includes(st.phase) && (st.step ?? 'ask') === 'ask' && !cooks) wait(st, dt);
     if (st?.distract > s.t) st.distract += dt;
   }
   if (s.standin && ['call', 'play'].includes(s.standin.phase) && !(s.standin.gap > 0)) wait(s.standin, dt);
@@ -76,8 +82,13 @@ export function hold(s, dt) {
 
 // Kollegen, die man gerade nicht selbst spielt, helfen auf der Straße mit
 let find = null, turned = 0;
+let breakAt = null; // seit wann die laufende Werbepause steht
 export function help(game, me) {
   const { s } = game, st = s.stage;
+  if (s.ad) { // in der Pause zeigen die Kollegen nach drei Sekunden Daumen hoch, wer noch nicht bereit ist
+    if (breakAt?.ad !== s.ad) breakAt = { ad: s.ad, t: s.t };
+    if (s.t - breakAt.t >= AD_WAIT) s.players.filter((p) => p.id !== me && !s.ad.ready.includes(p.id)).forEach((p) => game.act(p.id, 'emote', THUMBS));
+  }
   if (s.pre) { // nach dem Einlass stehen sie auf ihren Plätzen und sind bereit
     if (s.pre.at > 6000) s.players.filter((p) => p.id !== me).forEach((p, i) => { if (s.pre.ready.includes(p.id)) return; const at = HOMES[i] ?? SPOTS.aside; game.move(p.id, { ...at, x: at.x + Math.max(0, i - 2) * 0.8 }); game.act(p.id, 'emote', 1); });
     return;
