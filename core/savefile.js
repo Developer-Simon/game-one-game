@@ -4,7 +4,7 @@ import { parseCharacter } from './character.js';
 
 export const MAX_FILE = 64 * 1024;
 export const KEYS = ['name', 'character', 'sendepause-deluxe-progress'];
-const TYPE = 'spielekiste-save', VERSION = 1;
+const TYPE = 'game-one-game-spielstand', VERSION = 1;
 const OK = { name: (s) => s.length <= 20, character: (s) => 'look' in parseCharacter(s) };
 
 const pick = (read) => Object.fromEntries(KEYS.flatMap((key) => {

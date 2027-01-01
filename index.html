@@ -109,7 +109,7 @@ function meldung(text) { $('meldung').textContent = text; }
 // Lädt die Sicherungsdatei der ganzen Kiste und merkt sich den Zeitpunkt
 function sichern() {
   const url = URL.createObjectURL(new Blob([pack()], { type: 'application/json' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: 'spielekiste-spielstand.json' });
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'game-one-game-spielstand.json' });
   document.body.append(a);
   a.click();
   a.remove();

@@ -22,12 +22,12 @@ test('broken, foreign and empty files are refused', () => {
 });
 
 test('a bad character or name is dropped', () => {
-  const text = JSON.stringify({ type: 'spielekiste-save', version: 1, data: { name: 'x'.repeat(50), character: 'nope', 'sendepause-deluxe-progress': 'p' } });
+  const text = JSON.stringify({ type: 'game-one-game-spielstand', version: 1, data: { name: 'x'.repeat(50), character: 'nope', 'sendepause-deluxe-progress': 'p' } });
   assert.deepEqual(unpack(text).data, { 'sendepause-deluxe-progress': 'p' });
 });
 
 test('storage that throws', () => {
   const broken = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
-  assert.equal(JSON.parse(pack(broken)).type, 'spielekiste-save');
+  assert.equal(JSON.parse(pack(broken)).type, 'game-one-game-spielstand');
   assert.equal(apply(full, broken), false);
 });

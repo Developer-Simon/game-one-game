@@ -5,7 +5,7 @@ import { pack } from '../../core/savefile.js';
 // Lädt die Sicherungsdatei der ganzen Kiste und merkt sich den Zeitpunkt für die Startseite
 function saveBackup(doc, storage) {
   const url = URL.createObjectURL(new Blob([pack(storage)], { type: 'application/json' }));
-  const a = Object.assign(doc.createElement('a'), { href: url, download: 'spielekiste-spielstand.json' });
+  const a = Object.assign(doc.createElement('a'), { href: url, download: 'game-one-game-spielstand.json' });
   doc.body.append(a);
   a.click();
   a.remove();
