@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test \"games/**/*.test.js\" \"core/**/*.test.js\" \"tools/**/*.test.js\"",
+    "test": "node --test \"games/**/*.test.js\" \"core/**/*.test.js\" \"tools/**/*.test.js\" \"character/**/*.test.js\"",
     "start": "python3 -m http.server 8080 --bind 127.0.0.1",
     "soundlab": "node games/sendepause-deluxe/soundlab/server.mjs"
   }

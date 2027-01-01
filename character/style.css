@@ -1,0 +1,64 @@
+/* The character editor: the figure fills the window, the parts sit in a glass panel beside it (below it up to 900 px) */
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+#view:active { cursor: grabbing; }
+#view:focus-visible { outline: 3px solid #7cc4ff; outline-offset: -3px; }
+
+#panel { position: fixed; top: 1rem; right: 1rem; bottom: 1rem; width: min(26rem, 42vw); overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem 1.25rem 1.5rem; border-radius: 1.75rem; animation: materialize .4s var(--settle); }
+#panel h1 { font-size: 1.75rem; line-height: 1.1; letter-spacing: -.02em; font-weight: 750; }
+#panel .note { font-size: .875rem; color: var(--soft); }
+#message:empty { display: none; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.top a.back { margin: 0 -.5rem 0 0; }
+
+/* Tabs: a segmented control like the voice buttons */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; margin-top: 1rem; padding: .25rem; border-radius: 1rem; background: rgba(0, 0, 0, .32); }
+.tabs button { padding: .65rem .3rem; border-radius: .8rem; background: transparent; font-size: .9375rem; }
+.tabs button[aria-selected=true] { background: rgba(255, 255, 255, .92); color: #15161d; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+
+/* Parts: one fieldset per feature */
+.parts { display: grid; gap: 1.1rem; margin-top: 1.1rem; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0; margin-bottom: .5rem; font-size: .875rem; font-weight: 600; color: var(--soft); }
+.chosen { margin-left: .35rem; font-weight: 500; color: #fff; }
+.options { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Swatches: 44 px hit areas, the colour sits in the middle */
+.swatch { position: relative; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; cursor: pointer; }
+.swatch span { width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); transition: transform .3s var(--settle), box-shadow .2s; }
+.swatch:hover span { transform: scale(1.06); }
+.swatch:active span { transform: scale(.92); transition-duration: .08s; }
+.swatch:has(input:checked) span { box-shadow: 0 0 0 3px #15161d, 0 0 0 5px #fff; }
+.swatch:has(input:focus-visible) span { outline: 3px solid #7cc4ff; outline-offset: 3px; }
+
+/* Chips: the other options, as text */
+.chip { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem .9rem; border-radius: .9rem; background: rgba(255, 255, 255, .14); font-size: .9375rem; font-weight: 600; cursor: pointer; transition: transform .3s var(--settle), background .2s; }
+.chip:hover { background: rgba(255, 255, 255, .22); }
+.chip:active { transform: scale(.97); transition-duration: .08s; }
+.chip:has(input:checked) { background: rgba(255, 255, 255, .92); color: #15161d; }
+.chip:has(input:focus-visible) { outline: 3px solid #7cc4ff; outline-offset: 2px; }
+.chip svg { flex: none; width: 1.85rem; height: 1.85rem; margin: -.3rem .4rem -.3rem -.25rem; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.chip svg .solid { fill: currentColor; stroke: none; }
+.chip.wide { flex: 1 1 100%; justify-content: center; }
+.options > .note { flex: 1 1 100%; margin-top: -.1rem; }
+
+/* Radio inputs stay in the tab order but are not drawn */
+.swatch input, .chip input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
+.actions button { flex: 0 1 auto; display: inline-flex; align-items: center; gap: .45rem; }
+.actions svg { flex: none; width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+#lobbyEmotes { margin-top: 1rem; }
+
+/* Confirmation */
+#confirm { width: min(24rem, calc(100vw - 2rem)); padding: 1.5rem; border-radius: 1.5rem; color: #fff; border: 0; --glass: rgba(24, 26, 38, .9); }
+#confirm::backdrop { background: rgba(5, 6, 12, .55); }
+#confirm h2 { margin-bottom: 1rem; font-size: 1.3rem; line-height: 1.2; }
+#confirm .actions { justify-content: flex-end; margin-top: 0; }
+#confirm .primary { width: auto; }
+
+/* Narrow screens: the figure above, the panel below with its own scrolling */
+@media (max-width: 900px) {
+  #panel { top: auto; left: .75rem; right: .75rem; bottom: .75rem; width: auto; height: 52vh; height: 52dvh; }
+}

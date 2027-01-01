@@ -42,7 +42,6 @@
 .paper .levels button[aria-pressed=true] { background: #1d1a14; color: #fff; }
 
 h1 em { display: block; font-style: normal; font-size: .5em; letter-spacing: 0; color: #ffc861; }
-.back { display: inline-block; color: var(--soft); font-size: .9375rem; }
 
 /* ---------- Ladebildschirm: ein Testbild ---------- */
 #loading { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 1.25rem; transition: opacity .45s;
@@ -53,6 +52,9 @@ h1 em { display: block; font-style: normal; font-size: .5em; letter-spacing: 0; 
 #loading .card { width: min(30rem, 100%); padding: 2rem; text-align: center; background: #07080d; }
 #loading .card > * + * { margin-top: 1rem; }
 #loading .bar { height: .5rem; }
+#reloadHint { font-size: .875rem; color: var(--soft); animation: hint .3s ease-out; }
+#reloadHint kbd { margin: 0; }
+@keyframes hint { from { opacity: 0; } }
 #loadBar { background: var(--accent); transform: scaleX(0); transition: transform .3s var(--settle); }
 #loadText { color: var(--soft); min-height: 1.45em; }
 
@@ -106,5 +108,4 @@ h1 em { display: block; font-style: normal; font-size: .5em; letter-spacing: 0; 
 #scenes { display: grid; gap: .8rem; }
 #scenes > div > div { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
 #scenes button { padding: .5rem .8rem; border-radius: .7rem; font-size: .9375rem; }
-#home .back { display: block; }
 

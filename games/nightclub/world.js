@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createStage } from '../../core/stage.js';
 import { createAvatars } from '../../core/avatars.js';
+import { createLooks } from '../../core/looks.js';
 import { createHands } from '../../core/hands.js';
 import { mat, mesh, rbox } from '../../core/figure.js';
 import { groupSpot } from '../../core/lobby.js';
@@ -9,7 +10,7 @@ import { BAR, FLOOR, ROOM } from './layout.js';
 
 const COLORS = ['#ff3d8b', '#2fd4ff', '#b388ff'];
 
-export function createWorld(canvas) {
+export function createWorld(canvas, { looks = createLooks() } = {}) {
   const stage = createStage(canvas);
   const { scene, camera, resize } = stage;
   let time = 0, playerFov = 62;
@@ -48,7 +49,7 @@ export function createWorld(canvas) {
     return light;
   });
 
-  const avatars = createAvatars(scene, { clock: () => time });
+  const avatars = createAvatars(scene, { clock: () => time, looks });
   const hands = createHands(camera);
 
   return {
@@ -78,7 +79,7 @@ export function createWorld(canvas) {
         camera.lookAt(wide ? 2.25 : 0.35, 1.15, 0.5);
       }
       const mineGesture = mine && avatars.current(myId);
-      hands.update(mine ? { ...mine.look, item: null, offer: false, goat: false, target, hold: false, gesture: mineGesture ? mineGesture.kind : null, cues: mineGesture?.def.cues, k: mineGesture?.k ?? 0, speed: me.speed, stride: me.stride } : null, dt);
+      hands.update(mine ? { ...looks.of(mine), item: null, offer: false, goat: false, target, hold: false, gesture: mineGesture ? mineGesture.kind : null, cues: mineGesture?.def.cues, k: mineGesture?.k ?? 0, speed: me.speed, stride: me.stride } : null, dt);
       stage.setFov(mine ? playerFov : 50);
       stage.render(dt);
     },

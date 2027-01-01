@@ -6,6 +6,7 @@ import { EMOTES } from './gestures/emotes.js';
 import { BOARD } from './soundboard/board.js';
 import { MOUTH_RATE } from './soundboard/memes.js';
 import { board, font } from './textures.js';
+import { createLooks } from './looks.js';
 
 export const damp = (from, to, speed, dt) => from + (to - from) * (1 - Math.exp(-speed * dt));
 export const turn = (from, to, speed, dt) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * (1 - Math.exp(-speed * dt));
@@ -54,7 +55,7 @@ const iconTexture = (icon) => {
 };
 
 // clock() is the game's animation time in seconds. onCreate(figure, player) adds what the game wants on every figure.
-export function createAvatars(scene, { clock, onCreate } = {}) {
+export function createAvatars(scene, { clock, onCreate, looks = createLooks() } = {}) {
   const avatars = new Map();
   const gestures = new Map(); // player id -> { kind, at, def }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -80,7 +81,7 @@ export function createAvatars(scene, { clock, onCreate } = {}) {
         seen.add(p.id);
         let a = avatars.get(p.id);
         if (!a) {
-          a = person({ ...p.look, headset: p.color });
+          a = person({ ...looks.of(p), headset: p.color });
           onCreate?.(a, p);
           a.add(nameTag(p.name, p.color));
           const icon = a.userData.icon = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, fog: false }));

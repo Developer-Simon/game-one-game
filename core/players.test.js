@@ -24,6 +24,11 @@ test('a blank name becomes the fallback and long names are cut to 20', () => {
   assert.equal(join(players, 3, 'x'.repeat(30)).name, 'x'.repeat(20));
 });
 
+test('a player has no look; looks travel by message', () => {
+  const p = join([], 1, 'P');
+  assert.equal('look' in p, false);
+});
+
 test('high five needs both', () => {
   const setup = () => {
     const s = { t: 0, players: [], social: [] };

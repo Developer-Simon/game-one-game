@@ -5,6 +5,7 @@ import { COLORS, PROPS } from './mishaps.js';
 import { segmentAt } from './rundown.js';
 import { HAIRS, life, mat, mesh, person, rbox, reach, settle, sit, SKINS, walk } from '../../core/figure.js';
 import { createAvatars, damp, moveModel, turn } from '../../core/avatars.js';
+import { createLooks } from '../../core/looks.js';
 import { goat as makeGoat, item } from './props.js';
 import { board, font } from '../../core/textures.js';
 import { createStage } from '../../core/stage.js';
@@ -38,7 +39,7 @@ const glow = (color, strength = 1.6) => new THREE.MeshBasicMaterial({ color: new
 const HEAT = -0.55; // Hitzeregler, gemessen von der Mitte des Herds
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-export function createWorld(canvas) {
+export function createWorld(canvas, { looks = createLooks() } = {}) {
   const studio = createStage(canvas);
   const { renderer, scene, camera, resize } = studio;
   let playerFov = 62;
@@ -626,6 +627,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
   // ---------- Mitspieler ----------
   const avatars = createAvatars(scene, {
     clock: () => time,
+    looks,
     onCreate(a) { grounded(a); a.userData.hold = makeHand(a, 0.17, 1.02, 0.44); },
   });
 
@@ -1052,7 +1054,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       else { camera.position.set(3.6 + sway * 0.5, 1.75, -1.1); camera.lookAt(wide ? 3.3 : 5, 1.5, -5.4); }
     }
     const mine = me && !me.lobby && running ? v.players.find((p) => p.id === me.id) : null, my = mine && avatars.current(me.id);
-    myHands.update(mine ? { ...mine.look, item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my ? my.kind : null, cues: my?.def.cues, k: my?.k ?? 0, speed: me.speed, stride: me.stride } : null, dt);
+    myHands.update(mine ? { ...looks.of(mine), item: mine.item === 'cam' ? null : mine.item, offer: mine.item === 'mic' && stageNow?.mic === 'passer', goat: !!holder && holder === me.id, target: me.target, hold: me.holding, gesture: my ? my.kind : null, cues: my?.def.cues, k: my?.k ?? 0, speed: me.speed, stride: me.stride } : null, dt);
     if (my?.kind === 'bow' && my.k < 1.8 && !reduced.matches) { const b = Math.sin(my.k / 1.8 * Math.PI); camera.rotation.x -= b * 0.6; camera.position.y -= b * 0.18; } // der Kopf geht mit
     const menu = !me || me.lobby, fov = menu ? 50 : playerFov;
     studio.setFov(fov);

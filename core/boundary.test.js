@@ -29,3 +29,15 @@ test('core never imports from a game', async () => {
   }
   assert.deepEqual(offenders, []);
 });
+
+test('core never imports from the character editor', async () => {
+  const offenders = [];
+  // import/from/import() with a relative path into the character/ folder; URL strings are allowed
+  const pattern = /\b(?:from|import)\s*\(?\s*['"]\.{1,2}\/(?:[^'"\n]*\/)?character\/[^'"\n]*['"]/;
+  for (const file of await sources(here)) {
+    if (file === self) continue;
+    const text = await readFile(file, 'utf8');
+    if (pattern.test(text)) offenders.push(path.relative(here, file));
+  }
+  assert.deepEqual(offenders, []);
+});

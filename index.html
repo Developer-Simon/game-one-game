@@ -16,7 +16,20 @@ if (/^#[a-z2-9]{8}$/.test(location.hash)) location.replace('games/sendepause/' +
 body { min-height: 100vh; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 3rem) 3rem; background: #f4b942 radial-gradient(circle at 50% -10%, #ffdf8a, transparent 60%); }
 header, .kiste, footer { max-width: 68rem; margin-inline: auto; }
 h1 { font-size: clamp(2.8rem, 9vw, 5.5rem); font-weight: 900; line-height: .95; letter-spacing: -.045em; }
-header p { margin: .9rem 0 2.2rem; font-size: 1.2rem; max-width: 34rem; }
+header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1.25rem 2rem; margin-bottom: 2.2rem; }
+header p { margin-top: .9rem; font-size: 1.2rem; max-width: 34rem; }
+/* The own figure: a card of the same paper as the games, lying next to the title */
+.figur { position: relative; display: flex; align-items: center; gap: 1rem; max-width: 24rem; padding: .8rem 1.1rem .8rem .8rem; border-radius: 1rem; background: var(--papier); box-shadow: 0 .4rem 0 #d9c49b, 0 .8rem 1.4rem rgba(40, 15, 0, .3); transition: transform .25s cubic-bezier(.23, 1, .32, 1); }
+.figur .bild { flex: none; width: 7.5rem; height: 7.5rem; border-radius: .7rem; overflow: hidden; background: radial-gradient(circle at 50% 30%, #5a3a86, #1c1230 75%); }
+.figur canvas { display: block; width: 100%; height: 100%; opacity: 0; transform: scale(.96); transition: opacity .25s ease-out, transform .25s cubic-bezier(.23, 1, .32, 1); }
+.figur canvas.ready { opacity: 1; transform: none; }
+.figur h2 { font-size: 1.25rem; }
+header .figur p { margin: .25rem 0 .6rem; font-size: .9rem; line-height: 1.35; }
+.figur a { display: inline-block; padding: .45rem .9rem; border-radius: .6rem; background: var(--dunkel); color: #fff; font-size: .9rem; font-weight: 700; text-decoration: none; }
+.figur a::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.figur:active { transform: scale(.98); transition-duration: .1s; }
+@media (hover: hover) and (pointer: fine) { .figur:hover:not(:active) { transform: translateY(-.35rem); } .figur:hover a { background: #56300f; } }
+@media (max-width: 46rem) { header { grid-template-columns: minmax(0, 1fr); } .figur .bild { width: 6rem; height: 6rem; } }
 .kiste { padding: clamp(1rem, 2.5vw, 1.75rem); border-radius: 1.5rem; background: var(--holz) repeating-linear-gradient(0deg, transparent 0 5.8rem, rgba(60, 30, 10, .45) 5.8rem 6rem); border: .7rem solid var(--dunkel); box-shadow: inset 0 1.2rem 2.5rem rgba(50, 20, 0, .5), 0 1.4rem 0 -.3rem rgba(110, 63, 32, .35); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: clamp(1rem, 2.5vw, 1.75rem); }
 article { position: relative; display: flex; flex-direction: column; border-radius: 1rem; background: var(--papier); overflow: hidden; box-shadow: 0 .5rem 0 #d9c49b, 0 1rem 1.6rem rgba(40, 15, 0, .45); transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
 article:hover, article:focus-within { transform: translateY(-.6rem); }
@@ -30,13 +43,33 @@ a.los:hover { background: #a81733; }
 a:focus-visible { outline: 4px solid #1452c8; outline-offset: 3px; }
 footer { margin-top: 2.6rem; font-size: .95rem; }
 footer a { color: inherit; }
-@media (prefers-reduced-motion: reduce) { article { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  article, .figur { transition: none; }
+  .figur canvas { transform: none; transition: opacity .2s ease; }
+  .figur:hover:not(:active), .figur:active { transform: none; }
+}
 </style>
+<script type="importmap">{ "imports": { "three": "./core/vendor/three/three.module.js", "three/addons/": "./core/vendor/three/" } }</script>
+<script type="module">
+import { createPortrait } from './character/portrait.js';
+const card = document.querySelector('.figur');
+try { createPortrait(card.querySelector('canvas'), card); } catch { card.querySelector('.bild').hidden = true; }
+</script>
 </head>
 <body>
 <header>
-  <h1>Spielekiste</h1>
-  <p>Kleine Koop-Spiele für den Browser. Such dir eins aus, erstelle einen Raum und schick den Link herum.</p>
+  <div>
+    <h1>Spielekiste</h1>
+    <p>Kleine Koop-Spiele für den Browser. Such dir eins aus, erstelle einen Raum und schick den Link herum.</p>
+  </div>
+  <aside class="figur">
+    <div class="bild"><canvas aria-hidden="true"></canvas></div>
+    <div>
+      <h2>Meine Figur</h2>
+      <p>Dein Auftritt in Sendepause Deluxe und im Nachtclub.</p>
+      <a href="character/">Figur anpassen</a>
+    </div>
+  </aside>
 </header>
 <main class="kiste">
   <article>

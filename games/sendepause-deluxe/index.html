@@ -43,6 +43,7 @@
     <p id="loadText">Kabel werden entwirrt …</p>
     <div id="loadState" class="bar" role="progressbar" aria-label="Das Spiel lädt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="loadBar"></i></div>
     <button id="skip" type="button" hidden>Nicht länger warten</button>
+    <p id="reloadHint" hidden>Klappt etwas nicht? <kbd>Strg</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> lädt die Seite ganz neu und behebt den Fehler oft.</p>
   </div>
 </div>
 
@@ -55,8 +56,9 @@
       <input id="name" maxlength="20" required autocomplete="nickname">
       <button id="go" class="primary">Raum erstellen</button>
     </form>
+    <a id="toEditor" class="action" data-icon="figure" href="../../character/">Figur anpassen</a>
     <p id="message" role="status"></p>
-    <a id="toSandbox" class="back" href="?sandbox" hidden>Testraum: Szenen allein und ohne Zeitdruck ausprobieren</a>
+    <a id="toSandbox" class="action" data-icon="stage" href="?sandbox" hidden>Testraum: Szenen allein und ohne Zeitdruck ausprobieren</a>
     <a class="back" href="../../">Zurück zur Spielekiste</a>
   </section>
 

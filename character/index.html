@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meine Figur</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../core/ui.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "../core/vendor/three/three.module.js", "three/addons/": "../core/vendor/three/" } }</script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Figur drehen"></canvas>
+
+<main id="panel" class="glass">
+  <header class="top">
+    <h1>Meine Figur</h1>
+    <a id="back" class="back" href="../">Zurück</a>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="head" aria-selected="true" aria-controls="tabHead">Kopf</button>
+    <button type="button" role="tab" data-tab="clothes" aria-selected="false" aria-controls="tabClothes">Kleidung</button>
+  </div>
+  <div id="tabHead" class="parts" role="tabpanel"></div>
+  <div id="tabClothes" class="parts" role="tabpanel" hidden></div>
+
+  <div class="actions">
+    <button type="button" id="random"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M9 9h.01M15 15h.01M12 12h.01M15 9h.01M9 15h.01"/></svg>Zufall</button>
+    <button type="button" id="undo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 6 6"/></svg>Rückgängig</button>
+    <button type="button" id="load"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v4h14v-4"/></svg>Laden</button>
+    <button type="button" id="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 15v4h14v-4"/></svg>Sichern</button>
+    <button type="button" id="remove" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>Eigene Figur entfernen</button>
+  </div>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <p id="message" class="note" role="status"></p>
+  <div id="lobbyEmotes" role="group" aria-label="Emotes"></div>
+</main>
+
+<dialog id="confirm" class="glass" aria-labelledby="confirmTitle">
+  <form method="dialog">
+    <h2 id="confirmTitle"></h2>
+    <div class="actions">
+      <button type="submit" value="cancel">Abbrechen</button>
+      <button type="submit" value="ok" id="confirmOk" class="primary">Ersetzen</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

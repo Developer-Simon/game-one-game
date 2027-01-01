@@ -5,9 +5,11 @@ import { allowed, COUNT, minutes, PLAN, RUBRICS, segmentAt, showTime } from './r
 import * as L from './layout.js';
 import { stepBody } from '../../core/movement.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
-import { emoteButtons } from '../../core/lobby.js';
+import { editorLink, emoteButtons } from '../../core/lobby.js';
 import { createRoom, joinRoom } from '../../core/net.js';
 import { hostSession, joinSession, startClock } from '../../core/session.js';
+import { createLooks } from '../../core/looks.js';
+import { loadCharacter } from '../../core/character.js';
 import { createWorld } from './world.js';
 import { CLIPS, offAir, RUN } from './clip.js';
 import * as guestShow from './guest.js';
@@ -65,17 +67,19 @@ const opened = new Promise((open) => {
   });
   $('skip').onclick = open;
 });
-const offerSkip = setTimeout(() => { $('skip').hidden = false; }, 12_000); // bei langsamer Leitung: der Rest lädt im Hintergrund weiter
+const offerSkip = setTimeout(() => { $('skip').hidden = $('reloadHint').hidden = false; }, 12_000); // bei langsamer Leitung: der Rest lädt im Hintergrund weiter
 const breathe = () => new Promise((r) => setTimeout(r, 40)); // lässt den Browser zwischendurch zeichnen
 
 loadSounds();
 await breathe();
+const looks = createLooks();
 let world;
-try { world = createWorld($('view')); } catch (e) {
+try { world = createWorld($('view'), { looks }); } catch (e) {
   $('loadText').textContent = 'Das Studio lässt sich nicht aufbauen. Das Spiel braucht einen aktuellen Browser mit WebGL.';
   broken = true;
   clearTimeout(offerSkip);
   $('skip').hidden = true;
+  $('reloadHint').hidden = false;
   throw e;
 }
 const room = location.hash.slice(1);
@@ -106,6 +110,7 @@ const controls = createControls({
 // ---------- Beitreten ----------
 const setMessage = (text) => { $('message').textContent = text; };
 $('name').value = localStorage.getItem('name') ?? '';
+editorLink($('toEditor'), $('name'));
 $('go').textContent = testing ? 'Testraum öffnen' : room ? 'Der Crew beitreten' : 'Raum erstellen';
 $('toSandbox').hidden = testing || !onLocalhost;
 $('startForm').onsubmit = (ev) => {
@@ -116,9 +121,10 @@ $('startForm').onsubmit = (ev) => {
   $('go').disabled = true;
   unlock();
   setMessage('Verbinde …');
-  if (guest) guest.join(name);
-  else if (room && !testing) joinGame(name);
-  else hostGame(name);
+  const look = loadCharacter();
+  if (guest) guest.join(name, look);
+  else if (room && !testing) joinGame(name, look);
+  else hostGame(name, look);
 };
 const ERRORS = {
   'peer-unavailable': 'Diesen Raum gibt es nicht (mehr).',
@@ -130,13 +136,15 @@ const onError = (type) => {
   $('go').disabled = false;
 };
 
-function hostGame(name) {
+function hostGame(name, look) {
   isHost = true;
   if (testing) return testRoom(name);
   const game = createGame(Math.random, { pre: true });
   game.join('host', name);
   const session = hostSession({
     game,
+    looks,
+    look,
     open: (h) => createRoom(ROOM_PREFIX, h),
     onView: receive,
     onReady: (code) => { $('link').value = `${location.href.split('#')[0]}#${code}`; setMessage(''); session.publish(); },
@@ -161,6 +169,7 @@ function testRoom(name) {
   const game = createGame(Math.random, { events: false, standins: true });
   const crew = Math.max(1, Math.min(8, Math.round(Number(query.get('sandbox'))) || 4)), calm = $('calm');
   let who = sandbox.ME;
+  looks.set(sandbox.ME, loadCharacter());
   game.join(who, name);
   for (const mate of sandbox.MATES.slice(0, crew - 1)) game.join(mate, mate);
   game.setDifficulty('normal');
@@ -205,10 +214,11 @@ function testRoom(name) {
   if (debug) Object.assign(window, { game, go, scenes: sandbox.SCENES, switchRole: (n) => switchRole(n) });
 }
 
-function joinGame(name) {
+function joinGame(name, look) {
   const session = joinSession({
+    looks,
     open: (h) => joinRoom(ROOM_PREFIX, room, h),
-    onReady: (s) => { guest = s; s.join(name); },
+    onReady: (s) => { guest = s; s.join(name, look); },
     onView: (v, id) => { setMessage(''); receive(v, id); },
     onFull: () => { setMessage('Die Sendung läuft schon oder die Crew ist voll. Versuch es nach der Runde noch mal.'); $('go').disabled = false; },
     onLeave: () => { guest = view = null; me.lobby = true; hush(); hushMemes(); soundboard.cancel(); setMusic(null); document.exitPointerLock?.(); $('go').disabled = false; setMessage('Der Host ist weg. Die Sendung ist vorbei.'); showSheets(); },

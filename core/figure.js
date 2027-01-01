@@ -49,12 +49,18 @@ export function bake(group, keep = []) {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(index);
     g.userData.metres = true;
+    g.userData.baked = true;
     const merged = new THREE.Mesh(g, material);
     merged.castShadow = list.some((m) => m.castShadow);
     merged.receiveShadow = list.some((m) => m.receiveShadow);
     group.add(merged);
   }
   return group;
+}
+
+// Frees the merged geometries that bake() made. Cached geometry from geo() and rbox() stays, other figures use it.
+export function release(figure) {
+  figure.traverse((o) => { if (o.isMesh && o.geometry.userData.baked) o.geometry.dispose(); });
 }
 
 // ---------- Hands ----------
@@ -139,7 +145,10 @@ const UPPER = 0.27, LOWER = 0.33; // shoulder to elbow, elbow to palm centre
 
 function hairdo(head, style, color) {
   const m = mat(color, { tex: 'hair', roughness: 0.75 });
-  const cap = mesh(halfBall(0.214, 0.5), m, 0, 0.145, -0.016, head);
+  // shaved sides: a thin cap close to the skin, a shade darker than the hair
+  const shaved = style === 'undercut' || style === 'mohawk';
+  const stubble = shaved ? mat('#' + new THREE.Color(color).multiplyScalar(0.35).getHexString(), { tex: 'hair', roughness: 0.85 }) : m;
+  const cap = mesh(halfBall(shaved ? 0.204 : 0.214, 0.5), stubble, 0, 0.145, -0.016, head);
   cap.rotation.x = -0.42; cap.scale.set(0.97, 1.05, 1);
   const tuft = (r, l, x, y, z, rx, rz) => mesh(capsule(r, l, 8), m, x, y, z, head).rotation.set(rx, 0, rz);
   if (style === 'short') for (let i = 0; i < 6; i++) tuft(0.036, 0.1, -0.11 + i * 0.045, 0.288 - Math.abs(i - 2) * 0.008, 0.112, 1.05, -0.75 + i * 0.05);
@@ -147,9 +156,29 @@ function hairdo(head, style, color) {
   if (style === 'curly') for (let i = 0; i < 26; i++) { const a = i * 2.4, y = 1 - i / 26 * 0.92, r = Math.sqrt(1 - y * y), z = Math.cos(a) * r; if (z > 0.55 && y < 0.65) continue; mesh(ball(0.066), m, Math.sin(a) * r * 0.2, 0.15 + y * 0.2, z * 0.2 - 0.02, head); }
   if (style === 'bun') { mesh(ball(0.085), m, 0, 0.375, -0.1, head); for (const x of [-1, 1]) tuft(0.034, 0.13, x * 0.075, 0.295, 0.14, 0.9, x * 0.95); }
   if (style === 'long') { mesh(rbox(0.36, 0.36, 0.14, 0.07), m, 0, 0.04, -0.13, head); for (const x of [-1, 1]) { tuft(0.045, 0.22, x * 0.185, 0.06, -0.03, 0.05, x * 0.05); tuft(0.036, 0.13, x * 0.08, 0.3, 0.135, 0.95, x * 0.9); } }
+  if (style === 'ponytail') {
+    for (const x of [-1, 1]) tuft(0.034, 0.13, x * 0.075, 0.295, 0.14, 0.9, x * 0.95);
+    mesh(ball(0.05), m, 0, 0.25, -0.215, head);
+    tuft(0.05, 0.13, 0, 0.15, -0.275, 0.25, 0);
+    tuft(0.036, 0.11, 0, 0.02, -0.285, -0.1, 0);
+  }
+  if (style === 'braids') for (const x of [-1, 1]) {
+    tuft(0.034, 0.13, x * 0.075, 0.295, 0.14, 0.9, x * 0.95);
+    for (let i = 0; i < 5; i++) mesh(ball(0.042 - i * 0.004), m, x * (0.13 + i * 0.006), 0.07 - i * 0.05, -0.185 - i * 0.004, head);
+  }
+  if (style === 'undercut') for (let i = 0; i < 6; i++) tuft(0.042, 0.13, -0.075 + i * 0.034, 0.315 + i * 0.004, 0.05, 1.25, -0.5);
+  if (style === 'mohawk') for (const [y, z, rx] of [[0.335, 0.135, 0.75], [0.385, 0.07, 0.35], [0.385, -0.09, -0.4], [0.33, -0.16, -0.85], [0.25, -0.205, -1.25]]) { // gap around z = -0.01 for the headband
+    const spike = mesh(geo('mohawk', () => metres(new THREE.ConeGeometry(0.042, 0.17, 7))), m, 0, y, z, head);
+    spike.rotation.x = rx;
+  }
 }
 
-export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hair = '#3a2a20', style = 'short', cloth = 'weave', jacket, headset, tie, bald, glasses, shadow = true, simple = false } = {}) {
+// Profile of the upper body: [radius, height]
+const TORSO = [[0.001, -0.06], [0.15, -0.04], [0.205, 0.04], [0.2, 0.16], [0.218, 0.3], [0.232, 0.42], [0.2, 0.52], [0.1, 0.575], [0.07, 0.59]];
+// The shirt under an open jacket: a strip of the torso, a little further out, so the body cannot show through it
+const shirtFront = () => geo('shirtFront', () => metres(new THREE.LatheGeometry(new THREE.SplineCurve(TORSO.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(22).filter((p) => p.y > 0.2 && p.y < 0.55).map((p) => new THREE.Vector2(p.x + 0.006, p.y)), 8, -0.28, 0.56)));
+
+export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hair = '#3a2a20', eyes, style = 'short', cloth = 'weave', jacket, headset, tie, bald, glasses, shadow = true, simple = false } = {}) {
   const g = new THREE.Group(), rig = new THREE.Group();
   g.add(rig);
   const top = mat(shirt, { tex: cloth, roughness: 0.88 }), trousers = mat(pants, { tex: 'denim', roughness: 0.9 }), shoe = mat('#23211f', { tex: 'leather', roughness: 0.45 }), sole = mat('#6f665b', { roughness: 0.9 }), flesh = mat(skin, { tex: 'skin', roughness: 0.58 });
@@ -169,7 +198,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   });
   // Everything above the hips hangs from the waist, so the upper body can bend on its own
   const waist = joint(0, 0.84, 0, rig), upper = joint(0, -0.84, 0, waist), chest = joint(0, 0.8, 0, upper), hips = joint(0, 0.8, 0, rig);
-  const torso = mesh(lathe('torso', [[0.001, -0.06], [0.15, -0.04], [0.205, 0.04], [0.2, 0.16], [0.218, 0.3], [0.232, 0.42], [0.2, 0.52], [0.1, 0.575], [0.07, 0.59]]), top, 0, 0, 0, chest);
+  const torso = mesh(lathe('torso', TORSO), top, 0, 0, 0, chest);
   torso.scale.z = 0.78;
   mesh(lathe('pelvis', [[0.001, -0.09], [0.12, -0.08], [0.2, -0.02], [0.213, 0.05], [0.208, 0.075]]), trousers, 0, 0, 0, hips).scale.z = 0.8;
   const details = joint(0, 0, 0, chest);
@@ -177,7 +206,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   mesh(rbox(0.05, 0.04, 0.02, 0.008), mat('#d9b24a', { metalness: 0.9, roughness: 0.25 }), 0, 0.06, 0.172, hips);
   mesh(geo('neck2', () => metres(new THREE.CylinderGeometry(0.068, 0.075, 0.13, 16))), flesh, 0, 0.62, 0, details);
   if (jacket || tie) {
-    mesh(rbox(0.12, 0.33, 0.02, 0.01), mat('#f7f4ee', { tex: 'weave' }), 0, 0.37, 0.166, details).rotation.x = 0.02;
+    mesh(shirtFront(), mat('#f7f4ee', { tex: 'weave' }), 0, 0, 0, details).scale.z = 0.78; // as flat as the torso
     for (const s of [-1, 1]) { const lapel = mesh(rbox(0.06, 0.32, 0.024, 0.01), top, s * 0.066, 0.36, 0.177, details); lapel.rotation.z = s * -0.15; const c = mesh(rbox(0.085, 0.045, 0.03, 0.01), mat('#f7f4ee', { tex: 'weave' }), s * 0.045, 0.575, 0.075, details); c.rotation.set(0.5, 0, s * 0.45); }
     mesh(rbox(0.055, 0.028, 0.012, 0.004), mat(tie ?? '#ffffff'), 0.13, 0.42, 0.166, details).rotation.y = 0.35;
   } else {
@@ -215,8 +244,8 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   const nose = mesh(ball(0.032), flesh, 0, 0.09, 0.197, head); nose.scale.set(0.95, 0.9, 1);
   const extras = joint(0, 0, 0, head);
   for (const s of [-1, 1]) { const ear = mesh(ball(0.042), flesh, s * 0.19, 0.11, 0, extras); ear.scale.set(0.45, 1, 0.8); }
-  const eyes = [], lids = [], brows = [];
-  const white = mat('#ffffff', { roughness: 0.15 }), iris = mat(['#4a7bb0', '#5b3b22', '#4f7f4a'][(hair.length + hair.charCodeAt(2)) % 3], { roughness: 0.2 }), black = mat('#0c0c12', { roughness: 0.08 }), spark = geo('spark', () => new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  const looks = [], lids = [], brows = [];
+  const white = mat('#ffffff', { roughness: 0.15 }), iris = mat(eyes ?? ['#4a7bb0', '#5b3b22', '#4f7f4a'][(hair.length + hair.charCodeAt(2)) % 3], { roughness: 0.2 }), black = mat('#0c0c12', { roughness: 0.08 }), spark = geo('spark', () => new THREE.MeshBasicMaterial({ color: '#ffffff' }));
   for (const s of [-1, 1]) {
     const eye = joint(s * 0.072, 0.145, 0.158, head);
     mesh(ball(0.036), white, 0, 0, 0, eye).scale.set(1, 1.12, 0.8);
@@ -226,7 +255,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
     mesh(ball(0.005), spark, 0.008, 0.01, 0.0295, look);
     const lid = mesh(halfBall(0.0395, 0.5), flesh, 0, 0, 0, eye); lid.scale.set(1.02, 1.12, 0.86); lid.rotation.x = -0.42;
     const brow = mesh(capsule(0.0095, 0.05, 8), mat(bald ? '#5a4030' : hair, { roughness: 0.9 }), s * 0.074, 0.212, 0.178, head); brow.rotation.set(0, 0, Math.PI / 2 - s * 0.12);
-    eyes.push(look); lids.push(lid); brows.push(brow);
+    looks.push(look); lids.push(lid); brows.push(brow);
   }
   const mouth = joint(0, 0.024, 0.168, head);
   mesh(ball(0.05), mat('#5a1620', { roughness: 0.35 }), 0, 0, 0, mouth).scale.set(1, 0.75, 0.38);
@@ -249,7 +278,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   bake(extras); bake(head, [face, nose, smile, ...brows]);
   if (shadow) g.traverse((o) => { if (o.isMesh) o.castShadow = !o.material.transparent; });
   g.traverse((o) => { if (o.isMesh) o.receiveShadow = shadow; });
-  g.userData = { rig, waist, chest, legs, knees, feet, arms, elbows, hands, wrists: arms.map((a) => a.userData.wrist), head, face, mouth, nose, torso, eyes, lids, brows, smile, phase: 0, seed: Math.random() * 100, sleepy: 0, mood: 0 };
+  g.userData = { rig, waist, chest, legs, knees, feet, arms, elbows, hands, wrists: arms.map((a) => a.userData.wrist), head, face, mouth, nose, torso, eyes: looks, lids, brows, smile, phase: 0, seed: Math.random() * 100, sleepy: 0, mood: 0 };
   walk(g, 0, 0);
   return g;
 }
