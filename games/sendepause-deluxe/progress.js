@@ -1,5 +1,5 @@
 // Erfahrung, Freischalten und der gesicherte Stand. Reine Regeln, kein DOM: Der Speicher wird hereingereicht.
-export const KEY = 'progress', MAX_FILE = 10 * 1024, MAX_LEVEL = 10;
+export const KEY = 'sendepause-deluxe-progress', MAX_FILE = 10 * 1024, MAX_LEVEL = 10;
 const TYPE = 'sendepause-deluxe-progress', VERSION = 1, SALT = 'krawuttke', GRADES_KEPT = 5;
 
 export const PER_RUBRIC = 50;
