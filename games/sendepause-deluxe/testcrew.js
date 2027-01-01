@@ -28,18 +28,19 @@ export const crew = (n, seed = 7, level = 'normal', events = true, rundown = eve
 export const unbound = (g) => g.s.players.filter((q) => q.id !== onChair(g.s) && q.id !== onMark(g.s) && q.id !== presenter(g.s) && !atDesk(g.s, q.id));
 const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
 export const propOf = (id) => 'prop' + PROPS.findIndex((x) => x.id === id);
+const otherProp = (id) => propOf(PROPS[(PROPS.findIndex((x) => x.id === id) + 1) % PROPS.length].id);
 export const priceOf = (g, right = true) => 'price' + g.s.stage.options.findIndex((o) => (o === g.s.stage.tags[g.s.stage.want]) === right);
 
 // Spielt Sendungen mit n Leuten, die je eine Sache gleichzeitig machen, dafür Laufzeit brauchen und Fehler machen
 const DURATION = { goat: 9, fire: 9, parcel: 10, camera: 6, prop: 11, aim: 6, blackout: 7, fan: 8, sneeze: 3, curse: 3, cut: 3.5, level: 3, mood: 4, dirty: 6, sell: 10, film: 1.5, call: 5, quiz: 10, magic: 11, tower: 7, juggle: 7, haul: 10, weather: 9, desk: 5, contest: 8, mark: 5, cook: 7, stir: 3, hot: 2.5, standin: 5, cue: 2.4, gear: 9.5, ask: 4.5, turn: 1, shoo: 4 };
 // Ein eingespieltes Team erledigt den nächsten Schritt des Auftritts
-const perform = (g, p, act) => {
+const perform = (g, p, act, ok = true) => {
   const st = g.s.stage, home = { x: p.x, z: p.z, yaw: 0 };
   if (st?.kind !== 'guest') return;
   if (act === 'call') { if (st.phase === 'call') { g.move(st.who, { ...L.GUEST_OUT, yaw: 0 }); g.act(st.who, 'chair'); } return; }
   if (st.phase !== 'show') return;
   const item = p.item; p.item = null;
-  if (act === 'quiz' && st.step === 'ask') { g.act(p.id, 'sign' + st.signs.indexOf(st.right)); g.move(p.id, { x: 1, z: 1, yaw: 0 }); g.act(st.who, 'read', p.id); }
+  if (act === 'quiz' && st.step === 'ask') { g.act(p.id, 'sign' + (ok ? st.signs.indexOf(st.right) : (st.signs.indexOf(st.right) + 1) % st.signs.length)); g.move(p.id, { x: 1, z: 1, yaw: 0 }); g.act(st.who, 'read', p.id); }
   if (act === 'magic' && st.step === 'ask') { g.act(p.id, propOf(st.want)); g.move(p.id, { ...L.UNDER, z: -3.3, yaw: 0, low: true }); g.act(st.who, 'emote', 0); g.act(p.id, 'hide'); g.act(st.who, 'pull'); }
   if (act === 'tower') { g.act(p.id, propOf(st.order[st.tower.length])); g.move(p.id, { ...L.GUEST_OUT, yaw: 0 }); g.act(p.id, 'stack'); }
   if (act === 'juggle' && st.wish) { g.act(p.id, propOf(st.wish)); g.move(p.id, { x: 1, z: -1, yaw: 0 }); g.act(p.id, 'toss'); }
@@ -91,17 +92,19 @@ const report = (g, p, what, ok) => {
 };
 
 // Bringt die Zutat oder rührt, und dreht die Hitze herunter
-const dish = (g, p, what) => {
+const dish = (g, p, what, ok = true) => {
   const st = g.s.stage, home = { x: p.x, z: p.z, yaw: 0 };
-  if (st?.kind !== 'cooking' || (what !== 'cool' && needs(st) !== what)) return;
+  if (st?.kind !== 'cooking' || (what !== 'cool' && needs(st) !== what) || (!ok && what === 'cool')) return;
   const cook = g.s.players.find((q) => q.id === st.who) ?? p;
   g.move(p.id, { x: 8.3, z: -3.6, yaw: 0 });
-  if (what === 'cool' || what.startsWith('stir')) g.act(cook.id, what);
-  else { p.item = null; g.act(p.id, propOf(what)); g.act(p.id, 'feed'); if (st.who) g.act(st.who, 'throw'); }
+  if (what === 'cool') g.act(cook.id, what);
+  else if (what.startsWith('stir')) g.act(cook.id, ok ? what : `stir${1 - Number(what.at(-1))}`);
+  else { p.item = null; g.act(p.id, ok ? propOf(what) : otherProp(what)); g.act(p.id, 'feed'); if (st.who) g.act(st.who, 'throw'); }
   g.move(p.id, home);
 };
 export const simulate = (n, level, skill, runs = 40, plan = null) => {
-  let survived = 0, rating = 0, events = 0, minutes = 0, breaks = 0;
+  let survived = 0, rating = 0, events = 0, minutes = 0, breaks = 0, average = 0;
+  const grades = new Map();
   for (let seed = 1; seed <= runs; seed++) {
     const g = crew(n, seed * 97 + n, level, true, null, undefined, true, plan), z = rng(seed * 31 + n), jobs = new Map(), ids = new Set();
     let since = null, thumbed = false; // Werbepause: seit wann sie läuft und ob alle schon Daumen hoch zeigen
@@ -111,7 +114,14 @@ export const simulate = (n, level, skill, runs = 40, plan = null) => {
         if (job.cue) { const st = g.s.standin; if (st?.phase === 'play' && st.n === job.cue && !(st.gap > 0)) g.act(st.who, 'emote', ok ? st.emote : (st.emote + 1) % 6); return; }
         if (job.whisper) return whisper(g, p, ok);
         if (job.out) return report(g, p, job.out, ok);
-        if (!ok) return;
+        if (!ok) {
+          if (job.act === 'quiz') return perform(g, p, job.act, false);
+          if (job.dish) return dish(g, p, job.dish, false);
+          if (job.key === 'level') return g.act(p.id, g.s.level > 0 ? 'louder' : 'quieter');
+          if (job.key === 'cut') { const r = g.s.speaker === 'field' ? 3 : g.s.speaker === 'host' && shooting(g.s).includes(g.s.facing) ? g.s.facing : shooting(g.s)[0] ?? 0; return g.act(p.id, 'cut' + (r + 1) % 3); }
+          if (String(job.key).startsWith('sell') && g.s.stage?.phase === 'offer' && 'sell' + g.s.stage.n === job.key) { g.act(p.id, propOf(g.s.stage.want)); g.act(p.id, 'host'); g.act(p.id, priceOf(g, false)); }
+          return;
+        }
         if (job.desk) { for (const [k, id] of (g.s.stage?.kind === 'contest' ? g.s.stage.who : []).entries()) if (g.s.players.some((q) => q.id === id)) { g.move(id, { ...L.DESKS[k], yaw: Math.PI }); g.act(id, 'desk'); } return; }
         if (job.act) return perform(g, p, job.act);
         if (job.sky) return brew(g, p, g.s.stage?.kind === 'weather' && g.s.stage.phase === 'ask' ? g.s.stage.needs : []);
@@ -193,10 +203,12 @@ export const simulate = (n, level, skill, runs = 40, plan = null) => {
     }
     events += ids.size / runs;
     rating += g.s.rating / runs;
+    average += (g.s.newspaper?.average ?? g.s.rating) / runs;
+    if (g.s.newspaper?.grade) grades.set(g.s.newspaper.grade, (grades.get(g.s.newspaper.grade) ?? 0) + 1);
     minutes += g.s.t / 60_000 / runs;
     if (g.s.rating > 0) survived += 1 / runs;
   }
-  return { survived, rating, events, minutes, breaks };
+  return { survived, rating, events, minutes, breaks, average, grade: [...grades].sort((a, b) => b[1] - a[1])[0]?.[0] };
 };
 
 // Lange Sendungen: least ist der Anteil, der mindestens durchkommt. Allein auf „hard“ darf man scheitern
