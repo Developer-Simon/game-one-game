@@ -1770,3 +1770,11 @@ test('der Hebel im Vorlauf bringt einen Jubel, keinen endlosen', () => {
   assert.equal(g.s.mood, 1);
   assert.equal(cheers, 1);
 });
+
+test('zu zweit macht einer nur Regie, der andere Ton und Publikum', () => {
+  const posts = (g) => g.s.players.map((p) => p.posts);
+  const g = crew(2);
+  assert.deepEqual(posts(g), [['control'], ['booth', 'crowd']]);
+  g.start(); g.s.rating = 0; g.tick(100); g.start();
+  assert.deepEqual(posts(g), [['booth', 'crowd'], ['control']]); // in der nächsten Sendung wird getauscht
+});

@@ -85,6 +85,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const assignPosts = () => {
     const n = s.players.length;
     s.players.forEach((p) => { p.posts = []; });
+    if (n === 2) { // die Regie hat am meisten zu tun und bleibt allein
+      [['control'], ['booth', 'crowd']].forEach((jobs, i) => s.players[(i + s.round) % 2].posts.push(...jobs));
+      return;
+    }
     for (let i = 0; n && i < Math.max(n, 3); i++) s.players[i % n].posts.push(POSTS[(i + s.round) % 3]);
   };
   const say = (text, good, type, name, item) => {
