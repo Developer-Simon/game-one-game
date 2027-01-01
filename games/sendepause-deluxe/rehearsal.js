@@ -4,7 +4,8 @@ import { ACT_NAMES } from './guest.js';
 import { RUBRICS } from './rundown.js';
 import { stageOf } from './stages.js';
 
-export const INTRO = 6000, DARK = 1500;
+export const INTRO = 7500, DARK = 1500, PRAISE = 4500; // so lange dauern die Sätze des Moderators: hostProbe und hostProbeDone in speech/lines.json
+const OOPS = 4000; // hostProbeOops
 export const EXPLAIN = {
   basics: 'Erst die Grundlagen: Die Regie schaltet auf die Kamera, in die ich schaue. Der Ton bringt den Pegel ins Grüne. Und jemand zieht am roten Hebel.',
   cooking: 'Wir kochen. Die Regie kennt das Rezept, das Studio bringt die Zutaten, der Koch fragt nach.',
@@ -40,7 +41,21 @@ function next(ctx) {
   let q = s.pre.queue.shift();
   while (q?.id === 'guest' && s.players.length < 3) q = s.pre.queue.shift(); // ohne drei Leute gibt es keine Bühne für den Gast
   s.pre.probe = q ? { ...q, step: 'intro', left: INTRO, votes: [], done: {} } : null;
-  if (q) open(ctx, s.pre.probe);
+  if (!q) return;
+  open(ctx, s.pre.probe);
+  say(ctx, s.pre.probe, 'hostProbe', Object.keys(EXPLAIN).indexOf(keyOf(q)), INTRO); // nach open: Die Rubrik sagt sonst zuerst ihren eigenen Satz
+}
+// quiet: Bis dahin redet er, und nichts fällt ihm ins Wort
+function say(ctx, probe, pool, i, ms) {
+  probe.quiet = 0;
+  ctx.speak(pool, i);
+  probe.quiet = ctx.s.t + ms;
+}
+// Die Crew macht etwas falsch: Er kommentiert es, wenn er nicht gerade redet
+export function mistake(ctx) {
+  const { s } = ctx, probe = s.pre.probe;
+  if (probe.step === 'dark' || probe.quiet > s.t) return;
+  say(ctx, probe, 'hostProbeOops', (s.pre.oops = (s.pre.oops ?? -1) + 1), OOPS);
 }
 function open(ctx, probe) {
   const { s } = ctx;
@@ -49,10 +64,11 @@ function open(ctx, probe) {
 }
 export function tick(ctx, dt) {
   const { s } = ctx, p = s.pre;
-  if (p.at < CROWD_SEATED || (!p.probe && !p.queue.length)) return false;
+  if (p.at < CROWD_SEATED || (!p.probe && (!p.queue.length || p.at < p.talk))) return false; // die erste Probe wartet, bis er ausgeredet hat
   if (!p.probe) { p.talk = 0; p.ready = []; next(ctx); return true; }
   const probe = p.probe;
   s.t += dt;
+  p.talk = probe.quiet > s.t ? p.at + 1 : 0; // sein Mund bewegt sich, solange er redet (world.js)
   if (probe.step === 'dark') { if ((probe.left -= dt) <= 0) next(ctx); return true; }
   if (s.players.length && s.players.every((q) => probe.votes.includes(q.id))) { leave(ctx); return true; } // wer noch da ist, hat abgestimmt: auch wenn die Abstimmung vor einem Abgang war
   if (probe.step === 'intro' && (probe.left -= dt) <= 0) probe.step = 'try';
@@ -68,16 +84,19 @@ export function tick(ctx, dt) {
     if (s.stage && stageOf(s)?.task?.(s)) s.stage.left = s.stage.total; // ohne Uhr: Wer auf die Crew wartet, wartet ewig
     if (lost(s, probe) && !solved(s, probe)) {
       if (probe.id === 'guest' && s.players.length < 3) { leave(ctx); return true; } // ohne Bühne geht der Gast nicht wieder auf
+      const { line } = s; // der Kommentar zum Fehler überlebt den Neuaufbau
       ctx.closeStage(); open(ctx, probe);
+      s.line = line;
     }
   }
-  if (probe.step === 'try' && solved(s, probe)) leave(ctx);
+  if (probe.step === 'try' && solved(s, probe)) leave(ctx, true);
   return true;
 }
-function leave(ctx) {
+function leave(ctx, praise) {
   const { s } = ctx, probe = s.pre.probe;
+  Object.assign(probe, { step: 'dark', left: praise ? PRAISE : DARK }); // vor dem Abbau: Was dabei schiefgeht, kommentiert er nicht
   if (probe.id !== 'basics') ctx.closeStage();
-  Object.assign(probe, { step: 'dark', left: DARK });
+  if (praise) say(ctx, probe, 'hostProbeDone', (s.pre.praised = (s.pre.praised ?? -1) + 1), PRAISE);
 }
 // Daumen hoch: Zeigen ihn alle, ist die Probe übersprungen
 export function vote(ctx, p) {

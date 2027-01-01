@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { DARK, EXPLAIN } from './rehearsal.js';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
 import { brew, dish, perform, priceOf, propOf, report, rng, whisper } from './testcrew.js';
@@ -200,4 +202,72 @@ test('ohne Vorlauf steht der Moderator beim Start schon in der Studio', () => {
   arrive(ref, CROWD_SEATED);
   assert.deepEqual([g.s.host.x, g.s.host.z], [ref.x, ref.z]);
   assert.equal(g.s.host.moving, ref.moving);
+});
+
+const speech = JSON.parse(readFileSync(new URL('./speech/lines.json', import.meta.url)));
+
+test('Probensätze: je Probe eine Ansage in der Reihenfolge von EXPLAIN, sechs Kommentare, sechs Mal Lob', () => {
+  assert.equal(speech.hostProbe.length, Object.keys(EXPLAIN).length);
+  assert.equal(speech.hostProbeOops.length, 6);
+  assert.equal(speech.hostProbeDone.length, 6);
+});
+
+for (const id of ['shopping', 'quiz']) test(`Probe ${id}: Der Moderator sagt sie an`, () => {
+  const g = start(id);
+  until(g, () => probe(g));
+  assert.deepEqual([g.s.line.pool, g.s.line.i], ['hostProbe', Object.keys(EXPLAIN).indexOf(id)]);
+});
+
+const wrongPrice = () => {
+  const g = start('shopping');
+  until(g, () => probe(g)?.step === 'try');
+  const p = g.s.players[0], want = g.s.stage.want;
+  g.act(p.id, propOf(want)); g.act(p.id, 'host');
+  return { g, p, miss: () => g.act(p.id, priceOf(g, false)), hit: () => g.act(p.id, priceOf(g)) };
+};
+const wait = (g, ms) => { for (let t = 0; t < ms; t += 100) g.tick(100); };
+
+test('Fehler in der Probe: Er kommentiert reihum, ohne sich ins Wort zu fallen', () => {
+  const { g, miss } = wrongPrice();
+  wait(g, 4000);
+  miss();
+  const first = { ...g.s.line };
+  assert.deepEqual([first.pool, first.i], ['hostProbeOops', 0]);
+  wait(g, 3100); // Der Preis ist drei Sekunden gesperrt, sein Satz läuft noch
+  miss();
+  assert.equal(g.s.line.id, first.id);
+  wait(g, 3100);
+  miss();
+  assert.deepEqual([g.s.line.pool, g.s.line.i], ['hostProbeOops', 1]);
+});
+
+test('geschaffte Probe: ironisches Lob, und der Umbau wartet, bis es gesagt ist', () => {
+  const { g, hit } = wrongPrice();
+  hit();
+  assert.equal(probe(g).step, 'try');
+  g.tick(100);
+  assert.equal(probe(g).step, 'dark');
+  assert.deepEqual([g.s.line.pool, g.s.line.i], ['hostProbeDone', 0]);
+  wait(g, 4000);
+  assert.equal(probe(g)?.step, 'dark');
+});
+
+test('übersprungene Probe: kein Lob, kurzer Umbau', () => {
+  const g = start('shopping');
+  until(g, () => probe(g)?.step === 'try');
+  skip(g);
+  assert.notEqual(g.s.line?.pool, 'hostProbeDone');
+  until(g, () => !probe(g), DARK + 200);
+});
+
+test('die erste Probe fällt ihm nicht ins Wort, und vorher beginnt die Sendung nicht', () => {
+  const g = start('shopping');
+  until(g, () => g.s.pre.at >= CROWD_SEATED);
+  assert.equal(probe(g), null);
+  assert.equal(g.s.line.pool, 'hostWarm');
+  skip(g);
+  g.tick(100);
+  assert.equal(g.s.pre.go, false);
+  until(g, () => probe(g));
+  assert.ok(g.s.pre.at >= 22_000);
 });

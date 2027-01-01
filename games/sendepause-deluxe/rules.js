@@ -87,7 +87,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s.players.forEach((p) => { p.posts = []; });
     for (let i = 0; n && i < Math.max(n, 3); i++) s.players[i % n].posts.push(POSTS[(i + s.round) % 3]);
   };
-  const say = (text, good, type, name, item) => { s.news = [{ id: ++counter, text: name ? `${name} ${text}` : text, good, type, item }, ...s.news].slice(0, 5); };
+  const say = (text, good, type, name, item) => {
+    s.news = [{ id: ++counter, text: name ? `${name} ${text}` : text, good, type, item }, ...s.news].slice(0, 5);
+    if (!good && s.pre?.probe) rehearsal.mistake(ctx);
+  };
   const score = (n, own = false) => { if (s.pre) return; if (s.ad && !own) return; s.rating = Math.max(0, Math.min(100, s.rating + (n > 0 ? n * worth(s.rating) : n))); }; // in der Werbepause zählt nur die Pause selbst, Erfolge zählen weniger je höher die Quote
   const find = (type) => s.mishaps.find((m) => m.type === type);
   const active = (type) => { const m = find(type); return m?.phase === 'on' ? m : undefined; };
@@ -195,7 +198,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
     fail: (text, label = segment().name) => record.moment(s.t, label, text),
     slip: (area) => record.slip(area), missed: () => record.missed(), rescued: (keys) => record.rescued(keys),
     acting, spawn: (type) => { if (!s.pre) spawn(type); }, get segment() { return segment(); },
-    forced: act, speak: (pool, i) => { s.line = { id: ++counter, pool, i }; }, // Satz des Moderators, bei allen derselbe
+    forced: act, speak: (pool, i) => {
+      if (s.pre?.probe?.quiet > s.t && !outside.FIELD_POOLS.includes(pool)) return; // in der Probe redet er aus, die Straße hat ihre eigenen Stimmen
+      s.line = { id: ++counter, pool, i };
+    }, // Satz des Moderators, bei allen derselbe
     rehearse: (dt) => rehearsal.tick(ctx, dt), hostWalks: (dt) => host.tick(ctx, dt),
     // Eine Probe stellt ihre Rubrik allein auf die Bühne. Danach kommt alles wieder so, wie es vorher war
     openStage(id, act) {

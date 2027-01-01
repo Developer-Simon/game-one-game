@@ -719,7 +719,7 @@ function talk(now, find, silent) {
     return void (line ? say(line, STUDIO(view.host), 1) : play('phrase', STUDIO(view.host), 1));
   }
   // Wer draußen dreht, hat das Studio im Ohr und hört es nicht durch die Wand
-  const curse = find('curse'), guest = view.speaker === 'guest' && !curse && !punch && !dark, at = view.stage?.kind === 'outside' && L.roomOf(me.x, me.z) === 'street' ? null : STUDIO(guest ? L.GUEST : view.host), loud = 0.85 + view.level * 0.65;
+  const curse = find('curse'), guest = view.speaker === 'guest' && !view.pre && !curse && !punch && !dark, at = view.stage?.kind === 'outside' && L.roomOf(me.x, me.z) === 'street' ? null : STUDIO(guest ? L.GUEST : view.host), loud = 0.85 + view.level * 0.65;
   if (silent || find('sneeze') || adbreak.onBreak(view)) return hush(); // in der Werbepause redet der Moderator nicht
   if (offAir(view.stage)) { // Jetzt spricht der Film, überall gleich laut
     if (filmLine === null) { hush(); filmLine = 0; }

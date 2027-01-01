@@ -24,7 +24,7 @@ export function tick(ctx, dt) {
   if (p.go) return p.left <= 0;
   if (p.at >= LINES[p.said]) speak(p.said++);
   if (!p.clap && p.at >= CLAP_AT) { p.clap = true; s.mood = 0.8; }
-  if (p.at >= CROWD_SEATED && (allReady(s) || p.left <= 0)) { Object.assign(p, { go: true, left: COUNT, total: COUNT }); speak(LINES.length); }
+  if (p.at >= CROWD_SEATED && !p.queue.length && (allReady(s) || p.left <= 0)) { Object.assign(p, { go: true, left: COUNT, total: COUNT }); speak(LINES.length); }
   return false;
 }
 export function emoted(s, p, emote) { if (emote === 'thumbs' && !s.pre.ready.includes(p.id)) s.pre.ready = [...s.pre.ready, p.id]; }
