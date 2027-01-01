@@ -173,6 +173,11 @@ function hairdo(head, style, color) {
   }
 }
 
+// Profile of the upper body: [radius, height]
+const TORSO = [[0.001, -0.06], [0.15, -0.04], [0.205, 0.04], [0.2, 0.16], [0.218, 0.3], [0.232, 0.42], [0.2, 0.52], [0.1, 0.575], [0.07, 0.59]];
+// The shirt under an open jacket: a strip of the torso, a little further out, so the body cannot show through it
+const shirtFront = () => geo('shirtFront', () => metres(new THREE.LatheGeometry(new THREE.SplineCurve(TORSO.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(22).filter((p) => p.y > 0.2 && p.y < 0.55).map((p) => new THREE.Vector2(p.x + 0.006, p.y)), 8, -0.28, 0.56)));
+
 export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hair = '#3a2a20', eyes, style = 'short', cloth = 'weave', jacket, headset, tie, bald, glasses, shadow = true, simple = false } = {}) {
   const g = new THREE.Group(), rig = new THREE.Group();
   g.add(rig);
@@ -193,7 +198,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   });
   // Everything above the hips hangs from the waist, so the upper body can bend on its own
   const waist = joint(0, 0.84, 0, rig), upper = joint(0, -0.84, 0, waist), chest = joint(0, 0.8, 0, upper), hips = joint(0, 0.8, 0, rig);
-  const torso = mesh(lathe('torso', [[0.001, -0.06], [0.15, -0.04], [0.205, 0.04], [0.2, 0.16], [0.218, 0.3], [0.232, 0.42], [0.2, 0.52], [0.1, 0.575], [0.07, 0.59]]), top, 0, 0, 0, chest);
+  const torso = mesh(lathe('torso', TORSO), top, 0, 0, 0, chest);
   torso.scale.z = 0.78;
   mesh(lathe('pelvis', [[0.001, -0.09], [0.12, -0.08], [0.2, -0.02], [0.213, 0.05], [0.208, 0.075]]), trousers, 0, 0, 0, hips).scale.z = 0.8;
   const details = joint(0, 0, 0, chest);
@@ -201,7 +206,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   mesh(rbox(0.05, 0.04, 0.02, 0.008), mat('#d9b24a', { metalness: 0.9, roughness: 0.25 }), 0, 0.06, 0.172, hips);
   mesh(geo('neck2', () => metres(new THREE.CylinderGeometry(0.068, 0.075, 0.13, 16))), flesh, 0, 0.62, 0, details);
   if (jacket || tie) {
-    mesh(rbox(0.12, 0.33, 0.02, 0.01), mat('#f7f4ee', { tex: 'weave' }), 0, 0.37, 0.166, details).rotation.x = 0.02;
+    mesh(shirtFront(), mat('#f7f4ee', { tex: 'weave' }), 0, 0, 0, details).scale.z = 0.78; // as flat as the torso
     for (const s of [-1, 1]) { const lapel = mesh(rbox(0.06, 0.32, 0.024, 0.01), top, s * 0.066, 0.36, 0.177, details); lapel.rotation.z = s * -0.15; const c = mesh(rbox(0.085, 0.045, 0.03, 0.01), mat('#f7f4ee', { tex: 'weave' }), s * 0.045, 0.575, 0.075, details); c.rotation.set(0.5, 0, s * 0.45); }
     mesh(rbox(0.055, 0.028, 0.012, 0.004), mat(tie ?? '#ffffff'), 0.13, 0.42, 0.166, details).rotation.y = 0.35;
   } else {
