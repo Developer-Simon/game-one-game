@@ -5,7 +5,8 @@ import { RUBRICS } from './rundown.js';
 import { stageOf } from './stages.js';
 
 export const INTRO = 7500, DARK = 1500, PRAISE = 4500; // so lange dauern die Sätze des Moderators: hostProbe und hostProbeDone in speech/lines.json
-const OOPS = 4000; // hostProbeOops
+const OOPS = 4000, HINT = 5000; // hostProbeOops, hostProbeHint
+export const HINT_AFTER = 20_000; // so lange darf etwas hängen, bis er nachhilft
 export const EXPLAIN = {
   basics: 'Erst die Grundlagen: Die Regie schaltet auf die Kamera, in die ich schaue. Der Ton bringt den Pegel ins Grüne. Und jemand zieht am roten Hebel.',
   cooking: 'Wir kochen. Die Regie kennt das Rezept, das Studio bringt die Zutaten, der Koch fragt nach.',
@@ -36,6 +37,29 @@ function solved(s, probe) {
 }
 const lost = (s, q) => q.id !== 'basics' && (!s.stage || ['done', 'sub', 'back'].includes(s.stage.phase)); // vorbei, ohne dass es geklappt hat
 
+// Woran die Crew gerade hängt: Nummer des Rufs in hostProbeHint, sonst null
+const ACT_HINTS = { quiz: 13, magic: 14, tower: 15, juggle: 16 };
+function stuck(s, probe) {
+  const st = s.stage;
+  if (probe.id === 'basics') { const i = ['cut', 'level', 'mood'].findIndex((k) => !probe.done[k]); return i < 0 ? null : i; }
+  if (!st) return null;
+  if (st.kind === 'contest') return { call: 8, ask: 9 }[st.phase] ?? null;
+  if (st.kind === 'outside') return { call: 10, find: 11 }[st.phase] ?? null;
+  if (st.kind === 'guest') return st.phase === 'call' ? 12 : st.phase === 'show' && (st.step ?? 'ask') === 'ask' && !st.hidden ? ACT_HINTS[st.act] : null;
+  if (st.phase === 'call') return 3;
+  if (st.kind === 'cooking') return st.phase === 'step' && !st.alone ? 4 : null;
+  if (st.kind === 'shopping') return st.phase === 'offer' ? (st.delivered ? 6 : 5) : null;
+  return st.phase === 'ask' ? 7 : null;
+}
+// Hängt es ewig an derselben Stelle, ruft er dazwischen. Jeder Fortschritt stellt die Uhr zurück
+function nudge(ctx, probe, dt) {
+  const { s } = ctx, st = s.stage, i = stuck(s, probe);
+  const at = [i, st?.n, st?.log?.length, st?.tower?.length, st?.air?.length].join();
+  if (probe.stuck?.at !== at) probe.stuck = { at, ms: 0 };
+  if (i === null || (probe.stuck.ms += dt) < HINT_AFTER || probe.quiet > s.t) return;
+  probe.stuck.ms = 0;
+  say(ctx, probe, 'hostProbeHint', i, HINT);
+}
 function next(ctx) {
   const { s } = ctx;
   let q = s.pre.queue.shift();
@@ -90,6 +114,7 @@ export function tick(ctx, dt) {
     }
   }
   if (probe.step === 'try' && solved(s, probe)) leave(ctx, true);
+  else if (probe.step === 'try') nudge(ctx, probe, dt);
   return true;
 }
 function leave(ctx, praise) {

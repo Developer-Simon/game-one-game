@@ -390,9 +390,9 @@
     "So, noch sind wir nicht drauf. Kamera zu mir, Pegel ins Grüne, einer zieht den roten Hebel.",
     "Kochprobe. Die Regie hat das Rezept, ihr die Zutaten. Der Koch hat wie immer nichts.",
     "Verkauf, na schön. Was wir loswerden, weiß nur die Regie. Der Preis klebt wenigstens dran.",
-    "Jetzt Wetter. Die Regie weiß, was dort los ist. Mich fragt bitte keiner, wo dort ist.",
-    "Quiz. Zwei ans Pult, der Rest sagt leise vor. Welches Zeichen stimmt, weiß die Regie.",
-    "Straße. Mikro und Kamera raus, die Regie sagt, wen. Ich bleib hier, mir reicht es drinnen.",
+    "Das Wetter macht ihr selbst. Was dort los ist, weiß die Regie. Ich weiß wie immer nichts.",
+    "Quiz. Zwei ans Pult, der Rest hält heimlich Schilder hoch. Welches stimmt, weiß die Regie.",
+    "Außendreh. Einer nimmt das Mikro, einer die Kamera, und die Regie sagt, wen ihr fragt.",
     "Kreuzverhör. Ich frage, die Regie weiß die Antwort, ihr haltet das Schild. So die Theorie.",
     "Zaubern. Der Gast lenkt ab, ihr schmuggelt. Geduckt, Leute. Ich sehe euch jetzt schon.",
     "Der Turm. Die Regie kennt die Reihenfolge, ihr bringt die Stücke. Ich geh mal zur Seite.",
@@ -409,9 +409,28 @@
   "hostProbeDone": [
     "Na bitte. Und es hat nur ewig gedauert.",
     "Fantastisch. Ich bin zu Tränen gerührt. Fast.",
-    "Geht doch. Wer von euch war das nicht?",
+    "Geht doch. Wer hätte das gedacht? Ich nicht.",
     "Perfekt. Merkt euch das, das kommt nie wieder.",
     "Bravo. Gage gibt es dafür keine, aber bravo.",
     "Sauber. Dem Chef sage ich, das war ich."
+  ],
+  "hostProbeHint": [
+    "Regie? Ich gucke in eine Kamera, und es ist die falsche.",
+    "Ton! Der Pegel ist nicht im Grünen. Man hört es.",
+    "Irgendwer zieht jetzt bitte den roten Hebel. Irgendwer.",
+    "Wer gerufen wurde, geht bitte an seinen Platz. Heute noch.",
+    "Der Koch wartet. Regie, sagt an, was in den Topf gehört.",
+    "Das Produkt steht noch im Regal. Da verkauft es sich schlecht.",
+    "Die Ware ist da. Jetzt noch ein Preis, und wir sind reich.",
+    "Das Wetter lässt auf sich warten. Regie, was braucht der Ort?",
+    "Zwei ans Pult, bitte. Die beißen nicht.",
+    "Die zwei am Pult wissen nichts. Sagt ihnen vor. Leise.",
+    "Mikro und Kamera liegen noch drinnen. Draußen wären sie nützlicher.",
+    "Fragt endlich jemanden. Die Regie weiß, wen.",
+    "Der Sessel ist leer. Unser Gast darf sich ruhig setzen.",
+    "Das Schild, bitte. Unser Gast weiß nicht, wer er ist.",
+    "Unterm Tisch liegt noch nichts. Gast, lenk sie ab.",
+    "Der Turm ist noch sehr flach. Bringt die Stücke.",
+    "Er jongliert mit Luft. Werft ihm was zu."
   ]
 }
