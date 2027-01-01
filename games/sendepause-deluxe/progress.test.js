@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as p from './progress.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
-const some = { ...p.fresh(), points: 375, seen: ['cooking', 'goat'], shows: 3, grades: [{ grade: '2+', level: 'easy' }] };
+const some = { ...p.fresh(), points: 375, seen: ['goat', 'cooking'], shows: 3, grades: [{ grade: '2+', level: 'easy' }] };
 
 test('Level: 50, dann 150, dann je 25 mehr', () => {
   assert.deepEqual([0, 49, 50, 199, 200, 375].map((x) => p.levelOf(x).level), [1, 1, 2, 2, 3, 4]);
@@ -28,15 +28,15 @@ test('Ohne eine 1 gibt es nie ein ganzes Level auf einmal', () => {
   assert.equal(at(0, '2+').points, 40);
   assert.equal(at(200, '2').points, 140); // Level 3 → 4 kostet 175
   assert.equal(at(0, '1-').points, 450);
-  assert.deepEqual(at(0, '1').unlocked.slice(0, 2), ['guest', 'clip']);
+  assert.deepEqual(at(0, '1').unlocked.slice(0, 2), ['cooking', 'clip']);
 });
 
 test('Länge: je Level eine Rubrik mehr, ab Level 10 alle zwölf', () => {
   assert.deepEqual([1, 2, 5, 9, 10, 30].map(p.maxRubrics), [2, 3, 6, 10, 12, 12]);
 });
 
-test('Erst Frau Krawuttke, dann Teleshopping, dann Wetter, die Auftritte zuletzt', () => {
-  assert.deepEqual(['guest', 'prop', 'shopping', 'weather', 'act:quiz'].map((k) => p.UNLOCKS[k]), [2, 3, 4, 5, 6]);
+test('Erst Frau Krawuttke, dann Kochen, Teleshopping, dann Wetter, die Auftritte zuletzt', () => {
+  assert.deepEqual(['guest', 'cooking', 'prop', 'shopping', 'weather', 'act:quiz'].map((k) => p.UNLOCKS[k]), [1, 2, 3, 4, 5, 6]);
 });
 
 test('Der Außenreporter kommt vor dem Jonglieren', () => {
@@ -89,4 +89,9 @@ test('ohne oder mit kaputtem Speicher geht es bei Level 1 los', () => {
   assert.deepEqual(p.load(broken), p.fresh());
   assert.equal(p.save(some, broken), false);
   assert.deepEqual(p.load(memory()), p.fresh());
+});
+
+test('Im Bild ab 3, der Moderator-Ausfall hat Level 7 für sich', () => {
+  assert.equal(p.UNLOCKS.spot, 3);
+  assert.deepEqual(Object.keys(p.UNLOCKS).filter((k) => p.UNLOCKS[k] === 7), ['standin']);
 });

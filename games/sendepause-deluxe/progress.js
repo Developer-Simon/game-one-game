@@ -9,17 +9,17 @@ export const STUFE_FACTOR = { easy: 1, normal: 1.15, hard: 1.3 };
 const STUFEN = ['easy', 'normal', 'hard'];
 
 // Ab welchem Level etwas vorkommt. 'act:…' sind die Auftritte des Studiogasts, 'quiz' ist die Rubrik mit den Pulten
-export const UNLOCKS = {
-  basics: 1, cooking: 1, change: 1, camera: 1, curse: 1, goat: 1, fire: 1, applause: 1,
-  guest: 2, clip: 2, // der Studiogast erst nur als Frau Krawuttke, die Auftritte der Crew kommen ab 6
-  sneeze: 3, prop: 3,
+export const UNLOCKS = { // der Studiogast ist erst nur Frau Krawuttke, die Auftritte der Crew kommen ab 6
+  basics: 1, guest: 1, change: 1, camera: 1, curse: 1, goat: 1, fire: 1, applause: 1,
+  cooking: 2, clip: 2,
+  sneeze: 3, prop: 3, spot: 3,
   shopping: 4, parcel: 4,
   weather: 5, fan: 5,
   quiz: 6, blackout: 6, 'act:quiz': 6,
-  'act:tower': 7, boss: 7,
-  'act:magic': 8, outside: 8, spot: 8,
-  'act:juggle': 9,
-  standin: 10,
+  standin: 7, // ein Level für sich
+  'act:tower': 8, boss: 8,
+  'act:magic': 9, outside: 9,
+  'act:juggle': 10,
 };
 export const NAMES = {
   basics: 'Grundlagen', cooking: 'Kochen', shopping: 'Teleshopping', change: 'Umbau', camera: 'Kameraausfall', curse: 'Flüche', goat: 'Ziege', fire: 'Feuer', applause: 'Schlussapplaus',
