@@ -1742,3 +1742,14 @@ test('ein Neuling bei einem Host auf Level 10', () => {
   assert.equal(g.s.probes[0].id, 'basics');
   assert.ok(g.s.probes.length >= 2 && g.s.probes.length <= 3);
 });
+
+test('Komplexität bleibt während der Sendung, danach gilt der neue Vorschlag', () => {
+  const g = rated([7, 3]);
+  g.start();
+  g.leave('p1');
+  assert.equal(g.s.complexity, 4, 'mitten in der Sendung bleibt sie');
+  g.s.rating = 0; g.tick(250);
+  assert.equal(g.s.phase, 'over');
+  assert.equal(g.s.suggestion.value, 7);
+  assert.equal(g.s.complexity, 7);
+});

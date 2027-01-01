@@ -59,6 +59,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const met = new Set(); // Rubriken, Auftritte und Pannen, die in dieser Sendung vorkamen
   // Nach jeder Änderung an der Crew: Vorschlag und geltende Komplexität
   const rate = () => {
+    if (s.phase === 'running') return; // mitten in der Sendung ändert sich nichts, auch wenn jemand geht
     const known = s.players.filter((p) => p.level);
     if (!known.length) { s.suggestion = null; s.complexity = MAX_LEVEL; return; }
     const host = s.players[0].level ?? MAX_LEVEL;
@@ -171,6 +172,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s.ad = null;
     s.handed = null;
     s.phase = 'over';
+    rate(); // nach der Sendung gilt der Vorschlag für die jetzige Crew
   };
 
   const resolve = (m, good, player) => {
