@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { EMOTES } from '../../core/gestures/emotes.js';
 import assert from 'node:assert/strict';
-import { crew } from './testcrew.js';
+import { crew, unbound } from './testcrew.js';
 import { segmentAt } from './rundown.js';
 import { drain, overdue } from './overtime.js';
 import { stageOf } from './stages.js';
@@ -269,4 +270,27 @@ test('Stufen Aufgaben: der Außenreporter hat 2 / 3 / 3 Interviews und 26 000 ms
       assert.equal(st.total, Math.round(26_000 * TASK[level]), `Anrufzeit ${where}`);
     }
   });
+});
+
+// Werbepause: Eine Crew ohne jede Aktion verliert die Quote, eine Crew, die nur Pausen ruft, kommt trotzdem ans Ende
+const MIN15 = 15 * 60_000, MIN60 = 60 * 60_000;
+test('Werbepause: eine Crew ohne Aktion verliert auf jeder Stufe und mit 1, 4 und 8 Leuten binnen 15 Minuten die ganze Quote', () => {
+  for (const level of ['easy', 'normal', 'hard']) for (const n of [1, 4, 8]) {
+    const g = crew(n, 7, level);
+    for (let t = 0; g.s.phase === 'running' && g.s.rating > 0 && g.s.t < MIN15; t += 100) g.tick(100);
+    assert.ok(g.s.rating <= 0, `${level} mit ${n} Leuten`);
+  }
+});
+test('Werbepause: eine Crew, die nur Pausen ruft und mit Daumen hoch beendet, endet durch das Finale oder bei null', () => {
+  for (const level of ['easy', 'normal', 'hard']) for (const n of [1, 4, 8]) {
+    const g = crew(n, 7, level), thumbs = EMOTES.findIndex((e) => e.id === 'thumbs');
+    let since = null, said = new Set();
+    for (let t = 0; g.s.phase === 'running' && g.s.t < MIN60; t += 100) {
+      g.tick(100);
+      if (!g.s.ad) { since = null; said = new Set(); const q = unbound(g)[0]; if (q) g.act(q.id, 'adbreak'); continue; }
+      since = since ?? g.s.t;
+      if (g.s.t - since >= 10_000) for (const q of unbound(g)) if (!said.has(q.id)) { said.add(q.id); g.act(q.id, 'emote', thumbs); }
+    }
+    assert.equal(g.s.phase, 'over', `${level} mit ${n} Leuten`);
+  }
 });
