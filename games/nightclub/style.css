@@ -1,0 +1,4 @@
+/* The club uses the shared look from core/ui.css; only its own tweaks go here */
+#sheets .sheet h1 { color: #ff8ab8; }
+#crew li { display: flex; align-items: center; gap: .7rem; padding: .3rem 0; }
+#crew li i { width: .85rem; height: .85rem; border-radius: 50%; }

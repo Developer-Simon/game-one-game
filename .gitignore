@@ -5,7 +5,7 @@ node_modules/
 /oneshot/
 # Modelle zum Erzeugen von Klängen, nur lokal
 /models/
-/tonwerkstatt/ausgabe/
-/tonwerkstatt/umgebung/
+/audio-workshop/output/
+/audio-workshop/env/
 # Entwürfe und Pläne, nur lokal
 /docs/superpowers/
