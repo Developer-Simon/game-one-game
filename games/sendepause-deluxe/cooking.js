@@ -53,12 +53,10 @@ export function tick(ctx, dt, frozen) {
   }
   if (st.phase === 'wait') { if (st.left <= 0) step(ctx); return; }
   simmer(ctx, dt);
+  // Der Schritt wartet auf die Crew, nur der fremde Koch rührt nach seiner Zeit selbst weiter
+  if (st.phase === 'step') { if (st.alone && st.left <= 0) next(st, true); return; }
   if (st.left > 0) return;
-  if (st.phase === 'pause') return st.log.length < st.recipe.length ? step(ctx) : taste(st);
-  if (st.alone) return next(st, true);
-  ctx.score(-6 * ctx.tune.bad);
-  ctx.say(`Zu spät. Das Rezept wollte: ${nameOf(needs(st))}.`, false, 'cook');
-  next(st, false);
+  return st.log.length < st.recipe.length ? step(ctx) : taste(st);
 }
 // Der Topf wird immer wieder zu heiß, aber nicht mehr, sobald der letzte Schritt offen ist: Ein Feuer soll nicht in den Umbau brennen
 function simmer(ctx, dt) {
@@ -83,6 +81,12 @@ function verdict(ctx) {
   if (poor) { ctx.fail('Der Moderator probierte die Suppe und moderierte danach leiser.'); hurt(s, 'soup'); }
   ctx.say(great ? 'Der Moderator probiert und bittet um Nachschlag.' : poor ? 'Der Moderator probiert und schweigt.' : 'Der Moderator probiert und nickt vorsichtig.', !poor, 'taste');
   ctx.speak('hostTaste', (great ? 4 : poor ? 0 : 2) + Math.floor(ctx.random() * 2));
+}
+// Offen, solange der Schritt auf die Crew wartet (der fremde Koch ist nicht gemeint)
+export function task({ stage: st }) {
+  if (st.phase === 'call') return actor.callTask(st);
+  if (st.phase === 'step' && !st.alone) return { left: st.left, total: st.total, name: `Rezept, Schritt ${st.log.length + 1}`, helper: 'der Kantinenkoch' };
+  return null;
 }
 function finish({ s }) {
   const st = s.stage;

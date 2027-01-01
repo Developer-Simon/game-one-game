@@ -25,6 +25,7 @@ import { ANSWERS, answerOf, card as outCard, doorOpen, PEOPLE, QUESTIONS as STRE
 import * as sandbox from './sandbox.js';
 import { createRig } from './rig.js';
 import { createProgress, PARTS } from './loading.js';
+import { stageOf } from './stages.js';
 import { readFile } from 'node:fs/promises';
 
 // Nur diese eine Panne, bereits im Gang
@@ -43,6 +44,8 @@ const catchUp = (g) => {
   if (c?.phase === 'on' && c.left < 0) for (const k of s.sets) Object.assign(k, k.id === c.next ? { ...L.SET_SPOT, at: 'stage' } : { ...L.DEPOT[k.id], at: 'depot' }, { holders: [] });
   s.mishaps = s.mishaps.filter((m) => !(m.left < 0));
   if (s.standin?.left < 0) { s.standin = null; s.leaving = null; }
+  const task = stageOf(s)?.task?.(s); // eine überfällige Rubrik ist fertig, der Wartende geht
+  if (task?.left < 0) { s.stage.phase = 'done'; if (s.stage.chef) s.stage.chef.until = s.t; }
   s.cams.forEach((k) => { if (!s.mishaps.some((m) => m.type === 'camera')) k.broken = false; });
 };
 
@@ -362,13 +365,17 @@ test('Teleshopping: Zeit abgelaufen, Anzahl der Angebote, Träger geht', () => {
   const g = shop();
   g.act('p2', propOf(g.s.stage.want)); g.leave('p2');
   g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.players[0].item, g.s.stage.want);
-  while (g.s.stage.phase === 'offer') g.tick(50);
-  assert.ok(!g.s.news[0].good && !g.s.players[0].item);
+  for (let i = 0; i < 600; i++) { g.tick(50); g.s.rating = 50; }
+  assert.ok(g.s.stage.phase === 'offer' && g.s.stage.left < 0 && g.s.players[0].item === g.s.stage.want, 'das Angebot wartet auf den Verkauf, der Träger bleibt');
   assert.equal(shop(2).s.stage.count, 2); assert.equal(shop(2).s.stage.total, 25_000);
   assert.equal(shop(5, 'easy').s.stage.count, 2);
   assert.equal(shop(5, 'hard').s.stage.total, 13_940);
-  const wants = new Set(), h = shop();
-  while (h.s.stage) { wants.add(h.s.stage.want); h.tick(50); h.s.rating = 80; }
+  const wants = new Set(), h = shop(), seller = h.s.players[0];
+  for (let i = 0; i < 1200 && h.s.stage; i++) {
+    const st = h.s.stage;
+    if (st.phase === 'offer') { wants.add(st.want); if (st.delivered) h.act(seller.id, priceOf(h)); else { h.act(seller.id, propOf(st.want)); h.act(seller.id, 'host'); } }
+    h.tick(50); h.s.rating = 80;
+  }
   assert.equal(wants.size, 3);
   assert.equal(h.s.news.filter((x) => x.type === 'shop').length, 3, 'jedes offene Angebot wird genau einmal gewertet');
 });
@@ -862,8 +869,8 @@ test('Wetter: falscher Effekt kostet und muss auslaufen, Zeit um kostet mehr', (
   g.act('p0', 'wind'); assert.equal(g.s.rating, 47); g.act('p0', 'wind'); assert.equal(g.s.rating, 47, 'nur einmal, solange er läuft');
   g.act('p0', 'sun'); g.act('p1', 'thunder'); pass(g, HOLD + 200, true); assert.equal(st.phase, 'ask', 'der Wind stört');
   pass(g, LASTS - HOLD, true); g.act('p0', 'sun'); g.act('p1', 'thunder'); pass(g, HOLD + 100, true); assert.equal(st.phase, 'pause');
-  const h = sky(5), r = h.s.stage; while (r.phase === 'ask') { h.s.rating = 50; h.tick(50); }
-  assert.ok(h.s.rating < 39 && !h.s.news[0].good);
+  const h = sky(5), r = h.s.stage; for (let i = 0; i < 600; i++) { h.s.rating = 50; h.tick(50); }
+  assert.ok(r.phase === 'ask' && r.left < 0, 'die Zeit um kostet nichts, das Wetter wartet');
 });
 
 test('Wetter: Gießkanne und Eimer holen, am Tisch ausleeren, Ducken lohnt sich', () => {
@@ -876,7 +883,7 @@ test('Wetter: Gießkanne und Eimer holen, am Tisch ausleeren, Ducken lohnt sich'
   g.act('p0', 'pour'); assert.equal(g.s.rating, 48, 'nur einmal je Ort');
   pass(g, 6000, true); assert.ok(p.shot === 0 && !g.s.spot, 'niemand holt ihn auf die Bühne');
   const h = sky(); h.s.stage.needs = ['rain', 'snow']; h.act('p0', 'tool1'); h.act('p0', 'cut1'); h.move('p0', { x: 5, z: -2.9, yaw: 0, low: true }); h.act('p0', 'pour'); assert.equal(h.s.rating, 50);
-  while (h.s.stage) { h.s.rating = 50; h.tick(50); } assert.equal(h.s.players[0].item, null);
+  while (h.s.stage) { catchUp(h); h.s.rating = 50; h.tick(50); } assert.equal(h.s.players[0].item, null);
 });
 
 test('Wetter: allein immer nur ein Effekt, Stufen und Unsinn', () => {
@@ -1033,8 +1040,11 @@ test('Kochen: Falsches kostet, Trödeln kostet mehr, zu weit weg geht nichts', (
   g.move(crewmate.id, NEAR); g.act(crewmate.id, 'feed'); assert.ok(cook.item === 'duck' && !crewmate.item);
   assert.equal(rate(() => g.act(cook.id, 'throw')), 47); assert.ok(!cook.item && st.log.length === 0);
   assert.equal(rate(() => g.act(cook.id, 'stir0')), 47); assert.equal(rate(() => g.act(cook.id, 'stir7')), 50); assert.equal(rate(() => g.act(crewmate.id, 'stir1')), 50);
-  st.left = 40; assert.ok(rate(() => g.tick(50)) < 44.2); assert.deepEqual(st.log, [false]); go(1000);
-  assert.equal(rate(() => g.act(cook.id, 'stir1')), 54); assert.deepEqual(st.log, [false, true]);
+  st.left = 40; assert.equal(rate(() => g.tick(50)), 50, 'Trödeln kostet nichts, der Schritt bleibt offen'); assert.ok(st.phase === 'step' && st.left < 0 && st.log.length === 0); go(1000);
+  assert.ok(st.phase === 'step' && st.log.length === 0);
+  g.act(crewmate.id, propOf('fish')); g.move(crewmate.id, NEAR); g.act(crewmate.id, 'feed');
+  assert.equal(rate(() => g.act(cook.id, 'throw')), 54); assert.deepEqual(st.log, [true]); go(1000);
+  assert.equal(rate(() => g.act(cook.id, 'stir1')), 54); assert.deepEqual(st.log, [true, true]);
   assert.equal(rate(() => g.act(cook.id, 'cool')), 49, 'ohne Not heruntergedreht');
 });
 
@@ -1067,7 +1077,8 @@ test('Kochen: kurz vor Schluss der Rubrik wird der Topf nicht mehr heiß', () =>
 
 test('Koch, Verkäufer, Wetterfrosch: wer nicht kommt oder geht, wird ersetzt', () => {
   const late = kitchen(5, 'normal', false); assert.ok(late.st.phase === 'call' && late.g.s.speaker === 'host'); late.g.act(late.st.who, 'mark'); assert.equal(late.st.phase, 'call', 'erst hingehen');
-  late.go(MARK_CALL + 100); assert.ok(late.st.chef && late.st.phase === 'wait' && !late.st.who); late.go(5600); assert.equal(late.st.phase, 'step');
+  late.go(MARK_CALL + 100); assert.ok(late.st.phase === 'call' && late.st.who && late.st.left < 0, 'wer nicht kommt, bleibt gerufen');
+  late.g.leave(late.st.who); late.go(50); assert.ok(late.st.chef && late.st.phase === 'wait' && !late.st.who); late.go(5600); assert.equal(late.st.phase, 'step');
   const gone = kitchen(); cookStep(gone); gone.g.leave(gone.st.who); gone.go(50); assert.ok(gone.st.chef && gone.st.log.length === 1); gone.go(5600); assert.ok(gone.st.phase === 'step' && gone.st.log.length === 1);
   const seen = { shopping: [0, 0], weather: [0, 0] };
   for (const kind of ['shopping', 'weather']) for (let seed = 1; seed <= 24; seed++) {
@@ -1075,7 +1086,7 @@ test('Koch, Verkäufer, Wetterfrosch: wer nicht kommt oder geht, wird ersetzt', 
     go(50); const st = g.s.stage, star = st.phase === 'call'; seen[kind][+star]++;
     if (!star) continue;
     const who = st.who; g.move(who, { ...st.spot, yaw: 0 });
-    if (seed % 2) { g.act(who, 'mark'); go(50); assert.ok(g.s.speaker === 'star' && front(g.s) === st.spot && ['offer', 'ask'].includes(st.phase) && st.n === 1); assert.equal(g.s.line.pool === 'hostWeather', false); g.leave(who); go(50); } else go(MARK_CALL + 50);
+    if (seed % 2) { g.act(who, 'mark'); go(50); assert.ok(g.s.speaker === 'star' && front(g.s) === st.spot && ['offer', 'ask'].includes(st.phase) && st.n === 1); assert.equal(g.s.line.pool === 'hostWeather', false); g.leave(who); go(50); } else { g.leave(who); go(50); }
     assert.ok(!st.who && ['offer', 'ask'].includes(st.phase) && st.n === 1 && front(g.s) === g.s.host && g.s.speaker === 'host'); go(6000); assert.equal(g.s.host.at, kind === 'shopping' ? 'stand' : 'weather');
   }
   for (const n of Object.values(seen).flat()) assert.ok(n > 4, JSON.stringify(seen));

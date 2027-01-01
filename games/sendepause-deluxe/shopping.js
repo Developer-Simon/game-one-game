@@ -23,12 +23,6 @@ function close({ s }) {
   clear(s);
   Object.assign(s.stage, s.stage.n < s.stage.count ? { phase: 'pause', left: PAUSE } : { phase: 'done', left: 0 });
 }
-function flop(ctx) {
-  ctx.score(-12 * ctx.tune.bad);
-  ctx.fail('Beim Teleshopping kaufte niemand etwas, auch nicht aus Mitleid.');
-  ctx.say('Niemand ruft an. Der Ladenhüter bleibt im Regal.', false, 'shop');
-  close(ctx);
-}
 
 export function start(ctx) {
   const { s, shuffle } = ctx, count = s.players.length <= 2 || s.difficulty === 'easy' ? 2 : 3;
@@ -38,8 +32,15 @@ export function start(ctx) {
 export function tick(ctx, dt, frozen) {
   const st = ctx.s.stage;
   if (actor.tick(ctx, dt, frozen, (c, called) => called && offer(c))) return;
-  if (frozen || st.phase === 'done' || (st.left -= dt) > 0) return;
-  if (st.phase === 'pause') offer(ctx); else flop(ctx);
+  if (frozen || st.phase === 'done') return;
+  st.left -= dt;
+  if (st.phase === 'pause' && st.left <= 0) offer(ctx); // ein offenes Angebot läuft nicht ab, es wartet auf die Crew
+}
+// Offen, solange ein Angebot auf den Verkauf wartet oder der Verkäufer fehlt
+export function task({ stage: st }) {
+  if (st.phase === 'call') return actor.callTask(st);
+  if (st.phase === 'offer') return { left: st.left, total: st.total, name: `Angebot ${st.n}`, helper: 'Frau Krawuttke' };
+  return null;
 }
 export function act(ctx, p, name, i) {
   const { s, score, say } = ctx, st = s.stage;
@@ -68,10 +69,7 @@ export function act(ctx, p, name, i) {
   }
   return false;
 }
-export function end(ctx) {
-  if (ctx.s.stage.phase === 'offer') flop(ctx);
-  clear(ctx.s);
-}
+export function end(ctx) { clear(ctx.s); }
 
 // ---------- Texte für die Anzeige ----------
 export function card(v, id, here) {

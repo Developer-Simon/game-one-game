@@ -43,15 +43,6 @@ export function tick(ctx, dt, frozen) {
     ctx.say(`${PLACES[st.place]}: Vorhersage eingetroffen. Der Moderator wirkt überrascht.`, true, 'weather');
     return void rest(st);
   }
-  if (st.left > 0) return;
-  flop(ctx);
-}
-function flop(ctx) {
-  const st = ctx.s.stage;
-  ctx.score(-12 * ctx.tune.bad);
-  ctx.fail('Das Wetter fiel aus. Meteorologen sprechen von einem Studio.');
-  ctx.say(`In ${PLACES[st.place]} gibt es heute kein Wetter. Die Leute dort sind verwirrt.`, false, 'weather');
-  rest(st);
 }
 export function act(ctx, p, name, i) {
   const { s } = ctx, st = s.stage;
@@ -71,8 +62,14 @@ export function act(ctx, p, name, i) {
   if (!st.needs.includes(effect) && fresh) { ctx.score(-3); ctx.say(`macht ${EFFECTS[effect]}. In ${PLACES[st.place]} sehen sie aus dem Fenster und wundern sich.`, false, 'silly', p.name); }
   return true;
 }
-export function end(ctx) { if (ctx.s.stage.phase === 'ask') flop(ctx); clear(ctx.s); }
+export function end(ctx) { clear(ctx.s); }
 
+// Offen, solange der Wetterfrosch ruft oder das Wetter noch nicht stimmt
+export function task({ stage: st }) {
+  if (st.phase === 'call') return actor.callTask(st);
+  if (st.phase === 'ask') return { left: st.left, total: st.total, name: `das Wetter für ${PLACES[st.place]}`, helper: 'der Moderator' };
+  return null;
+}
 // ---------- Texte für die Anzeige ----------
 export function card(v, id, here) {
   const st = v.stage;
