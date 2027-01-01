@@ -56,8 +56,8 @@ footer a { color: inherit; }
 .knopf.leise { background: #d9c49b; color: var(--tinte); }
 .knopf.leise:hover { background: #cbb380; }
 .sicherung .meldung { min-height: 1.5em; margin-top: .2rem; color: #c4203f; font-weight: 700; }
-dialog { width: min(36rem, calc(100% - 2rem)); padding: 1.4rem; border: 0; border-radius: 1rem; background: var(--papier); color: var(--tinte); box-shadow: 0 1rem 2rem rgba(40, 15, 0, .45); }
-dialog::backdrop { background: rgba(44, 26, 16, .55); }
+dialog { margin: auto; width: min(36rem, calc(100% - 2rem)); padding: 1.4rem; border: 0; border-radius: 1rem; background: var(--papier); color: var(--tinte); box-shadow: 0 1rem 2rem rgba(40, 15, 0, .45); }
+dialog::backdrop { background: rgba(44, 26, 16, .45); backdrop-filter: blur(8px); }
 dialog h2 { font-size: 1.5rem; margin-bottom: .8rem; }
 .vergleich { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
 .vergleich h3 { font-size: 1rem; margin-bottom: .3rem; }
