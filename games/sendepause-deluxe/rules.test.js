@@ -1631,7 +1631,10 @@ test('Endscreen: zurück in die Lobby, neue Leute kommen dazu', () => {
   g.s.rating = -1; g.tick(50);
   assert.equal(g.s.phase, 'over');
   const round = g.s.round;
+  Object.assign(g.s.players[0], { yaw: 2.1, pitch: -0.6, y: 0.3, low: true });
   g.toLobby();
+  const [p] = g.s.players;
+  assert.deepEqual([p.yaw, p.pitch, p.y, p.low], [0, 0, 0, false], 'fürs Gruppenbild wieder nach vorn');
   assert.deepEqual([g.s.phase, g.s.newspaper, g.s.round], ['lobby', null, round + 1]);
   assert.equal(g.join('neu', 'Neu'), true);
   g.start();

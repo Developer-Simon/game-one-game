@@ -239,6 +239,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       s.round++;
       assignPosts();
       s.newspaper = null;
+      s.players.forEach((p) => Object.assign(p, { yaw: 0, pitch: 0, y: 0, low: false })); // fürs Gruppenbild
       s.phase = 'lobby';
     },
     spawn,

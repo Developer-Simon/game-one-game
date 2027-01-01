@@ -811,6 +811,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
         p.position.y = damp(p.position.y, way.y, 9, dt);
         p.userData.seated = false;
         p.userData.mouth.scale.y = 0.2;
+        p.userData.head.rotation.set(0, 0, 0); p.userData.sleepy = p.userData.lift = p.userData.mood = 0; // wer hereinkommt, hat die letzte Sendung vergessen
         life(p, time, dt);
         continue;
       }
