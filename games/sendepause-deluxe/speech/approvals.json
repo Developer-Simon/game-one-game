@@ -220,5 +220,8 @@
   "hostProbeHint-14": true,
   "hostProbeHint-15": true,
   "hostProbeHint-16": true,
-  "hostProbeHint-17": true
+  "hostProbeHint-17": true,
+  "hostProbe-11": true,
+  "hostProbeHint-18": true,
+  "hostProbeHint-19": true
 }
