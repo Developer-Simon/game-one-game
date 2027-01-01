@@ -70,8 +70,8 @@ export function act(ctx, p, name, i) {
   const fresh = !(st.on[effect] > s.t);
   st.on = { ...st.on, [effect]: s.t + LASTS };
   st.by = { ...st.by, [effect]: p.id };
-  if (name === 'pour' && !st.wet && !p.low && inShot(s, p)) { st.wet = true; ctx.score(-2); ctx.say('gießt gut sichtbar ins Bild. Der Zauber ist dahin.', false, 'silly', p.name); }
-  if (!st.needs.includes(effect) && fresh) { ctx.score(-3); ctx.say(`macht ${EFFECTS[effect]}. In ${PLACES[st.place]} sehen sie aus dem Fenster und wundern sich.`, false, 'silly', p.name); }
+  if (name === 'pour' && !st.wet && !p.low && inShot(s, p)) { st.wet = true; ctx.slip(); ctx.score(-2); ctx.say('gießt gut sichtbar ins Bild. Der Zauber ist dahin.', false, 'silly', p.name); }
+  if (!st.needs.includes(effect) && fresh) { ctx.slip(); ctx.score(-3); ctx.say(`macht ${EFFECTS[effect]}. In ${PLACES[st.place]} sehen sie aus dem Fenster und wundern sich.`, false, 'silly', p.name); }
   return true;
 }
 export function end(ctx) { clear(ctx.s); }

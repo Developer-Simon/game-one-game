@@ -7,4 +7,4 @@ export function take(s, p, i, used = []) {
   const id = PROPS[i]?.id;
   if (id && p.item !== 'extinguisher' && !used.includes(id) && !s.players.some((q) => q.item === id)) p.item = id;
 }
-export function back(ctx, p, text) { p.item = null; ctx.score(-3); ctx.say(text, false, 'silly', p.name); }
+export function back(ctx, p, text) { p.item = null; ctx.slip(); ctx.score(-3); ctx.say(text, false, 'silly', p.name); }

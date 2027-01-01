@@ -170,7 +170,7 @@ export function act(ctx, p, name, i, value) {
     if (!rep || st.phase !== 'find' || !PASSERS[i] || distance(p, PASSERS[i]) > NEAR || st.tried.includes(i)) return true;
     if (i === wanted(st)) { talk(ctx, i); return true; }
     st.tried = [...st.tried, i];
-    ctx.score(-3);
+    ctx.slip(); ctx.score(-3);
     ctx.say('fragt den Falschen. Der wartet nur auf den Bus.', false, 'silly', p.name);
     return true;
   }

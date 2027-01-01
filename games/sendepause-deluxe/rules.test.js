@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
+import { worth } from './rating.js';
 import { crew, look, priceOf, propOf, rng } from './testcrew.js';
 import { COLORS, LEVELS, MISHAPS, PROPS, rescueMishap, tuning } from './mishaps.js';
 import { aged, allowed, cleanPlan, drawRundown, minutes, RUBRICS, segmentAt, showTime } from './rundown.js';
@@ -853,7 +854,7 @@ test('Jonglieren: Wunsch fangen, fallen lassen, oben halten', () => {
   r = g.s.rating; toss(st.wish); assert.ok(g.s.rating === r + 3 && st.air.length === 2);
   r = g.s.rating; g.act(who, 'drop'); assert.ok(st.air.length === 1 && g.s.rating === r - 2);
   while (st.air.length < 4) toss(st.wish);
-  assert.ok(st.wish === null && st.flight.kind === 'catch' && callOf(st) === ''); r = g.s.rating; pass(g, 6100); assert.ok(g.s.rating > r + 6 && st.phase === 'done');
+  assert.ok(st.wish === null && st.flight.kind === 'catch' && callOf(st) === ''); r = g.s.rating; pass(g, 6100); assert.ok(g.s.rating > r + 7 * worth(r) - 0.5 && st.phase === 'done');
 });
 
 test('Geschick: Turm kippt ohne Gegenlenken, Takt will getroffen werden', () => {
@@ -1252,7 +1253,7 @@ test('Einspringen: Er geht zur Tür, einer übernimmt, trifft fünf Gesten, und 
     g.act('p1', 'emote', g.s.standin.emote);
     assert.ok(!(g.s.standin.gap > 0), 'andere zählen nicht');
     g.act('p0', 'emote', g.s.standin.emote);
-    assert.equal(g.s.rating, before + 3);
+    assert.equal(g.s.rating, before + 3 * worth(before));
     run(g, 1);
   }
   assert.equal(g.s.standin.phase, 'back');
@@ -1611,4 +1612,47 @@ test('no game state contains a look', () => {
   const g = createGame(rng(3), { events: false, pre: true });
   g.join('a', 'A');
   assert.equal(JSON.stringify(g.view()).includes('"look"'), false);
+});
+
+test('Sendung: eine untätige Crew von vier bekommt eine 6', () => {
+  const g = crew(4, 7, 'normal');
+  for (let i = 0; g.s.phase === 'running' && i < 100_000; i++) g.tick(50);
+  assert.equal(g.s.phase, 'over');
+  assert.equal(g.s.newspaper.grade, '6');
+});
+
+test('Protokoll: nur die Pointe (Wert 1) zählt als Lacher', () => {
+  const [miss, hit] = [0, 1].map((v) => { const g = crew(2, 7, 'normal', false); g.tick(50); g.act('p0', 'laugh', v); return g.record().people.p0.laughs; });
+  assert.deepEqual([miss, hit], [0, 1]);
+});
+
+test('Endscreen: zurück in die Lobby, neue Leute kommen dazu', () => {
+  const g = crew(2);
+  g.s.rating = -1; g.tick(50);
+  assert.equal(g.s.phase, 'over');
+  const round = g.s.round;
+  Object.assign(g.s.players[0], { yaw: 2.1, pitch: -0.6, y: 0.3, low: true });
+  g.toLobby();
+  const [p] = g.s.players;
+  assert.deepEqual([p.yaw, p.pitch, p.y, p.low], [0, 0, 0, false], 'fürs Gruppenbild wieder nach vorn');
+  assert.deepEqual([g.s.phase, g.s.newspaper, g.s.round], ['lobby', null, round + 1]);
+  assert.equal(g.join('neu', 'Neu'), true);
+  g.start();
+  assert.deepEqual([g.s.phase, g.s.round, g.s.players.length], ['running', round + 1, 3]);
+});
+
+test('Studiogast: Im Stromausfall ruht das Gespräch und der Redebeitrag beginnt danach neu', () => {
+  const g = crew(2, 5, 'normal', false, null, undefined, false, { count: 3, off: ['cooking', 'shopping', 'weather', 'quiz', 'outside'], acts: [] });
+  const go = (ms) => { for (let i = 0; i < ms / 50; i++) { g.tick(50); g.s.rating = 60; } };
+  while (!g.s.lady) go(100);
+  go(3000);
+  assert.equal(g.s.speaker, 'host');
+  g.s.mishaps.push({ id: 999, type: 'blackout', phase: 'on', left: 1e9, total: 1e9, fuses: {} });
+  go(20_000);
+  assert.equal(g.s.speaker, 'host', 'im Dunkeln antwortet niemand');
+  g.s.mishaps = [];
+  go(3000);
+  assert.equal(g.s.speaker, 'host', 'er setzt neu an');
+  go(8000);
+  assert.equal(g.s.speaker, 'guest');
 });

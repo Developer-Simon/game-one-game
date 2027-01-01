@@ -59,6 +59,11 @@ Kein Build-Schritt.
 | `rig.js` | Gleichgewicht und Takt, läuft beim Gast |
 | `spot.js` | Aus Versehen im Bild: was die Kameras sehen und wen der Moderator holt |
 | `rules.js` | Spielregeln, laufen nur beim Host |
+| `rating.js` | Die Quote: Erfolge zählen weniger, je höher sie steht, Ruhe zieht sie zur Mitte |
+| `record.js` | Protokoll der Sendung: offene Aufgaben, Pannen, Luft, Quote, wer half |
+| `review.js` | Auswertung des Protokolls: Noten, Kurve, Höhepunkte, Schlagzeile |
+| `awards.js` | Preise am Ende: Titel für den klaren Spitzenreiter, Trostpreis für alle anderen |
+| `paper.js` | Das Kreisblatt am Ende: Kurve, Höhepunkte, Bereiche und Preise |
 | `emotes.js` | Emotes auf den Tasten 1 bis 6 |
 | `soundboard.js` | Soundboard: die Knöpfe im Studio. Brett, Ladefenster und eigene Sounds liegen in `core/soundboard/` |
 | `wheel.js` | Kategorien und Zielgeometrie des Emote-Rads |
@@ -104,6 +109,8 @@ Vor der Sendung läuft ein Vorlauf: Die Crew beginnt in der Garderobe und geht d
 Bleiben Aufgaben offen, nachdem die Zeit abgelaufen ist, kostet das Quote, und zwar umso mehr, je länger sie liegen. Dann kann die Crew am mittleren Knopf rechts an der Wand eine Notfall-Werbepause ausrufen (E halten; kurz drücken schaltet dort den Film): Die Uhren stehen still, bis alle mit dem Daumen hoch bereit sind, danach geht es weiter.
 
 Den Schwierigkeitsgrad stellt der Host in der Lobby ein. Wie oft Pannen kommen, hängt zusätzlich von der Spielerzahl ab (`tuning` in `mishaps.js`).
+
+Die Quote startet bei 50 Prozent: Gelungenes hebt sie, Pannen und liegengebliebene Aufgaben senken sie, und ohne Störung zieht sie zur Mitte zurück. Fällt sie auf null, ist die Sendung abgesetzt. Danach liegt ein Kreisblatt mit Gesamtnote (1+ bis 6), Quotenverlauf, Höhepunkten, Noten für Rubriken, Pannen, Bild und Ton und Pünktlichkeit sowie einem Preis für jede Person. Der Host kommt über „Zurück in die Lobby“ wieder zurück, damit Spätankömmlinge für die nächste Sendung beitreten können.
 
 ## Lizenz
 

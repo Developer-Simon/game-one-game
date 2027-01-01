@@ -33,6 +33,7 @@ import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
 import * as adbreak from './adbreak.js';
+import { render } from './paper.js';
 import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
 import { lateText, overdue, tasks } from './overtime.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
@@ -155,6 +156,7 @@ function hostGame(name, look) {
   game.setDifficulty(localStorage.getItem('difficulty'));
   chooseLevel = (level) => { game.setDifficulty(level); localStorage.setItem('difficulty', level); session.publish(); };
   $('start').onclick = $('again').onclick = () => { game.start(); session.publish(); controls.lock(); };
+  $('toLobby').onclick = () => { game.toLobby(); session.publish(); };
   try { game.setPlan(JSON.parse(localStorage.getItem('plan'))); } catch { /* unlesbar, dann eben alles zufällig */ }
   choosePlan = (plan) => { game.setPlan(plan); localStorage.setItem('plan', JSON.stringify(game.s.plan)); session.publish(); };
   // Takt aus einem Worker, damit er auch läuft, wenn der Tab im Hintergrund ist
@@ -176,6 +178,7 @@ function testRoom(name) {
   const broadcast = () => receive(game.view(), who);
   sendAct = (what, value) => { game.act(who, what, value); sandbox.together(game, what); broadcast(); };
   sendMove = (m) => game.move(who, m);
+  $('toLobby').onclick = () => { game.toLobby(); broadcast(); };
   const enter = (id) => {
     const p = game.s.players.find((q) => q.id === id);
     who = id;
@@ -283,6 +286,8 @@ function showSheets() {
   $('hud').hidden = phase !== 'running' || which === 'pause';
 }
 
+let shownPaper = null; // das Kreisblatt wird je neuem Ergebnis einmal gebaut
+
 function renderSheets(mine) {
   $('crew').replaceChildren(...view.players.map((p) => {
     const dot = el('i');
@@ -308,11 +313,9 @@ function renderSheets(mine) {
   renderPlan();
   const n = view.newspaper;
   if (n) {
-    $('headline').textContent = n.title;
-    $('finalRating').textContent = `Einschaltquote zum Schluss: ${n.rating} %`;
-    $('moments').replaceChildren(...n.moments.map((m) => el('p', {}, m)));
-    $('praise').textContent = [n.master, n.praise].filter(Boolean).join(' ');
+    if (JSON.stringify(n) !== shownPaper) { shownPaper = JSON.stringify(n); render($('review'), n); } // Gäste bekommen bei jeder Ansicht ein neues Objekt
     $('again').hidden = !isHost;
+    $('toLobby').hidden = !isHost;
     $('wait').hidden = isHost;
   }
 }
@@ -651,8 +654,19 @@ const streetVoice = () => {
   return !who || who.id === myId ? null : { x: who.x, z: who.z, room: 'street' };
 };
 function talk(now, find, silent) {
+  const boss = find('boss'), dark = find('blackout')?.phase === 'on';
+  // Den Chef begrüßt er noch, danach schweigt er
+  if (boss?.phase === 'on' && !view.pre && !view.standin && !offAir(view.stage) && !adbreak.onBreak(view)) {
+    if (remarked.has(boss.id)) return;
+    remarked.add(boss.id);
+    hush();
+    const line = next('hostBoss');
+    spoken.hostBoss = (spoken.hostBoss ?? 0) + 1;
+    aimMouth(STUDIO(view.host), 1);
+    return void (line ? say(line, STUDIO(view.host), 1) : play('phrase', STUDIO(view.host), 1));
+  }
   // Wer draußen dreht, hat das Studio im Ohr und hört es nicht durch die Wand
-  const curse = find('curse'), guest = view.speaker === 'guest' && !curse && !punch, at = view.stage?.kind === 'outside' && L.roomOf(me.x, me.z) === 'street' ? null : STUDIO(guest ? L.GUEST : view.host), loud = 0.85 + view.level * 0.65;
+  const curse = find('curse'), guest = view.speaker === 'guest' && !curse && !punch && !dark, at = view.stage?.kind === 'outside' && L.roomOf(me.x, me.z) === 'street' ? null : STUDIO(guest ? L.GUEST : view.host), loud = 0.85 + view.level * 0.65;
   if (silent || find('sneeze') || adbreak.onBreak(view)) return hush(); // in der Werbepause redet der Moderator nicht
   if (offAir(view.stage)) { // Jetzt spricht der Film, überall gleich laut
     if (filmLine === null) { hush(); filmLine = 0; }
@@ -666,6 +680,10 @@ function talk(now, find, silent) {
   if (curse) return swear(now, curse, at, loud);
   // Sätze, die der Host vorgibt: Aufruf, Fragen, Ansagen
   if (view.lady && view.lady.from !== ladySeen) { ladySeen = view.lady.from; turn = { who: view.speaker, since: now, n: 0 }; }
+  // Stromausfall mitten im Gespräch mit Frau Krawuttke: beide brechen ab, er sagt etwas dazu, nach dem Licht setzt der Beitrag neu an
+  const chatting = view.lady && segmentAt(view.rundown, view.t)?.guest;
+  if (dark && chatting && !turn.dark) { turn.dark = true; pauseTalk(500); }
+  if (!dark && turn.dark) { turn.dark = turn.said = false; turn.since = now; pauseTalk(800); }
   if (view.line && view.line.id !== lineSeen) {
     lineSeen = view.line.id;
     const line = lineOf(view.line.pool, view.line.i);
@@ -683,15 +701,16 @@ function talk(now, find, silent) {
   if (punch?.told) return void (punch = null);
   // Interview: je Sprecherwechsel ein Redebeitrag, Frage und Antwort haben dieselbe Nummer. Je Sendung ein anderes Gespräch
   const part = segmentAt(view.rundown, view.t), size = guest ? 3 : 4;
-  if (part?.guest && view.lady && !punch && !turn.said) {
+  if (part?.guest && view.lady && !punch && !dark && !turn.said) {
     turn.said = true;
     const line = turn.n < size && lineOf(guest ? 'guest' : 'hostTalk', view.lady.talk * size + turn.n);
     if (line && now - turn.since < 5000 && view.t + line.buffer.duration * 1000 < part.until) { nextSound.talk = now + hostSays(say(line, at, loud), guest) + 300; return; }
   }
   const remark = !guest && !punch && view.mishaps.find((m) => REMARKS[m.type] && m.phase === 'on' && !remarked.has(m.id));
   const pool = punch ? punch.pool : guest ? 'guest' : remark ? REMARKS[remark.type] : spoken.hostHello ? part.lines : 'hostHello';
+  if (dark && chatting && !remark) return; // sonst bleibt es still, bis das Licht da ist
   const line = next(pool, pool === 'hostHello' ? view.round : undefined);
-  if (part?.guest && view.lady && !punch && line && (turn.n < 3 || view.t + line.buffer.duration * 1000 > part.until)) return; // erst nach dem Gespräch ist Platz für anderes
+  if (part?.guest && view.lady && !punch && !(dark && remark) && line && (turn.n < 3 || view.t + line.buffer.duration * 1000 > part.until)) return; // erst nach dem Gespräch ist Platz für anderes
   if (remark) remarked.add(remark.id);
   spoken[pool] = (spoken[pool] ?? 0) + 1;
   if (punch) {

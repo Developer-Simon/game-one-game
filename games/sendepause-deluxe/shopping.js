@@ -64,7 +64,7 @@ export function act(ctx, p, name, i) {
   }
   if (name === 'host') {
     if (!isProp(p.item) || st.delivered) return true;
-    if (p.item === st.want) { st.delivered = true; st.carrier = p.id; } else { score(-3); say('bringt das falsche Produkt. Er verkauft es fast trotzdem.', false, 'silly', p.name); }
+    if (p.item === st.want) { st.delivered = true; st.carrier = p.id; } else { ctx.slip(); score(-3); say('bringt das falsche Produkt. Er verkauft es fast trotzdem.', false, 'silly', p.name); }
     p.item = null;
     return true;
   }
@@ -75,7 +75,7 @@ export function act(ctx, p, name, i) {
       for (const id of new Set([p.id, st.carrier])) ctx.credit(id);
       say('Verkauft! Drei Anrufer, einer davon hat sich nicht verwählt.', true, 'shop');
       close(ctx);
-    } else { score(-3); st.lockedUntil = s.t + 3000; say('blendet den falschen Preis ein. Die Rechtsabteilung schwitzt.', false, 'silly', p.name); }
+    } else { ctx.slip(); score(-3); st.lockedUntil = s.t + 3000; say('blendet den falschen Preis ein. Die Rechtsabteilung schwitzt.', false, 'silly', p.name); }
     return true;
   }
   return false;

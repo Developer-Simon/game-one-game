@@ -63,6 +63,7 @@ function rest(ctx, k) {
   const st = ctx.s.stage;
   Object.assign(st, { phase: 'pause', left: PAUSE, total: PAUSE, result: k, shows: [] });
   if (k !== null) return ctx.speak('hostRight', Math.floor(ctx.random() * 3));
+  ctx.missed();
   ctx.score(-9 * ctx.tune.bad);
   ctx.fail('Beim Quiz wusste niemand etwas. Zu Hause wusste es jeder.');
   ctx.say(`Niemand weiß es. Richtig war: ${QUESTIONS[st.q].answers[st.right]}.`, false, 'quiz');
@@ -78,7 +79,7 @@ function reply(ctx, k, i) {
     return rest(ctx, k);
   }
   st.out = st.out.map((o, j) => o || j === k);
-  if (!lady) ctx.score(-3);
+  if (!lady) { ctx.slip(); ctx.score(-3); }
   ctx.say(`liegt daneben: ${QUESTIONS[st.q].answers[i]}.`, false, 'silly', name);
   if (st.out.every(Boolean)) rest(ctx, null);
 }
