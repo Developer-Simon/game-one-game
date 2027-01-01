@@ -41,3 +41,9 @@ test('unknown actions do not throw', () => {
   club.move('nobody', null);
   assert.deepEqual(club.s.social, []);
 });
+
+test('no game state contains a look', () => {
+  const club = open();
+  club.join('g1', 'Bo');
+  assert.equal(JSON.stringify(club.view()).includes('"look"'), false);
+});

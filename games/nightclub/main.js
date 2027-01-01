@@ -5,6 +5,8 @@ import { createClub } from './rules.js';
 import * as L from './layout.js';
 import { createRoom, joinRoom } from '../../core/net.js';
 import { hostSession, joinSession, startClock } from '../../core/session.js';
+import { createLooks } from '../../core/looks.js';
+import { loadCharacter } from '../../core/character.js';
 import { createControls } from '../../core/controls.js';
 import { stepBody } from '../../core/movement.js';
 import { pickMate } from '../../core/interact.js';
@@ -23,7 +25,8 @@ const debug = new URLSearchParams(location.search).has('debug');
 const toast = createToast($('toast'));
 const said = (icon) => floatIcon($('said'), icon);
 
-const world = createWorld($('view'));
+const looks = createLooks();
+const world = createWorld($('view'), { looks });
 const room = location.hash.slice(1);
 let guest = null, view = null, myId = null, socialSeen = 0;
 let inside = false; // false: still in the lobby, the group picture; true: in the club
@@ -109,11 +112,13 @@ const onError = (type) => {
   else fail(text);
 };
 
-function hostGame(name) {
+function hostGame(name, look) {
   const game = createClub();
   game.join('host', name);
   const session = hostSession({
     game,
+    looks,
+    look,
     open: (h) => createRoom(PREFIX, h),
     onView: receive,
     onReady: (code) => { $('link').value = `${location.href.split('#')[0]}#${code}`; setMessage(''); game.start(); session.publish(); },
@@ -125,10 +130,11 @@ function hostGame(name) {
   if (debug) window.game = game;
 }
 
-function joinGame(name) {
+function joinGame(name, look) {
   const session = joinSession({
+    looks,
     open: (h) => joinRoom(PREFIX, room, h),
-    onReady: (s) => { guest = s; s.join(name); },
+    onReady: (s) => { guest = s; s.join(name, look); },
     onView: (v, id) => { setMessage(''); receive(v, id); },
     onFull: () => fail('Der Club ist voll.'),
     onLeave: () => { hushMemes(); soundboard.cancel(); fail('Der Host hat den Club verlassen.'); },
@@ -148,9 +154,10 @@ $('startForm').onsubmit = (ev) => {
   $('go').disabled = true;
   unlock();
   setMessage('Verbinde …');
-  if (guest) guest.join(name);
-  else if (room) joinGame(name);
-  else hostGame(name);
+  const look = loadCharacter();
+  if (guest) guest.join(name, look);
+  else if (room) joinGame(name, look);
+  else hostGame(name, look);
 };
 $('resume').onclick = () => controls.lock();
 $('copy').onclick = async () => {

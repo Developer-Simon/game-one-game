@@ -1607,3 +1607,8 @@ test('Vorlauf: Sind alle bereit und sitzt der Saal, beginnt der Countdown, sonst
   const h = make(); h.start(); run(h, 36.2); assert.ok(h.s.pre.go, 'niemand meldet sich'); run(h, 5.2); assert.equal(h.s.pre, null);
   const q = make(); q.setPlan({ count: 2, pre: false }); q.start(); assert.equal(q.s.pre, null, 'abgewählt');
 });
+test('no game state contains a look', () => {
+  const g = createGame(rng(3), { events: false, pre: true });
+  g.join('a', 'A');
+  assert.equal(JSON.stringify(g.view()).includes('"look"'), false);
+});
