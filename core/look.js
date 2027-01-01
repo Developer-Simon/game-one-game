@@ -8,5 +8,5 @@ const HAIR_COLORS = ['#2a1d16', '#6b3f22', '#d8b25e', '#a8452a', '#4a4d5c'];
 export function lookFor(name, color) {
   let n = 7;
   for (const c of name + color) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-  return { shirt: color, skin: SKINS[n % SKINS.length], style: HAIRS[(n >> 4) % HAIRS.length], hair: HAIR_COLORS[(n >> 8) % 5], glasses: (n >> 12) % 3 === 0 };
+  return { shirt: color, skin: SKINS[n % SKINS.length], style: HAIRS[(n >>> 4) % HAIRS.length], hair: HAIR_COLORS[(n >>> 8) % 5], glasses: (n >>> 12) % 3 === 0 };
 }
