@@ -4,7 +4,7 @@ import { ACT_NAMES } from './guest.js';
 import { RUBRICS } from './rundown.js';
 import { stageOf } from './stages.js';
 
-export const INTRO = 7500, DARK = 1500, PRAISE = 4500; // so lange dauern die Sätze des Moderators: hostProbe und hostProbeDone in speech/lines.json
+export const INTRO = 8000, DARK = 1500, PRAISE = 4500; // so lange dauern die Sätze des Moderators: hostProbe und hostProbeDone in speech/lines.json
 const OOPS = 4000, HINT = 5000; // hostProbeOops, hostProbeHint
 export const HINT_AFTER = 20_000; // so lange darf etwas hängen, bis er nachhilft
 export const EXPLAIN = {
