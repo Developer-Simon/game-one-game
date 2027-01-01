@@ -28,7 +28,7 @@ function chart(n) {
   }
   s.append(svg('path', { d: path(n.curve, W, H), fill: 'none', stroke: '#1d1a14', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
   n.moments.forEach((m, i) => {
-    const cx = PAD + m.x * (W - 2 * PAD), cy = y(at(m.x));
+    const cx = Math.min(W - PAD, Math.max(PAD, m.x * W)), cy = y(at(m.x));
     s.append(svg('circle', { cx, cy, r: 11, fill: '#1d1a14', stroke: '#f6f0df', 'stroke-width': 2 }),
       svg('text', { x: cx, y: cy + 4.5, 'text-anchor': 'middle', fill: '#f6f0df', 'font-size': 12, 'font-weight': 700, 'font-family': 'system-ui, sans-serif' }, String(i + 1)));
   });
@@ -46,6 +46,6 @@ export function render(box, n) {
     el('div', { className: 'areas' }, ...n.areas.map((a) => el('div', { className: 'area' },
       el('span', { className: 'label', textContent: a.name }), el('strong', { textContent: a.grade }), el('p', { textContent: a.detail })))),
     el('ul', { className: 'awards' }, ...n.awards.map((a) => el('li', {}, el('strong', { textContent: a.name }), ` ${a.title}`))),
-    n.master ? el('p', { className: 'master', textContent: n.master }) : null,
+    ...(n.master ? [el('p', { className: 'master', textContent: n.master })] : []),
   );
 }
