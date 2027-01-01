@@ -1,6 +1,6 @@
 // Reine Spielregeln: kein Netzwerk, kein 3D. Läuft nur beim Host.
 import { TALK } from './speech/talk.js';
-import { ANYTIME, COLORS, CURSES, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
+import { ANYTIME, COLORS, CURSES, hold, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
 import * as overtime from './overtime.js';
 import { aged, buildRundown, cleanPlan, drawRundown, moveEnd, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
@@ -57,7 +57,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     t: 0, rating: 50, news: [], mishaps: [], facing: 1, live: 1, level: 0, mood: 0.8,
     cams: cameras.freshCams(), field: cameras.freshField(), ops: [], host: host.freshHost(), lostFor: 0, moanAt: 0, speaker: 'host', trouble: { picture: false, sound: false, crowd: false },
     coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, laughs: 0, danceAt: 0, stage: null, seat: null, lady: null, line: null, spot: null, spots: 0, spotAt: 0, master: null,
-    standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null,
+    standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null, handed: null,
     change: null, sets: change.place(s.rundown), curtain: curtain.freshCurtain(), doors: doors.freshDoors(),
   });
   fresh();
@@ -135,6 +135,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s.seat = null;
     s.lady = s.line = s.spot = s.standin = null;
     s.ad = null;
+    s.handed = null;
     s.phase = 'over';
   };
 
@@ -265,6 +266,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0 }));
       }
       s.t += dt;
+      if (s.handed && s.t >= s.handed.until) s.handed = null;
       const brk = !!s.ad; // die letzte Sekunde der Pause bleibt Pause, auch wenn sie jetzt endet
       // Erst die Pause: Ihr Ende sieht die Uhren so, wie sie am Ende des letzten Ticks standen. Danach das Einfrieren
       if (brk) { adbreak.tick(ctx, dt); adbreak.freeze(s, dt); nextAt += dt; }
@@ -375,7 +377,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       if (name === 'prop' && PROPS[i] && active('prop') && !s.players.some((q) => q.item === PROPS[i].id)) p.item = PROPS[i].id;
       if (name === 'host') {
         const m = active('prop');
-        if (m && p.item === m.want) resolve(m, true, p);
+        if (m && p.item === m.want) { const item = p.item; resolve(m, true, p); hold(s, item); }
         else if (m && PROPS.some((x) => x.id === p.item)) { p.item = null; score(-3); say('bringt das Falsche. Der Moderator tut so, als wäre es ein Witz.', false, 'silly', p.name, 'wrongProp'); }
       }
       if (name === 'fuse' && i < 2) {

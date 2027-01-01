@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
 import { crew, look, priceOf, propOf, rng } from './testcrew.js';
-import { COLORS, LEVELS, MISHAPS, PROPS, tuning } from './mishaps.js';
+import { COLORS, LEVELS, MISHAPS, PROPS, rescueMishap, tuning } from './mishaps.js';
 import { aged, allowed, cleanPlan, drawRundown, minutes, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { CLIPS } from './clip.js';
 import * as L from './layout.js';
@@ -229,6 +229,27 @@ test('Requisite: falsche kostet etwas, richtige löst', () => {
   assert.ok(!gone(g, m) && g.s.news[0].type === 'silly' && !g.s.players[0].item);
   g.act('p0', 'prop' + right); g.act('p0', 'host');
   assert.ok(gone(g, m) && g.s.news[0].good && !g.s.players[0].item);
+});
+
+test('Requisite: der Moderator hält die richtige acht Sekunden lang in der freien Hand', () => {
+  const [g, m] = only('prop');
+  const right = PROPS.findIndex((p) => p.id === m.want), wrong = (right + 1) % 4;
+  g.act('p0', 'prop' + wrong); g.act('p0', 'host');
+  assert.equal(g.s.handed, null, 'falsche Requisite wird nicht gehalten');
+  g.act('p0', 'prop' + right); g.act('p0', 'host');
+  assert.deepEqual(g.s.handed, { item: m.want, until: g.s.t + 8000 });
+  g.tick(7000); assert.equal(g.s.handed?.item, m.want, 'noch nicht nach sieben Sekunden');
+  g.tick(1100); assert.equal(g.s.handed, null, 'nach acht Sekunden zurück ins Regal');
+});
+
+test('Requisite: Frau Krawuttke bringt die Requisite in der Werbepause, der Moderator hält sie', () => {
+  const g = crew(2, 7, 'normal', false, ['intro', 'finale']);
+  g.spawn('prop');
+  const m = g.s.mishaps.find((x) => x.type === 'prop');
+  const ctx = { s: g.s, score() {}, fail() {}, say() {}, tune: { bad: 1 } };
+  rescueMishap(ctx, m);
+  assert.deepEqual(g.s.handed, { item: m.want, until: g.s.t + 8000 });
+  assert.ok(!g.s.mishaps.includes(m));
 });
 
 test('Superfan rennt zum Moderator, klammert sich fest und lässt sich wegziehen', () => {

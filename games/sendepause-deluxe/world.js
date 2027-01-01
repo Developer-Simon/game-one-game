@@ -506,6 +506,7 @@ export function createWorld(canvas) {
   const filmButton = mesh(rbox(0.28, 0.08, 0.22, 0.03), glow('#ffd23f', 0.5), L.FILM.x, 1.05, L.FILM.z, scene);
   sign('FILM', '#ffd23f', L.FILM.x, 1.26, L.FILM.z - 0.18, 0, 0.42);
   const soldProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(L.SET_SPOT.x - 0.35, 1.02, L.SET_SPOT.z + 0.15); p.visible = false; scene.add(p); return p; }); // verkauft wird auf dem Stand
+const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, -0.1, 0.1); p.visible = false; host.userData.wrists[1].add(p); return p; }); // die freie Hand des Moderators, nach einer richtigen Requisite
   // Bühne des Studiogasts: Tischchen mit Hut oder Turm, jonglierte Requisiten fliegen vor ihm
   const TABLE = { x: 3.2, y: 0.62, z: -4.55 };
   mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 28), wood, TABLE.x, TABLE.y - 0.02, TABLE.z, scene);
@@ -846,6 +847,7 @@ export function createWorld(canvas) {
     const adReady = !!v && canCall(v); // der rote Knopf blinkt, solange die Crew überzogen ist
     adButton.material.color.set('#ff2a3a').multiplyScalar(adReady ? (Math.sin(time * 9) > 0 ? 2 : 0.6) : 0.25);
     soldProps.forEach((p, i) => { p.visible = selling && stageNow.delivered && PROPS[i].id === stageNow.want; });
+    handProps.forEach((p, i) => { p.visible = v?.handed?.item === PROPS[i].id; });
     const held = (v?.players ?? []).map((p) => p.item);
     wallExtinguisher.visible = !held.includes('extinguisher');
     const act = stageNow?.kind === 'guest' && stageNow.phase === 'show' ? stageNow : null, popped = act?.act === 'magic' && v.t < act.shownUntil;
@@ -869,7 +871,7 @@ export function createWorld(canvas) {
       else if (act.air) { p.rotation.z = juggled(p.position, k, used.length); }
       else p.position.set(TABLE.x, TABLE.y + 0.5, TABLE.z);
     });
-    shelfProps.forEach((p, i) => { p.visible = !held.includes(PROPS[i].id) && !soldProps[i].visible && !used.includes(PROPS[i].id) && flight?.item !== PROPS[i].id; });
+    shelfProps.forEach((p, i) => { p.visible = !held.includes(PROPS[i].id) && v?.handed?.item !== PROPS[i].id && !soldProps[i].visible && !used.includes(PROPS[i].id) && flight?.item !== PROPS[i].id; });
     toolProps.forEach((p, i) => { p.visible = !held.includes(TOOLS[i].id); });
     const own = me && !me.lobby ? v.players.find((p) => p.id === me.id)?.item ?? null : null, offered = own === 'mic' && stageNow?.mic === 'passer';
     myHand(own === 'cam' ? null : own); // durch die eigene Kamera schaut man hindurch

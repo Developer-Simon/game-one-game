@@ -130,6 +130,10 @@ export const MISHAPS = {
   },
 };
 
+// Die Requisite, die der Moderator in der freien Hand hält, bevor sie zurück ins Regal geht
+export const HAND_TIME = 8000;
+export const hold = (s, id) => { s.handed = { item: id, until: s.t + HAND_TIME }; };
+
 // Rettung in der Werbepause für die Pannen, die bleiben, bis jemand sie behebt: Kosten, wer einspringt, wo er steht
 export const HELP = {
   camera: { cost: 12, who: 'lady', text: 'Einmal draufhauen!', at: (m) => CAMS[m.cam] },
@@ -145,6 +149,6 @@ export function rescueMishap(ctx, m) {
   ctx.fail(def.review);
   ctx.say(def.bad, false, m.type, null, m.want);
   if (m.type === 'camera') s.cams[m.cam].broken = false;
-  if (m.type === 'prop') s.players.forEach((p) => { if (p.item !== 'extinguisher') p.item = null; });
+  if (m.type === 'prop') { s.players.forEach((p) => { if (p.item !== 'extinguisher') p.item = null; }); hold(s, m.want); }
   return { who: h.who, x: at.x, z: at.z, text: h.text };
 }
