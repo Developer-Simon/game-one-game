@@ -6,7 +6,7 @@ import { createGame } from './rules.js';
 import { brew, dish, perform, priceOf, propOf, report, rng, whisper } from './testcrew.js';
 import { needs } from './cooking.js';
 import { ACTS } from './guest.js';
-import { CROWD_SEATED, DESKS } from './layout.js';
+import { chefOf, CROWD_SEATED, DESKS } from './layout.js';
 import { arrive, freshHost } from './host.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 
@@ -270,4 +270,15 @@ test('die erste Probe fällt ihm nicht ins Wort, und vorher beginnt die Sendung 
   assert.equal(g.s.pre.go, false);
   until(g, () => probe(g));
   assert.ok(g.s.pre.at >= 22_000);
+});
+
+test('nach der Kochprobe bleibt kein Kantinenkoch im Bild', () => {
+  const g = start('cooking', 1);
+  let chef = null;
+  const frame = () => { chef = chefOf(chef, g.s); };
+  until(g, () => { frame(); return g.s.pre?.probe?.step === 'try'; });
+  assert.ok(chef, 'während der Probe kocht der Kantinenkoch');
+  skip(g);
+  until(g, () => { frame(); return !g.s.pre; });
+  assert.equal(chef, null);
 });
