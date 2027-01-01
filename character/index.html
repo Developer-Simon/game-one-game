@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meine Figur</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../core/ui.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "../core/vendor/three/three.module.js", "three/addons/": "../core/vendor/three/" } }</script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Figur drehen"></canvas>
+
+<main id="panel" class="glass">
+  <header class="top">
+    <h1>Meine Figur</h1>
+    <a id="back" class="back" href="../">Zurück</a>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="head" aria-selected="true" aria-controls="tabHead">Kopf</button>
+    <button type="button" role="tab" data-tab="clothes" aria-selected="false" aria-controls="tabClothes">Kleidung</button>
+  </div>
+  <div id="tabHead" class="parts" role="tabpanel"></div>
+  <div id="tabClothes" class="parts" role="tabpanel" hidden></div>
+
+  <div class="actions">
+    <button type="button" id="random">Zufall</button>
+    <button type="button" id="undo" hidden>Rückgängig</button>
+    <button type="button" id="load">Laden</button>
+    <button type="button" id="save">Sichern</button>
+    <button type="button" id="remove" hidden>Eigene Figur entfernen</button>
+  </div>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <p id="message" class="note" role="status"></p>
+  <div id="lobbyEmotes" role="group" aria-label="Emotes"></div>
+</main>
+
+<dialog id="confirm" class="glass" aria-labelledby="confirmTitle">
+  <form method="dialog">
+    <h2 id="confirmTitle"></h2>
+    <div class="actions">
+      <button type="submit" value="cancel">Abbrechen</button>
+      <button type="submit" value="ok" id="confirmOk" class="primary">Ersetzen</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>
