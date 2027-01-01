@@ -92,7 +92,7 @@ const report = (g, p, what, ok) => {
 };
 
 // Bringt die Zutat oder rührt, und dreht die Hitze herunter
-const dish = (g, p, what, ok = true) => {
+export const dish = (g, p, what, ok = true) => {
   const st = g.s.stage, home = { x: p.x, z: p.z, yaw: 0 };
   if (st?.kind !== 'cooking' || (what !== 'cool' && needs(st) !== what) || (!ok && what === 'cool')) return;
   const cook = g.s.players.find((q) => q.id === st.who) ?? p;

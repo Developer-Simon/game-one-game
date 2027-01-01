@@ -6,6 +6,7 @@ import { ACT_NAMES } from './guest.js';
 import { place } from './change.js';
 import { FIELD } from './cameras.js';
 import * as preshow from './preshow.js';
+import { titleOf } from './rehearsal.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { GRIP } from './fan.js';
 
@@ -22,6 +23,8 @@ export const SCENES = [
   { id: 'pre', name: 'Vorlauf', group: 'Rubriken', rubric: 'intro' }, show('cooking'), show('shopping'), show('weather'), show('quiz'), show('clip'), { id: 'change', name: 'Umbau', group: 'Rubriken', rubric: 'change' },
   { id: 'adbreak', name: 'Notfall-Werbepause', group: 'Rubriken', rubric: 'shopping' },
   ...Object.entries(ACT_NAMES).map(([act, name]) => ({ id: act + 'Act', name, group: 'Studiogast', rubric: 'guest', act })),
+  ...[{ id: 'basics' }, { id: 'cooking' }, { id: 'shopping' }, { id: 'weather' }, { id: 'quiz' }, { id: 'outside' }, ...Object.keys(ACT_NAMES).map((act) => ({ id: 'guest', act }))]
+    .map((probe) => ({ id: 'probe:' + (probe.act ? 'act:' + probe.act : probe.id), name: titleOf(probe), group: 'Proben', rubric: 'intro', probe })),
   { id: 'reporter', name: 'als Reporter', group: 'Außenreporter', rubric: 'outside', rep: ME, op: 'Mia' },
   { id: 'camera4', name: 'an Kamera 4', group: 'Außenreporter', rubric: 'outside', rep: 'Mia', op: ME },
   { id: 'control', name: 'in der Regie', group: 'Außenreporter', rubric: 'outside', rep: 'Mia', op: 'Tom', at: 'control' },
@@ -46,6 +49,7 @@ export function launch(game, scene) {
   s.pre = null;
   mates.forEach((p, i) => { const at = HOMES[i] ?? SPOTS.aside; game.move(p.id, { ...at, x: at.x + Math.max(0, i - 2) * 0.8 }); });
   if (scene?.id === 'pre') preshow.begin(s);
+  if (scene?.probe) { preshow.begin(s); Object.assign(s.pre, { at: L.CROWD_SEATED, said: 4, clap: true, queue: [scene.probe] }); s.t = 0; }
   const seg = s.rundown.find((g) => g.id === id);
   s.t = s.pre ? 0 : id === 'intro' ? 6100 : seg.from; // davor redet der Moderator nur
   if (scene?.id === 'standin') s.leaving = { why: 'mood', at: 0 };

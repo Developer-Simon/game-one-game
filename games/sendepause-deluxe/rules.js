@@ -3,9 +3,9 @@ import { TALK } from './speech/talk.js';
 import { pull, worth } from './rating.js';
 import { ANYTIME, COLORS, CURSES, hold, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
 import * as overtime from './overtime.js';
-import { aged, buildRundown, cleanPlan, drawRundown, moveEnd, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
+import { aged, buildRundown, cleanPlan, drawRundown, FAR_OFF, moveEnd, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
-import { distance, EXIT, GOAT_SPOT, PARCEL_SPOTS, roomOf, SEAT, SEAT_OUT, SPAWNS } from './layout.js';
+import { CROWD_SEATED, distance, EXIT, GOAT_SPOT, PARCEL_SPOTS, roomOf, SEAT, SEAT_OUT, SPAWNS } from './layout.js';
 import * as shopping from './shopping.js';
 import * as clip from './clip.js';
 import * as guest from './guest.js';
@@ -13,6 +13,7 @@ import * as weather from './weather.js';
 import * as contest from './contest.js';
 import * as outside from './outside.js';
 import * as preshow from './preshow.js';
+import * as rehearsal from './rehearsal.js';
 import * as spot from './spot.js';
 import * as change from './change.js';
 import * as flow from './flow.js';
@@ -66,7 +67,8 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s.suggestion = suggestComplexity(known, host);
     s.complexity = Math.min(wish ?? s.suggestion.value, host, MAX_LEVEL);
   };
-  const segment = () => segmentAt(s.rundown, s.t);
+  let probeSeg = null, before = null; // Probe im Vorlauf: ihre Rubrik und der Stand der Sendung davor
+  const segment = () => probeSeg ?? segmentAt(s.rundown, s.t);
   let record = createRecord(); // eine pro Sendung, neu in start()
   let speakIn = 0, part = 0, counter = 0, turnIn, drift, driftIn, wrongFor, cutBy;
   let tune = tuning(1, 'normal'), nextAt, queue, queueOf, lastType, applauded, onStage = null, onSeg = null, visit = null;
@@ -86,7 +88,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     for (let i = 0; n && i < Math.max(n, 3); i++) s.players[i % n].posts.push(POSTS[(i + s.round) % 3]);
   };
   const say = (text, good, type, name, item) => { s.news = [{ id: ++counter, text: name ? `${name} ${text}` : text, good, type, item }, ...s.news].slice(0, 5); };
-  const score = (n, own = false) => { if (s.ad && !own) return; s.rating = Math.max(0, Math.min(100, s.rating + (n > 0 ? n * worth(s.rating) : n))); }; // in der Werbepause zählt nur die Pause selbst, Erfolge zählen weniger je höher die Quote
+  const score = (n, own = false) => { if (s.pre) return; if (s.ad && !own) return; s.rating = Math.max(0, Math.min(100, s.rating + (n > 0 ? n * worth(s.rating) : n))); }; // in der Werbepause zählt nur die Pause selbst, Erfolge zählen weniger je höher die Quote
   const find = (type) => s.mishaps.find((m) => m.type === type);
   const active = (type) => { const m = find(type); return m?.phase === 'on' ? m : undefined; };
   const bound = (id) => guest.onChair(s) === id || contest.atDesk(s, id) || onMark(s) === id || standin.presenter(s) === id; // sitzt im Sessel, steht am Quizpult, an der Kulisse oder am Tisch
@@ -192,8 +194,27 @@ export function createGame(random = Math.random, { events = true, rundown = null
     credit: (id) => record.credit(id),
     fail: (text, label = segment().name) => record.moment(s.t, label, text),
     slip: (area) => record.slip(area), missed: () => record.missed(), rescued: (keys) => record.rescued(keys),
-    acting, spawn: (type) => spawn(type), get segment() { return segment(); },
+    acting, spawn: (type) => { if (!s.pre) spawn(type); }, get segment() { return segment(); },
     forced: act, speak: (pool, i) => { s.line = { id: ++counter, pool, i }; }, // Satz des Moderators, bei allen derselbe
+    rehearse: (dt) => rehearsal.tick(ctx, dt), hostWalks: (dt) => host.tick(ctx, dt),
+    // Eine Probe stellt ihre Rubrik allein auf die Bühne. Danach kommt alles wieder so, wie es vorher war
+    openStage(id, act) {
+      before ??= { cast: s.cast, asked: s.asked, lastAct: s.lastAct, talks: s.talks, leaving: s.leaving, acts: s.acts };
+      s.pre.rundown ??= s.rundown;
+      probeSeg = { ...RUBRICS[id], id, n: -1, from: 0, until: FAR_OFF };
+      s.rundown = [probeSeg];
+      s.sets = change.place(s.rundown);
+      if (act) { s.acts = [act]; s.lastAct = null; }
+      onStage = id;
+      STAGES[id].start(ctx, probeSeg);
+    },
+    closeStage() {
+      if (s.stage) STAGES[onStage].end(ctx);
+      Object.assign(s, before, { stage: null, seat: null, lady: null, line: null, news: [], master: null, mishaps: [], live: 1, level: 0, mood: 0.8, cams: cameras.freshCams(), field: cameras.freshField(), ops: [], curtain: curtain.freshCurtain(), doors: doors.freshDoors(), host: host.freshHost(), rundown: s.pre.rundown });
+      s.sets = change.place(s.rundown);
+      s.players.forEach((p) => { p.item = null; });
+      before = null; probeSeg = null; onStage = null;
+    },
   };
   // Beim Wechsel der Rubrik räumt der alte Baustein auf und der neue legt los
   const runStage = (dt, frozen) => {
@@ -305,7 +326,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
       tune = tuning(s.players.length, s.difficulty, plan.count);
       nextAt = 13_000; queueOf = lastType = null; applauded = false; onStage = onSeg = visit = null;
       if (s.standins) standin.plan(ctx);
-      if (pre && plan.pre) { preshow.begin(s); s.mood = 0.55; }
+      if (pre && (plan.pre || s.probes.length)) {
+        preshow.begin(s); s.mood = 0.55; s.pre.queue = [...s.probes];
+        if (!plan.pre) Object.assign(s.pre, { at: CROWD_SEATED, left: 0, said: 4, clap: true }); // ohne Vorlauf: nur Proben, dann der Countdown
+      }
       s.phase = 'running';
       s.newspaper = null;
     },
@@ -319,8 +343,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
         s.rating = 50;
         cameras.tick(s, dt);
         if (!preshow.tick(ctx, dt)) return;
-        Object.assign(s, { pre: null, host: host.freshHost(), level: 0, mood: 0.8, live: 1, cams: cameras.freshCams(), curtain: curtain.freshCurtain(), coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, danceAt: 0 });
+        const rundown = s.pre.rundown ?? s.rundown; // die echte Sendung, auch wenn zuletzt eine Probe lief
+        Object.assign(s, { pre: null, t: 0, news: [], rundown, host: host.freshHost(), level: 0, mood: 0.8, live: 1, cams: cameras.freshCams(), curtain: curtain.freshCurtain(), coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, danceAt: 0 });
         s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0 }));
+        record = createRecord(); // die Probe hat nichts in die Statistik geschrieben
       }
       s.t += dt;
       if (s.handed && s.t >= s.handed.until) s.handed = null;
@@ -378,7 +404,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
         if (!emote) return;
         soc.emit(emote.id, p);
         if (s.phase !== 'running') return;
-        if (s.pre) return preshow.emoted(s, p, emote.id);
+        if (s.pre) {
+          if (s.pre.probe) { if (emote.id === 'thumbs') rehearsal.vote(ctx, p); STAGES[onStage]?.emoted?.(ctx, p, value); return; }
+          return preshow.emoted(s, p, emote.id);
+        }
         if (adbreak.emoted(ctx, p, emote.id)) { if (s.rating <= 0) end(); return; }
         if (!boss) STAGES[onStage]?.emoted?.(ctx, p, value);
         if (!watched) { spot.emoted(ctx, p, value); standin.emoted(ctx, p, value); }

@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame } from './rules.js';
+import { dish, rng } from './testcrew.js';
+import { needs } from './cooking.js';
+import { EMOTES } from '../../core/gestures/emotes.js';
+
+const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
+const start = (id, n = 4, seen = []) => {
+  const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', id, 'finale'] });
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 10, seen: ['basics', ...seen] });
+  g.setComplexity(10); g.start();
+  return g;
+};
+const until = (g, cond, ms = 120_000) => { for (let t = 0; t < ms && !cond(); t += 100) g.tick(100); assert.ok(cond()); };
+const skip = (g) => g.s.players.forEach((p) => g.act(p.id, 'emote', THUMBS));
+const RUBRICS = ['cooking', 'shopping', 'weather', 'quiz', 'outside', 'guest'];
+const solveCooking = (g) => { const p = g.s.players.find((q) => q.id !== g.s.stage.who); dish(g, p, needs(g.s.stage)); };
+
+for (const id of RUBRICS) test(`Probe ${id}: wartet ohne Uhr und Kosten, lässt sich überspringen, danach frischer Start`, () => {
+  const g = start(id), real = JSON.stringify(g.s.rundown.map((x) => [x.id, x.from, x.until]));
+  until(g, () => g.s.pre?.probe?.step === 'try');
+  assert.equal(g.s.stage.kind, id === 'quiz' ? 'contest' : id);
+  for (let i = 0; i < 1200; i++) g.tick(100);
+  assert.equal(g.s.pre.probe.step, 'try');
+  assert.equal(g.s.rating, 50);
+  assert.deepEqual(g.s.mishaps, []);
+  skip(g);
+  until(g, () => !g.s.pre);
+  assert.equal(g.s.stage?.kind ?? null, null);
+  assert.ok(g.s.t < 200);
+  assert.equal(JSON.stringify(g.s.rundown.map((x) => [x.id, x.from, x.until])), real);
+  assert.ok(g.s.players.every((p) => p.item === null));
+});
+
+for (const n of [1, 4]) test(`Probe Kochen mit ${n}: ein richtiger Schritt beendet sie`, () => {
+  const g = start('cooking', n);
+  until(g, () => g.s.pre?.probe?.step === 'try');
+  const st = () => g.s.stage;
+  if (st().phase === 'call') { g.move(st().who, { ...st().spot, yaw: 0 }); g.act(st().who, 'mark'); }
+  until(g, () => st().phase === 'step' && !st().alone);
+  solveCooking(g); // Zutat bringen oder rühren, wie dish() in testcrew.js
+  until(g, () => g.s.pre?.probe?.step !== 'try', 5000);
+});
+
+test('geht jemand, auch der Gerufene, beginnt die Sendung trotzdem', () => {
+  const g = start('cooking', 4);
+  until(g, () => g.s.pre?.probe?.step === 'try');
+  g.leave(g.s.stage.who);
+  for (let i = 0; i < 100; i++) g.tick(100);
+  skip(g);
+  until(g, () => !g.s.pre);
+});
+
+test('ohne Vorlauf wird trotzdem geprobt, danach läuft nur der Countdown', () => {
+  const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'cooking', 'finale'] });
+  g.join('a', 'A', { level: 10, seen: ['basics'] }); g.setPlan({ count: 2, off: [], acts: [], pre: false }); g.start();
+  until(g, () => g.s.pre?.probe);
+  skip(g);
+  until(g, () => !g.s.pre, 8000);
+});
