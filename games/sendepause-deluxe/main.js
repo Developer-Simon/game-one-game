@@ -313,7 +313,7 @@ function renderSheets(mine) {
   renderPlan();
   const n = view.newspaper;
   if (n) {
-    if (n !== shownPaper) { shownPaper = n; render($('review'), n); }
+    if (JSON.stringify(n) !== shownPaper) { shownPaper = JSON.stringify(n); render($('review'), n); } // Gäste bekommen bei jeder Ansicht ein neues Objekt
     $('again').hidden = !isHost;
     $('toLobby').hidden = !isHost;
     $('wait').hidden = isHost;
