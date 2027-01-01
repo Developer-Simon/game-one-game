@@ -25,7 +25,7 @@ const calls = (g, ms) => {
   return out;
 };
 
-test('Hinweisrufe: siebzehn Stück', () => assert.equal(speech.hostProbeHint.length, 17));
+test('Hinweisrufe: neunzehn Stück', () => assert.equal(speech.hostProbeHint.length, 19));
 
 test('Grundlagen: nach 20 s ruft er nach der Kamera, dann wieder, und nach dem Schnitt nach dem Pegel', () => {
   const g = start(null, []);

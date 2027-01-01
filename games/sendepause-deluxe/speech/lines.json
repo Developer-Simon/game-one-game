@@ -396,7 +396,8 @@
     "Kreuzverhör. Ich frage. Die Regie weiß die Antwort, ihr haltet das Schild. So die Theorie.",
     "Zaubern. Der Gast lenkt ab, ihr schmuggelt. Geduckt, Leute. Ich sehe euch jetzt schon.",
     "Der Turm. Die Regie kennt die Reihenfolge, ihr bringt die Stücke. Ich geh mal zur Seite.",
-    "Jonglieren. Werft ihm zu, was das Publikum sehen will. Zu ihm, nicht an ihn."
+    "Jonglieren. Werft ihm zu, was das Publikum sehen will. Zu ihm, nicht an ihn.",
+    "Umbau. Alte Kulisse ins Lager, neue auf die Bühne. Erst der Vorhang, dann anpacken. Zu zweit geht es schneller."
   ],
   "hostProbeOops": [
     "Nein. Nein, nein. Gut, dass wir proben.",
@@ -431,6 +432,8 @@
     "Das Schild, bitte. Unser Gast weiß nicht, wer er ist.",
     "Wo bleibt die Zutat für den Zauber? Holt sie und ab unter den Tisch.",
     "Der Turm ist noch sehr flach. Regie, was kommt als Nächstes?",
-    "Er jongliert mit Luft. Werft ihm was zu."
+    "Er jongliert mit Luft. Werft ihm was zu.",
+    "Der Vorhang ist noch zu. Am Seil neben dem Tor ziehen, bitte.",
+    "Die Kulisse steht noch. Anpacken und schieben, von allein rollt hier nichts."
   ]
 }

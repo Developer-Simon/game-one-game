@@ -24,7 +24,7 @@ export const SCENES = [
   { id: 'pre', name: 'Vorlauf', group: 'Rubriken', rubric: 'intro' }, show('cooking'), show('shopping'), show('weather'), show('quiz'), show('clip'), { id: 'change', name: 'Umbau', group: 'Rubriken', rubric: 'change' },
   { id: 'adbreak', name: 'Notfall-Werbepause', group: 'Rubriken', rubric: 'shopping' },
   ...Object.entries(ACT_NAMES).map(([act, name]) => ({ id: act + 'Act', name, group: 'Studiogast', rubric: 'guest', act })),
-  ...[{ id: 'basics' }, { id: 'cooking' }, { id: 'shopping' }, { id: 'weather' }, { id: 'quiz' }, { id: 'outside' }, ...Object.keys(ACT_NAMES).map((act) => ({ id: 'guest', act }))]
+  ...[{ id: 'basics' }, { id: 'change' }, { id: 'cooking' }, { id: 'shopping' }, { id: 'weather' }, { id: 'quiz' }, { id: 'outside' }, ...Object.keys(ACT_NAMES).map((act) => ({ id: 'guest', act }))]
     .map((probe) => ({ id: 'probe:' + (probe.act ? 'act:' + probe.act : probe.id), name: titleOf(probe), group: 'Proben', rubric: 'intro', probe })),
   { id: 'reporter', name: 'als Reporter', group: 'Außenreporter', rubric: 'outside', rep: ME, op: 'Mia' },
   { id: 'camera4', name: 'an Kamera 4', group: 'Außenreporter', rubric: 'outside', rep: 'Mia', op: ME },

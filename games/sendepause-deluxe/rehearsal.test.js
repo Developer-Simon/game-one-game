@@ -6,7 +6,7 @@ import { createGame } from './rules.js';
 import { brew, dish, perform, priceOf, propOf, report, rng, whisper } from './testcrew.js';
 import { needs } from './cooking.js';
 import { ACTS } from './guest.js';
-import { chefOf, CROWD_SEATED, DESKS } from './layout.js';
+import { chefOf, CROWD_SEATED, CURTAIN, DEPOT, DESKS } from './layout.js';
 import { arrive, freshHost } from './host.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 
@@ -281,4 +281,40 @@ test('nach der Kochprobe bleibt kein Kantinenkoch im Bild', () => {
   skip(g);
   until(g, () => { frame(); return !g.s.pre; });
   assert.equal(chef, null);
+});
+
+const newToChange = (n = 2) => {
+  const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'cooking', 'change', 'shopping', 'finale'] });
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 10, seen: ['basics', 'cooking', 'shopping'] });
+  g.setComplexity(10); g.start();
+  return g;
+};
+
+test('Probe Umbau: Vorhang auf, eine Kulisse an ihren Platz, danach steht alles wie vorher', () => {
+  const g = newToChange();
+  assert.deepEqual(g.s.probes, [{ id: 'change' }]);
+  const before = JSON.stringify(g.s.sets);
+  until(g, () => g.s.pre?.probe?.step === 'try');
+  assert.equal(g.s.change.phase, 'on');
+  for (let i = 0; i < 1200; i++) g.tick(100);
+  assert.equal(g.s.pre.probe.step, 'try');
+  assert.equal(g.s.change.left, g.s.change.total);
+  g.move('p0', { x: CURTAIN.x - 0.5, z: CURTAIN.z, yaw: 0 }); g.act('p0', 'curtain');
+  assert.equal(g.s.curtain.open, true);
+  const old = g.s.sets.find((k) => k.id === g.s.change.old);
+  g.move('p0', { x: old.x - 1.5, z: old.z, yaw: 0 }); g.act('p0', 'grab', old.id);
+  assert.equal(old.holders.length, 1);
+  Object.assign(old, DEPOT[old.id]); // geschoben, bis sie auf ihrem Platz im Lager steht
+  g.move('p0', { x: old.x - old.holders[0].dx, z: old.z - old.holders[0].dz, yaw: 0 });
+  until(g, () => g.s.pre?.probe?.step !== 'try', 3000);
+  until(g, () => !g.s.pre);
+  assert.equal(g.s.change, null);
+  assert.equal(g.s.curtain.open, false);
+  assert.equal(JSON.stringify(g.s.sets), before);
+});
+
+test('Probe Umbau: nur wenn umgebaut wird und jemand ihn nicht kennt', () => {
+  const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'cooking', 'finale'] });
+  g.join('a', 'A', { level: 10, seen: ['basics', 'cooking'] }); g.start();
+  assert.deepEqual(g.s.probes, []);
 });

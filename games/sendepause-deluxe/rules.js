@@ -161,7 +161,8 @@ export function createGame(random = Math.random, { events = true, rundown = null
     if (ids.includes('guest') && acts.length && (open.includes('guest') || list.length < 2)) act = pick(acts);
     if (act) { const i = list.findIndex((x) => x.id === 'guest'); if (i < 0) list.push({ id: 'guest', act }); else list[i].act = act; }
     s.acts = rated ? [...openActs().filter((a) => !acts.includes(a)), ...(act ? [act] : [])] : null;
-    s.probes = rated && pre ? [...(knows('basics') ? [] : [{ id: 'basics' }]), ...list.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))] : [];
+    const rebuilds = s.rundown.some((g) => g.id === 'change') && !knows('change'); // wie die Grundlagen zusätzlich zu den zwei Rubriken
+    s.probes = rated && pre ? [...(knows('basics') ? [] : [{ id: 'basics' }]), ...(rebuilds ? [{ id: 'change' }] : []), ...list.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))] : [];
     s.novel = Object.keys(MISHAPS).filter((t) => can(t) && !knows(t));
   };
   const end = () => {
@@ -214,9 +215,18 @@ export function createGame(random = Math.random, { events = true, rundown = null
       onStage = id;
       STAGES[id].start(ctx, probeSeg);
     },
+    // Der Umbau braucht keine Rubrik: die ersten zwei Kulissen der Sendung tauschen den Platz
+    openChange() {
+      s.pre.rundown ??= s.rundown;
+      const [old, next] = [...new Set([...s.pre.rundown.map((g) => RUBRICS[g.id].set), 'kitchen', 'stand'].filter(Boolean))];
+      s.sets = change.place([{ id: Object.keys(RUBRICS).find((id) => RUBRICS[id].set === old) }]);
+      const total = RUBRICS.change.time;
+      s.change = { n: -1, phase: 'on', old, next, total, left: total, quick: 0, seen: false };
+    },
+    changing(dt) { change.tick(ctx, dt, false); curtain.tick(ctx, dt, false); },
     closeStage() {
       if (s.stage) STAGES[onStage].end(ctx);
-      Object.assign(s, before, { stage: null, seat: null, lady: null, line: null, news: [], master: null, mishaps: [], moanAt: 0, lostFor: 0, live: 1, level: 0, mood: 0.8, cams: cameras.freshCams(), field: cameras.freshField(), ops: [], curtain: curtain.freshCurtain(), doors: doors.freshDoors(), host: host.freshHost(), rundown: s.pre.rundown });
+      Object.assign(s, before, { stage: null, seat: null, lady: null, line: null, change: null, news: [], master: null, mishaps: [], moanAt: 0, lostFor: 0, live: 1, level: 0, mood: 0.8, cams: cameras.freshCams(), field: cameras.freshField(), ops: [], curtain: curtain.freshCurtain(), doors: doors.freshDoors(), host: host.freshHost(), rundown: s.pre.rundown });
       s.sets = change.place(s.rundown);
       s.players.forEach((p) => { p.item = null; });
       before = null; probeSeg = null; onStage = null;

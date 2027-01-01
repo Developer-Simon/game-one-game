@@ -1704,7 +1704,7 @@ const ALL = Object.keys(UNLOCKS);
 
 test('höchstens zwei unbekannte Rubriken je Sendung', () => {
   for (let seed = 0; seed < 20; seed++) {
-    const g = knowing(['cooking', 'basics'], 4, { pre: true });
+    const g = knowing(['cooking', 'basics', 'change'], 4, { pre: true });
     g.setPlan({ count: 12, off: [], acts: [] }); g.start();
     const unknown = new Set(g.s.rundown.map((x) => x.id).filter((id) => RUBRICS[id].slot && id !== 'cooking' && id !== 'guest'));
     assert.ok(unknown.size <= 2, [...unknown].join());
@@ -1740,8 +1740,8 @@ test('ein Neuling bei einem Host auf Level 10', () => {
   g.join('h', 'Simon', { level: 10, seen: ALL }); g.join('n', 'Max', { level: 1, seen: [] });
   assert.deepEqual(g.s.suggestion, { value: 2, reason: 'weil Max auf Level 1 ist' });
   g.start();
-  assert.equal(g.s.probes[0].id, 'basics');
-  assert.ok(g.s.probes.length >= 2 && g.s.probes.length <= 3);
+  assert.deepEqual(g.s.probes.slice(0, 2).map((q) => q.id), ['basics', 'change']);
+  assert.ok(g.s.probes.length >= 3 && g.s.probes.length <= 4);
 });
 
 test('Komplexität bleibt während der Sendung, danach gilt der neue Vorschlag', () => {

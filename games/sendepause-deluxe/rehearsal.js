@@ -18,6 +18,7 @@ export const EXPLAIN = {
   'act:magic': 'Zaubertrick. Der Gast lenkt ab, ihr schmuggelt geduckt.',
   'act:tower': 'Der Gast baut einen Turm. Die Regie kennt die Reihenfolge, ihr bringt die Stücke.',
   'act:juggle': 'Der Gast jongliert. Ihr werft zu, was das Publikum sehen will.',
+  change: 'Umbau. Die alte Kulisse ins Lager, die neue auf die Bühne. Erst den Vorhang aufziehen, zu zweit geht es schneller.',
 };
 const keyOf = (q) => (q.id === 'guest' ? `act:${q.act}` : q.id);
 export const titleOf = (q) => (q.id === 'basics' ? 'Grundlagen' : q.id === 'guest' ? ACT_NAMES[q.act] : RUBRICS[q.id].name);
@@ -26,6 +27,7 @@ export const titleOf = (q) => (q.id === 'basics' ? 'Grundlagen' : q.id === 'gues
 function solved(s, probe) {
   const st = s.stage;
   if (probe.id === 'basics') return ['cut', 'level', 'mood'].every((k) => probe.done[k]);
+  if (probe.id === 'change') return s.sets.some((k) => (k.id === s.change.old && k.at === 'depot') || (k.id === s.change.next && k.at === 'stage'));
   if (!st) return false;
   if (st.kind === 'cooking') return st.log.some((ok, i) => ok && !(st.chef && st.recipe[i].startsWith('stir')));
   if (st.kind === 'shopping' || st.kind === 'weather') return st.n >= 1 && ['pause', 'done'].includes(st.phase);
@@ -35,13 +37,15 @@ function solved(s, probe) {
   if (st.act === 'juggle') return (st.air?.length ?? 0) >= 2;
   return st.phase === 'show' && st.step === 'pause';
 }
-const lost = (s, q) => q.id !== 'basics' && (!s.stage || ['done', 'sub', 'back'].includes(s.stage.phase)); // vorbei, ohne dass es geklappt hat
+const STAGELESS = ['basics', 'change']; // sie brauchen keine Rubrik auf der Bühne
+const lost = (s, q) => !STAGELESS.includes(q.id) && (!s.stage || ['done', 'sub', 'back'].includes(s.stage.phase)); // vorbei, ohne dass es geklappt hat
 
 // Woran die Crew gerade hängt: Nummer des Rufs in hostProbeHint, sonst null
 const ACT_HINTS = { quiz: 13, magic: 14, tower: 15, juggle: 16 };
 function stuck(s, probe) {
   const st = s.stage;
   if (probe.id === 'basics') { const i = ['cut', 'level', 'mood'].findIndex((k) => !probe.done[k]); return i < 0 ? null : i; }
+  if (probe.id === 'change') return s.curtain.open ? 18 : 17;
   if (!st) return null;
   if (st.kind === 'contest') return { call: 8, ask: 9 }[st.phase] ?? null;
   if (st.kind === 'outside') return { call: 10, find: 11 }[st.phase] ?? null;
@@ -54,7 +58,7 @@ function stuck(s, probe) {
 // Hängt es ewig an derselben Stelle, ruft er dazwischen. Jeder Fortschritt stellt die Uhr zurück
 function nudge(ctx, probe, dt) {
   const { s } = ctx, st = s.stage, i = stuck(s, probe);
-  const at = [i, st?.n, st?.log?.length, st?.tower?.length, st?.air?.length].join();
+  const at = [i, st?.n, st?.log?.length, st?.tower?.length, st?.air?.length, s.sets.map((k) => k.holders.length).join('')].join();
   if (probe.stuck?.at !== at) probe.stuck = { at, ms: 0 };
   if (i === null || (probe.stuck.ms += dt) < HINT_AFTER || probe.quiet > s.t) return;
   probe.stuck.ms = 0;
@@ -84,6 +88,7 @@ export function mistake(ctx) {
 function open(ctx, probe) {
   const { s } = ctx;
   if (probe.id === 'basics') Object.assign(s, { live: 0, facing: 1, level: 0.75, mood: 0.1 });
+  else if (probe.id === 'change') ctx.openChange();
   else ctx.openStage(probe.id, probe.act);
 }
 export function tick(ctx, dt) {
@@ -102,6 +107,9 @@ export function tick(ctx, dt) {
       if (Math.abs(s.level) <= 0.4) probe.done.level = true;
       if (s.mood >= 0.9) probe.done.mood = true;
     }
+  } else if (probe.id === 'change') {
+    ctx.changing(dt);
+    s.change.left = s.change.total; // ohne Uhr
   } else {
     stageOf(s)?.tick(ctx, dt, false);
     ctx.hostWalks(dt);
@@ -120,7 +128,7 @@ export function tick(ctx, dt) {
 function leave(ctx, praise) {
   const { s } = ctx, probe = s.pre.probe;
   Object.assign(probe, { step: 'dark', left: praise ? PRAISE : DARK }); // vor dem Abbau: Was dabei schiefgeht, kommentiert er nicht
-  if (probe.id !== 'basics') ctx.closeStage();
+  if (probe.id !== 'basics') ctx.closeStage(); // räumt auch den Umbau wieder ab
   if (praise) say(ctx, probe, 'hostProbeDone', (s.pre.praised = (s.pre.praised ?? -1) + 1), PRAISE);
 }
 // Daumen hoch: Zeigen ihn alle, ist die Probe übersprungen
