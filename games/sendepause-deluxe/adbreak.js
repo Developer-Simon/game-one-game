@@ -62,6 +62,7 @@ const rescueOf = (s, key) => {
 };
 function finish(ctx) {
   const { s } = ctx, late = overdue(s).map((t) => t.key);
+  ctx.rescued(late);
   s.ad = null; // zuerst, damit die Kosten der Rettung zählen
   let help = null;
   for (const key of late) {

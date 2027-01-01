@@ -24,6 +24,7 @@ import * as host from './host.js';
 import * as cooking from './cooking.js';
 import * as standin from './standin.js';
 import * as adbreak from './adbreak.js';
+import { createRecord } from './record.js';
 import { onMark } from './actor.js';
 import { addPlayer, applyPose, createSocial } from '../../core/players.js';
 
@@ -51,6 +52,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const draw = (players = 4, level = 'normal') => (rundown ? buildRundown(rundown, 0, players, level) : drawRundown(random, ages, players, plan, level));
   const s = { phase: 'lobby', players: [], round: 0, newspaper: null, difficulty: 'normal', social: [], plan, talks: 0, rundown: draw() };
   const segment = () => segmentAt(s.rundown, s.t);
+  let record = createRecord(); // eine pro Sendung, neu in start()
   let speakIn = 0, part = 0, failures, points, counter = 0, turnIn, drift, driftIn, wrongFor;
   let tune = tuning(1, 'normal'), nextAt, queue, queueOf, lastType, applauded, onStage = null, onSeg = null, visit = null;
 
@@ -143,6 +145,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const resolve = (m, good, player) => {
     const def = MISHAPS[m.type];
     s.mishaps = s.mishaps.filter((x) => x !== m);
+    record.mishap(m, good ? 'solved' : 'bad', good && player ? [player.id] : []);
     score(good ? GOOD : BAD * tune.bad);
     if (good && player) points[player.id] = (points[player.id] ?? 0) + 1;
     if (!good) failures.push(def.review);
@@ -155,7 +158,9 @@ export function createGame(random = Math.random, { events = true, rundown = null
   };
   const ctx = {
     s, random, pick, shuffle, score, say, get tune() { return tune; },
-    credit: (id) => { points[id] = (points[id] ?? 0) + 1; }, fail: (review) => { failures.push(review); },
+    credit: (id) => { points[id] = (points[id] ?? 0) + 1; record.credit(id); },
+    fail: (review, label = segment().name) => { failures.push(review); record.moment(s.t, label, review); },
+    slip: () => record.slip(), missed: () => record.missed(), rescued: (keys) => record.rescued(keys),
     acting, spawn: (type) => spawn(type), get segment() { return segment(); },
     forced: act, speak: (pool, i) => { s.line = { id: ++counter, pool, i }; }, // Satz des Moderators, bei allen derselbe
   };
@@ -244,6 +249,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       s.rundown = draw(s.players.length, s.difficulty);
       ages = aged(ages, s.rundown);
       fresh();
+      record = createRecord();
       failures = []; points = {}; turnIn = 9000; drift = 0.05; driftIn = 8000; wrongFor = 0;
       s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, y: 0, low: false, shot: 0 }));
       tune = tuning(s.players.length, s.difficulty, plan.count);
@@ -298,6 +304,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
           nextAt = s.t + (type ? tune.every * (0.85 + random() * 0.3) : 1500);
         }
       }
+      record.watch(s, dt, !frozen && !brk && !clip.offAir(s.stage));
       if (s.rating <= 0 || s.t >= showTime(s.rundown)) end();
     },
     act(id, what, value) {
@@ -411,5 +418,6 @@ export function createGame(random = Math.random, { events = true, rundown = null
     view() {
       return { ...s };
     },
+    record() { return record.data(s); },
   };
 }
