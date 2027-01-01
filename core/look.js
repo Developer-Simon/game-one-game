@@ -131,7 +131,7 @@ export function cleanLook(value) {
     const v = Object.hasOwn(value, f.id) ? value[f.id] : undefined;
     look[f.id] = typeof v === 'string' && f.options.some((o) => o.id === v) ? v : f.fallback;
   }
-  for (const f of FEATURES) if (f.shown && !f.shown(look)) look[f.id] = f.fallback;
+  if (look.top !== 'jacket') look.tie = 'none';
   return look;
 }
 

@@ -33,6 +33,10 @@ test('cleanLook keeps what it knows and replaces the rest', () => {
   for (const bad of [null, undefined, 'x', 3, []]) assert.equal(cleanLook(bad), null);
 });
 
+test('a bald head keeps its hair color', () => {
+  assert.equal(cleanLook({ style: 'bald', hair: 'pink' }).hair, 'pink');
+});
+
 test('a tie needs a jacket', () => {
   assert.equal(cleanLook({ top: 'plain', tie: 'red' }).tie, 'none');
   assert.equal(dress(cleanLook({ top: 'jacket', tie: 'red' }), '#36c5f0').tie, '#c21f3a');
