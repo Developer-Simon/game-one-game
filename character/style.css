@@ -8,9 +8,8 @@
 #panel .note { font-size: .875rem; color: var(--soft); }
 #message:empty { display: none; }
 
-.top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.back { padding: .5rem .25rem; font-size: .9375rem; font-weight: 600; color: var(--soft); text-decoration: none; border-radius: .5rem; }
-.back:hover { color: #fff; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.top a.back { margin: 0 -.5rem 0 0; }
 
 /* Tabs: a segmented control like the voice buttons */
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; margin-top: 1rem; padding: .25rem; border-radius: 1rem; background: rgba(0, 0, 0, .32); }
