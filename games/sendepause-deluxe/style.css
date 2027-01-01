@@ -21,6 +21,7 @@
 #review .awards { list-style: none; padding: 0; }
 #review .master { font-style: italic; }
 .paper button { font-family: system-ui, sans-serif; }
+.paper #toLobby { width: 100%; background: #ddd3ba; color: #1d1a14; }
 
 /* ---------- Anzeige während der Sendung ---------- */
 #status { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 6.2rem minmax(11rem, 20rem) auto auto; align-items: center; gap: 1.4rem; padding: .7rem 1.4rem; border-radius: 1.6rem; max-width: calc(100vw - 2rem); }

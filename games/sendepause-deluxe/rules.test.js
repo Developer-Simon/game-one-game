@@ -1625,3 +1625,15 @@ test('Protokoll: nur die Pointe (Wert 1) zählt als Lacher', () => {
   const [miss, hit] = [0, 1].map((v) => { const g = crew(2, 7, 'normal', false); g.tick(50); g.act('p0', 'laugh', v); return g.record().people.p0.laughs; });
   assert.deepEqual([miss, hit], [0, 1]);
 });
+
+test('Endscreen: zurück in die Lobby, neue Leute kommen dazu', () => {
+  const g = crew(2);
+  g.s.rating = -1; g.tick(50);
+  assert.equal(g.s.phase, 'over');
+  const round = g.s.round;
+  g.toLobby();
+  assert.deepEqual([g.s.phase, g.s.newspaper, g.s.round], ['lobby', null, round + 1]);
+  assert.equal(g.join('neu', 'Neu'), true);
+  g.start();
+  assert.deepEqual([g.s.phase, g.s.round, g.s.players.length], ['running', round + 1, 3]);
+});

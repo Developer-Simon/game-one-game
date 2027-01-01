@@ -156,6 +156,7 @@ function hostGame(name, look) {
   game.setDifficulty(localStorage.getItem('difficulty'));
   chooseLevel = (level) => { game.setDifficulty(level); localStorage.setItem('difficulty', level); session.publish(); };
   $('start').onclick = $('again').onclick = () => { game.start(); session.publish(); controls.lock(); };
+  $('toLobby').onclick = () => { game.toLobby(); session.publish(); };
   try { game.setPlan(JSON.parse(localStorage.getItem('plan'))); } catch { /* unlesbar, dann eben alles zufällig */ }
   choosePlan = (plan) => { game.setPlan(plan); localStorage.setItem('plan', JSON.stringify(game.s.plan)); session.publish(); };
   // Takt aus einem Worker, damit er auch läuft, wenn der Tab im Hintergrund ist
@@ -177,6 +178,7 @@ function testRoom(name) {
   const broadcast = () => receive(game.view(), who);
   sendAct = (what, value) => { game.act(who, what, value); sandbox.together(game, what); broadcast(); };
   sendMove = (m) => game.move(who, m);
+  $('toLobby').onclick = () => { game.toLobby(); broadcast(); };
   const enter = (id) => {
     const p = game.s.players.find((q) => q.id === id);
     who = id;
@@ -313,6 +315,7 @@ function renderSheets(mine) {
   if (n) {
     if (n !== shownPaper) { shownPaper = n; render($('review'), n); }
     $('again').hidden = !isHost;
+    $('toLobby').hidden = !isHost;
     $('wait').hidden = isHost;
   }
 }

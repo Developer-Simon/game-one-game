@@ -233,6 +233,13 @@ export function createGame(random = Math.random, { events = true, rundown = null
     },
     setDifficulty(level) { if (s.phase !== 'running' && Object.hasOwn(LEVELS, level)) s.difficulty = level; },
     setPlan(wish) { if (s.phase !== 'running') s.plan = plan = cleanPlan(wish, Object.keys(guest.ACTS)); },
+    toLobby() {
+      if (s.phase !== 'over') return;
+      s.round++;
+      assignPosts();
+      s.newspaper = null;
+      s.phase = 'lobby';
+    },
     spawn,
     start() {
       if (s.phase === 'running' || !s.players.length) return;
