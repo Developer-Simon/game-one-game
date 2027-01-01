@@ -1,5 +1,6 @@
 // Auswertung der Sendung: Protokoll in Noten, Kurve, Höhepunkte und Schlagzeile. Reine Regeln, kein DOM.
 import { RUBRICS } from './rundown.js';
+import { awards } from './awards.js';
 
 const WEIGHTS = { segments: 35, mishaps: 25, air: 20, punctual: 20 };
 const NAMES = { segments: 'Rubriken', mishaps: 'Pannen', air: 'Bild und Ton', punctual: 'Pünktlichkeit' };
@@ -104,7 +105,7 @@ export function review(data, { level, rating, master }) {
     curve,
     breaks: data.breaks.map((b) => [x(b.from), x(b.to)]),
     moments: picked.map((m) => ({ x: x(m.t), label: m.label, review: m.review })),
-    awards: [],
+    awards: awards(data),
     master,
   };
 }

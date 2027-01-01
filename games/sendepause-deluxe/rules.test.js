@@ -1620,3 +1620,8 @@ test('Sendung: eine untätige Crew von vier bekommt eine 6', () => {
   assert.equal(g.s.phase, 'over');
   assert.equal(g.s.newspaper.grade, '6');
 });
+
+test('Protokoll: nur die Pointe (Wert 1) zählt als Lacher', () => {
+  const [miss, hit] = [0, 1].map((v) => { const g = crew(2, 7, 'normal', false); g.tick(50); g.act('p0', 'laugh', v); return g.record().people.p0.laughs; });
+  assert.deepEqual([miss, hit], [0, 1]);
+});

@@ -54,7 +54,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const s = { phase: 'lobby', players: [], round: 0, newspaper: null, difficulty: 'normal', social: [], plan, talks: 0, rundown: draw() };
   const segment = () => segmentAt(s.rundown, s.t);
   let record = createRecord(); // eine pro Sendung, neu in start()
-  let speakIn = 0, part = 0, counter = 0, turnIn, drift, driftIn, wrongFor;
+  let speakIn = 0, part = 0, counter = 0, turnIn, drift, driftIn, wrongFor, cutBy;
   let tune = tuning(1, 'normal'), nextAt, queue, queueOf, lastType, applauded, onStage = null, onSeg = null, visit = null;
 
   const fresh = () => Object.assign(s, {
@@ -206,7 +206,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
 
     if (clip.offAir(s.stage)) { wrongFor = 0; s.trouble = { picture: false, sound: false, crowd: false }; if (s.rating > 0) s.rating += pull(s.rating, sec, !overtime.overdue(s).length); return; }
     const wanted = s.speaker === 'host' && ready.includes(s.facing) ? s.live === s.facing : cameras.shooting(s).includes(s.live);
+    const was = wrongFor;
     wrongFor = wanted || find('sneeze') || standin.empty(s) || (s.speaker === 'host' && s.host.moving) ? 0 : wrongFor + dt;
+    if (was > 0 && !wrongFor && cutBy) record.cut(cutBy, was); // richtiger Schnitt nach falschem Bild
+    cutBy = null;
     s.trouble = { picture: wrongFor > (cameras.shooting(s).length ? 4500 : 8000), sound: Math.abs(s.level) > GREEN, crowd: s.mood < LOW_MOOD };
     const bad = Object.values(s.trouble).filter(Boolean).length;
     if (bad) score(-0.7 * bad * tune.bad * sec);
@@ -238,7 +241,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       ages = aged(ages, s.rundown);
       fresh();
       record = createRecord();
-      turnIn = 9000; drift = 0.05; driftIn = 8000; wrongFor = 0;
+      turnIn = 9000; drift = 0.05; driftIn = 8000; wrongFor = 0; cutBy = null;
       s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, y: 0, low: false, shot: 0 }));
       tune = tuning(s.players.length, s.difficulty, plan.count);
       nextAt = 13_000; queueOf = lastType = null; applauded = false; onStage = onSeg = visit = null;
@@ -350,7 +353,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       if (name && (change.act(ctx, p, name, value) || curtain.act(ctx, p, name) || doors.act(ctx, p, name))) return;
       if (s.stage && name && STAGES[onStage].act(ctx, p, name, i, value)) { if (s.rating <= 0) end(); return; }
       if (name === 'cut' && (s.cams[i] || (i === cameras.FIELD && s.stage?.kind === 'outside'))) {
-        s.live = i;
+        s.live = i; cutBy = id;
         const m = find('sneeze');
         if (m && i !== s.facing) resolve(m, true, p); // die Luft ist rein, jetzt muss es raus
       }
@@ -390,6 +393,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         const now = clock(s);
         s.mood = Math.min(1, s.mood + 0.35 * Math.min(1, (now - s.laughed) / LAUGH_FULL)); // wer ständig drückt, weckt kaum jemanden
         s.laughs++; s.laughed = now; s.laughAt = now + LAUGH_GAP;
+        if (!s.pre && value === 1) record.laugh(id);
         if (!s.pre && value === 1 && now >= s.wittyAt) { s.wittyAt = now + WITTY_GAP; score(2); ctx.credit(id); say('setzt den Lacher genau auf die Pointe.', true, 'laugh', p.name); }
         if (!s.pre && value === -1) { score(-1); say('spielt den Lacher mitten in den Satz.', false, 'silly', p.name); }
       }

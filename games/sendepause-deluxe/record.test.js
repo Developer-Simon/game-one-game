@@ -137,3 +137,13 @@ test('Protokoll: ein später Fehler landet beim Auftritt, der schon geschlossen 
   const clips = g.record().tasks.filter((t) => t.segment === 'clip');
   assert.deepEqual(clips.map((t) => [t.outcome, t.slips]), [['solved', 1]]);
 });
+
+test('Protokoll: Schnitte und Lacher zählen je Person, Halten zählt nur in der Sendezeit', () => {
+  const rec = createRecord();
+  const s = { t: 0, rundown: [{ id: 'intro', n: 0, from: 0, until: 60_000, name: 'Begrüßung' }], players: [{ id: 'p0', name: 'P0' }, { id: 'p1', name: 'P1' }], mishaps: [], ad: null, trouble: {}, rating: 50, change: null, stage: null, sets: [{ holders: [{ id: 'p0' }] }] };
+  rec.watch(s, 50, true); rec.watch(s, 50, false);
+  rec.cut('p0', 1500); rec.laugh('p1');
+  const p = rec.data(s).people;
+  assert.deepEqual(p.p0.cuts, [1500]);
+  assert.deepEqual([p.p0.pushed, p.p1.pushed, p.p1.laughs, p.p0.laughs], [50, 0, 1, 0]);
+});

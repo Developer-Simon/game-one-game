@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { grade, review } from './review.js';
+import { awards } from './awards.js';
 
 // Ein Protokoll von Hand: solved/open Aufgaben, Pannen, Luft in Anteilen, Verspätung in ms
 const log = (o = {}) => {
@@ -85,4 +86,42 @@ test('Auswertung: Rubriken-Detail zeigt Name und Note je Rubrik', () => {
   const n = review(log({ solved: 10, slips: 12 }), opts);
   assert.deepEqual(n.segments, [{ name: 'Quiz', grade: '5+' }, { name: 'Kochen', grade: '1+' }]);
   assert.equal(n.areas.find((a) => a.id === 'segments').detail, 'Quiz 5+, Kochen 1+');
+});
+
+// Preise: Personen mit Name, Ziegen und Flüche als Pannen mit by
+const people = (ids) => Object.fromEntries(ids.map((id) => [id, { name: id.toUpperCase(), pushed: 0, onAir: 0, laughs: 0, cuts: [] }]));
+const mishap = (type, by) => ({ type, from: 0, dur: 1000, late: 0, outcome: 'solved', by });
+
+test('Preise: Spitzenreiter bekommt seinen Titel, die Zahlen zählen je Person', () => {
+  const data = { tasks: [], people: people(['a', 'b']), mishaps: [mishap('goat', ['a']), mishap('goat', ['a']), mishap('goat', ['a']), mishap('goat', ['b']), mishap('curse', ['b']), mishap('curse', ['b'])] };
+  const out = awards(data);
+  assert.equal(out.find((a) => a.name === 'A').title, 'Ziegenflüsterer');
+  assert.equal(out.find((a) => a.name === 'B').title, 'Stimme der Zensur');
+});
+
+test('Preise: jeder bekommt genau einen Titel, alle verschieden, auch ohne Werte', () => {
+  for (let n = 1; n <= 8; n++) {
+    const out = awards({ tasks: [], mishaps: [], people: people(Array.from({ length: n }, (_, i) => 'p' + i)) });
+    assert.equal(out.length, n);
+    assert.ok(out.every((a) => a.title));
+    assert.equal(new Set(out.map((a) => a.title)).size, n);
+  }
+});
+
+test('Preise: wer gegangen ist, steht trotzdem in der Liste', () => {
+  const out = awards({ tasks: [], mishaps: [mishap('goat', ['gone'])], people: people(['gone', 'a']) });
+  assert.equal(out.find((a) => a.name === 'GONE').title, 'Ziegenflüsterer');
+  assert.equal(out.length, 2);
+});
+
+test('Preise: Schnellster Finger ab drei Schnitten, der schnellere gewinnt', () => {
+  const pp = people(['a', 'b']);
+  pp.a.cuts = [1000, 1000, 1000]; pp.b.cuts = [2000, 2000, 2000];
+  assert.equal(awards({ tasks: [], mishaps: [], people: pp }).find((a) => a.name === 'A').title, 'Schnellster Finger der Regie');
+  pp.a.cuts = [1000, 1000];
+  assert.notEqual(awards({ tasks: [], mishaps: [], people: pp }).find((a) => a.name === 'A').title, 'Schnellster Finger der Regie');
+});
+
+test('Preise: die Auswertung füllt awards', () => {
+  assert.equal(review({ ...log(), people: people(['a']) }, opts).awards.length, 1);
 });

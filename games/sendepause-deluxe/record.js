@@ -1,8 +1,11 @@
 // Protokoll der Sendung: was offen war, wie es ausging, wer half, wie die Luft und die Quote standen. Reine Regeln, kein DOM.
 import { tasks } from './overtime.js';
 import { segmentAt } from './rundown.js';
+import { heldBy } from './change.js';
+import { inShot } from './spot.js';
 
 const SAMPLE = 2000, LATE = 5000; // Quote alle zwei Sekunden, überzogen ab fünf Sekunden
+const fresh = (name) => ({ name, pushed: 0, onAir: 0, laughs: 0, cuts: [] });
 
 export function createRecord() {
   const closed = [], open = new Map(), mishaps = [], byMishap = new Map(), breaks = [], samples = [], moments = [], people = {};
@@ -23,7 +26,7 @@ export function createRecord() {
       const all = tasks(s), list = all.filter((t) => typeof t.key === 'string'); // Pannen kommen über s.mishaps
       const seg = segmentAt(s.rundown, s.t);
       count ??= s.players.length;
-      for (const p of s.players) people[p.id] ??= { name: p.name };
+      for (const p of s.players) people[p.id] ??= fresh(p.name);
       // Neue Aufgaben öffnen, offene nachführen
       for (const t of list) {
         const id = t.key + '|' + t.name;
@@ -58,6 +61,10 @@ export function createRecord() {
         air.total += dt;
         if (!Object.values(s.trouble).some(Boolean)) air.clean += dt;
         if (all.some((t) => -t.left > LATE)) late += dt;
+        for (const p of s.players) { // Möbelpacker und Rampensau
+          if (heldBy(s, p.id)) people[p.id].pushed += dt;
+          if (s.cams && inShot(s, p)) people[p.id].onAir += dt;
+        }
       }
       while (s.t >= next) { samples.push(s.rating); next += SAMPLE; }
       count = s.players.length;
@@ -72,6 +79,8 @@ export function createRecord() {
     missed() { missed = true; },
     slip(area = 'stage') { slips[area] = (slips[area] ?? 0) + 1; },
     credit(id) { if (!credits.includes(id)) credits.push(id); },
+    laugh(id) { (people[id] ??= fresh('')).laughs++; },
+    cut(id, ms) { (people[id] ??= fresh('')).cuts.push(ms); },
     moment(t, label, review) { moments.push({ t, label, review }); },
     data(s) {
       const live = [...open.values()].map(({ e }) => ({ ...e, outcome: 'open', by: [...e.by] }));
@@ -83,7 +92,7 @@ export function createRecord() {
         breaks: brk ? [...breaks, { from: brk.from, to: s.t }] : breaks.map((b) => ({ ...b })),
         samples: [...samples],
         moments: moments.map((x) => ({ ...x })),
-        people: { ...people, ...Object.fromEntries(s.players.map((p) => [p.id, { name: p.name }])) },
+        people: { ...Object.fromEntries(Object.entries(people).map(([id, v]) => [id, { ...v, cuts: [...v.cuts] }])), ...Object.fromEntries(s.players.filter((p) => !people[p.id]).map((p) => [p.id, fresh(p.name)])) },
       };
     },
   };
