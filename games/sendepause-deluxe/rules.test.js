@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
+import { worth } from './rating.js';
 import { crew, look, priceOf, propOf, rng } from './testcrew.js';
 import { COLORS, LEVELS, MISHAPS, PROPS, rescueMishap, tuning } from './mishaps.js';
 import { aged, allowed, cleanPlan, drawRundown, minutes, RUBRICS, segmentAt, showTime } from './rundown.js';
@@ -853,7 +854,7 @@ test('Jonglieren: Wunsch fangen, fallen lassen, oben halten', () => {
   r = g.s.rating; toss(st.wish); assert.ok(g.s.rating === r + 3 && st.air.length === 2);
   r = g.s.rating; g.act(who, 'drop'); assert.ok(st.air.length === 1 && g.s.rating === r - 2);
   while (st.air.length < 4) toss(st.wish);
-  assert.ok(st.wish === null && st.flight.kind === 'catch' && callOf(st) === ''); r = g.s.rating; pass(g, 6100); assert.ok(g.s.rating > r + 6 && st.phase === 'done');
+  assert.ok(st.wish === null && st.flight.kind === 'catch' && callOf(st) === ''); r = g.s.rating; pass(g, 6100); assert.ok(g.s.rating > r + 7 * worth(r) - 0.5 && st.phase === 'done');
 });
 
 test('Geschick: Turm kippt ohne Gegenlenken, Takt will getroffen werden', () => {
@@ -1252,7 +1253,7 @@ test('Einspringen: Er geht zur Tür, einer übernimmt, trifft fünf Gesten, und 
     g.act('p1', 'emote', g.s.standin.emote);
     assert.ok(!(g.s.standin.gap > 0), 'andere zählen nicht');
     g.act('p0', 'emote', g.s.standin.emote);
-    assert.equal(g.s.rating, before + 3);
+    assert.equal(g.s.rating, before + 3 * worth(before));
     run(g, 1);
   }
   assert.equal(g.s.standin.phase, 'back');

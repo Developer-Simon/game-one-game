@@ -1,5 +1,6 @@
 // Reine Spielregeln: kein Netzwerk, kein 3D. Läuft nur beim Host.
 import { TALK } from './speech/talk.js';
+import { pull, worth } from './rating.js';
 import { ANYTIME, COLORS, CURSES, hold, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
 import * as overtime from './overtime.js';
 import { aged, buildRundown, cleanPlan, drawRundown, moveEnd, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
@@ -68,7 +69,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     for (let i = 0; n && i < Math.max(n, 3); i++) s.players[i % n].posts.push(POSTS[(i + s.round) % 3]);
   };
   const say = (text, good, type, name, item) => { s.news = [{ id: ++counter, text: name ? `${name} ${text}` : text, good, type, item }, ...s.news].slice(0, 5); };
-  const score = (n, own = false) => { if (s.ad && !own) return; s.rating = Math.max(0, Math.min(100, s.rating + n)); }; // in der Werbepause zählt nur die Pause selbst
+  const score = (n, own = false) => { if (s.ad && !own) return; s.rating = Math.max(0, Math.min(100, s.rating + (n > 0 ? n * worth(s.rating) : n))); }; // in der Werbepause zählt nur die Pause selbst, Erfolge zählen weniger je höher die Quote
   const find = (type) => s.mishaps.find((m) => m.type === type);
   const active = (type) => { const m = find(type); return m?.phase === 'on' ? m : undefined; };
   const bound = (id) => guest.onChair(s) === id || contest.atDesk(s, id) || onMark(s) === id || standin.presenter(s) === id; // sitzt im Sessel, steht am Quizpult, an der Kulisse oder am Tisch
@@ -210,13 +211,13 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s.level = Math.max(-1, Math.min(1, s.level + drift * sec));
     s.mood = Math.max(0, s.mood - sec / 42 * pace);
 
-    if (clip.offAir(s.stage)) { wrongFor = 0; s.trouble = { picture: false, sound: false, crowd: false }; return; }
+    if (clip.offAir(s.stage)) { wrongFor = 0; s.trouble = { picture: false, sound: false, crowd: false }; if (s.rating > 0) s.rating += pull(s.rating, sec, !overtime.overdue(s).length); return; }
     const wanted = s.speaker === 'host' && ready.includes(s.facing) ? s.live === s.facing : cameras.shooting(s).includes(s.live);
     wrongFor = wanted || find('sneeze') || standin.empty(s) || (s.speaker === 'host' && s.host.moving) ? 0 : wrongFor + dt;
     s.trouble = { picture: wrongFor > (cameras.shooting(s).length ? 4500 : 8000), sound: Math.abs(s.level) > GREEN, crowd: s.mood < LOW_MOOD };
     const bad = Object.values(s.trouble).filter(Boolean).length;
-    // Solange etwas überzogen ist, gibt es keine Grundquote mehr
-    score((bad ? -0.7 * bad * tune.bad : overtime.overdue(s).length ? 0 : 0.25) * sec);
+    if (bad) score(-0.7 * bad * tune.bad * sec);
+    if (s.rating > 0) s.rating += pull(s.rating, sec, !bad && !overtime.overdue(s).length); // Ruhe zieht zur Mitte, Störung nicht von unten
   };
 
   return {
