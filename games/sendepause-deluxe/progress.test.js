@@ -91,7 +91,7 @@ test('ohne oder mit kaputtem Speicher geht es bei Level 1 los', () => {
   assert.deepEqual(p.load(memory()), p.fresh());
 });
 
-test('Im Bild ab 3, der Moderator-Ausfall hat Level 7 für sich', () => {
+test('Im Bild ab 3, der Moderator-Ausfall ab 7', () => {
   assert.equal(p.UNLOCKS.spot, 3);
-  assert.deepEqual(Object.keys(p.UNLOCKS).filter((k) => p.UNLOCKS[k] === 7), ['standin']);
+  assert.equal(p.UNLOCKS.standin, 7);
 });

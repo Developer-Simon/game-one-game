@@ -16,10 +16,9 @@ export const UNLOCKS = { // der Studiogast ist erst nur Frau Krawuttke, die Auft
   shopping: 4, parcel: 4,
   weather: 5, fan: 5,
   quiz: 6, blackout: 6, 'act:quiz': 6,
-  standin: 7, // ein Level für sich
-  'act:tower': 8, boss: 8,
-  'act:magic': 9, outside: 9,
-  'act:juggle': 10,
+  'act:tower': 7, boss: 7, standin: 7,
+  'act:magic': 8, outside: 8,
+  'act:juggle': 9,
 };
 export const NAMES = {
   basics: 'Grundlagen', cooking: 'Kochen', shopping: 'Teleshopping', change: 'Umbau', camera: 'Kameraausfall', curse: 'Flüche', goat: 'Ziege', fire: 'Feuer', applause: 'Schlussapplaus',
