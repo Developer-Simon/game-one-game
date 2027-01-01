@@ -66,19 +66,9 @@ export function tick(ctx, dt) {
   }
   if (st.phase === 'play' && !s.players.some((p) => p.id === st.who)) return comeBack(ctx);
   if (st.gap > 0) { if ((st.gap -= dt) <= 0) { if (st.n < CUES) cue(ctx); else comeBack(ctx); } return; }
+  // Der Tisch wartet auf die Crew: Ist die Zeit um, läuft sie einfach weiter (overtime.js)
   if ((st.left -= dt) > 0) return;
-  if (st.phase === 'call') {
-    ctx.score(-6 * ctx.tune.bad);
-    ctx.fail('Minutenlang moderierte ein leerer Tisch. Er war gut vorbereitet.');
-    ctx.say('Niemand übernimmt. Frau Krawuttke seufzt und macht es selbst.', false, 'standin');
-    s.lady = { from: s.t, until: s.t + LADY, talk: s.lady?.talk ?? 0, table: true };
-    enter(st, 'lady', LADY);
-  } else if (st.phase === 'lady') comeBack(ctx);
-  else {
-    ctx.score(-3);
-    ctx.say('schaut stumm in die Kamera. Es wirkt fast wie Absicht.', false, 'silly', s.players.find((p) => p.id === st.who).name);
-    done(st, false);
-  }
+  if (st.phase === 'lady') comeBack(ctx);
 }
 const done = (st, ok) => { st.log = [...st.log, ok]; st.gap = GAP; };
 

@@ -55,17 +55,10 @@ export function tick(ctx, dt, frozen) {
   for (const k of s.sets) roll(s, k, dt);
   const seen = !c.seen && !offAir(s.stage) && s.players.find((p) => heldBy(s, p.id) && !p.low && inShot(s, p));
   if (seen) { c.seen = true; ctx.score(-3); ctx.say('schiebt eine Kulisse durchs Bild. Zu Hause fragen sie sich, ob das Kunst ist.', false, 'silly', seen.name); }
-  if (ready(s)) {
-    const fast = c.total - c.left <= c.quick;
-    if (fast) ctx.score(5);
-    ctx.say(fast ? 'Umgebaut in Rekordzeit. Nur eine Schraube ist übrig.' : 'Umgebaut. Der Moderator hatte noch einen Witz, zum Glück.', true, 'change');
-  } else if (c.left <= 0) {
-    ctx.score(-8);
-    ctx.fail('Ein Teil der Sendung bestand aus Leuten, die Möbel suchen.');
-    ctx.say('Der Umbau dauert zu lange. Die Praktikanten vom Nachmittag haben geholfen.', false, 'change');
-    s.sets = s.sets.map((k) => ({ ...k, ...goalOf(c, k.id), at: k.id === c.next ? 'stage' : 'depot', holders: [] }));
-    s.curtain.open = false;
-  } else return;
+  if (!ready(s)) return; // Zu langsam heißt jetzt: die Crew wartet, die Zeit läuft über (overtime.js)
+  const fast = c.total - c.left <= c.quick;
+  if (fast) ctx.score(5);
+  ctx.say(fast ? 'Umgebaut in Rekordzeit. Nur eine Schraube ist übrig.' : 'Umgebaut. Der Moderator hatte noch einen Witz, zum Glück.', true, 'change');
   c.phase = 'done';
 }
 // grab packt an, letgo lässt los

@@ -13,7 +13,7 @@ export const clinging = (s) => s.mishaps.some((m) => m.type === 'fan' && m.phase
 export function tick(ctx, m, dt) {
   const { s } = ctx, spot = near(s.host);
   if (m.cling && distance(m, spot) < 0.3) {
-    ctx.score(-DRAIN * ctx.tune.bad * dt / 1000);
+    if (m.left >= 0) ctx.score(-DRAIN * ctx.tune.bad * dt / 1000); // überzogen kostet die Überziehung, nicht das Kleben
     if ((m.held += dt) >= HANGS) hurt(s, 'fan');
     return;
   }

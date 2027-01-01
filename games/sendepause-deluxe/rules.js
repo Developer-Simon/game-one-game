@@ -1,6 +1,7 @@
 // Reine Spielregeln: kein Netzwerk, kein 3D. Läuft nur beim Host.
 import { TALK } from './speech/talk.js';
 import { ANYTIME, COLORS, CURSES, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
+import * as overtime from './overtime.js';
 import { aged, buildRundown, cleanPlan, drawRundown, moveEnd, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
 import { distance, EXIT, GOAT_SPOT, PARCEL_SPOTS, roomOf, SEAT, SEAT_OUT, SPAWNS } from './layout.js';
@@ -209,7 +210,8 @@ export function createGame(random = Math.random, { events = true, rundown = null
     wrongFor = wanted || find('sneeze') || standin.empty(s) || (s.speaker === 'host' && s.host.moving) ? 0 : wrongFor + dt;
     s.trouble = { picture: wrongFor > (cameras.shooting(s).length ? 4500 : 8000), sound: Math.abs(s.level) > GREEN, crowd: s.mood < LOW_MOOD };
     const bad = Object.values(s.trouble).filter(Boolean).length;
-    score((bad ? -0.7 * bad * tune.bad : 0.25) * sec);
+    // Solange etwas überzogen ist, gibt es keine Grundquote mehr
+    score((bad ? -0.7 * bad * tune.bad : overtime.overdue(s).length ? 0 : 0.25) * sec);
   };
 
   return {
@@ -265,7 +267,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       change.tick(ctx, dt, frozen); // vor der Rubrik: Ist er fertig, geht es sofort weiter
       curtain.tick(ctx, dt, frozen);
       runStage(dt, frozen);
-      if (!frozen) { if (standins) standin.tick(ctx, dt); host.tick(ctx, dt); cameras.tick(s, dt); daily(dt); flow.tick(ctx, dt); }
+      if (!frozen) { if (standins) standin.tick(ctx, dt); host.tick(ctx, dt); cameras.tick(s, dt); daily(dt); overtime.tick(ctx, dt); flow.tick(ctx, dt); }
       else if (flow.holds(s)) moveEnd(s, segment().n, dt); // eingefroren, aber die wartende Rubrik darf nicht ablaufen
       if (!frozen && spots) spot.tick(ctx, dt, showTime(s.rundown));
       for (const m of [...s.mishaps]) {
@@ -276,7 +278,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
           continue;
         }
         step[m.type]?.(m, dt);
-        if (s.mishaps.includes(m) && m.left <= 0) (timeout[m.type] ?? ((x) => resolve(x, false)))(m);
+        if (s.mishaps.includes(m) && m.left <= 0 && !MISHAPS[m.type].lasts) (timeout[m.type] ?? ((x) => resolve(x, false)))(m);
       }
       if (events && !find('boss')) { // wartet, bis der Chef weg ist
         if (!applauded && s.t >= applauseAt && segment().id === 'finale') { applauded = true; spawn('applause'); }
