@@ -10,7 +10,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const SCAN_ROOTS = ['games', 'core'];
+const SCAN_ROOTS = ['games', 'core', 'character'];
 const SKIP_DIRS = new Set(['vendor', 'node_modules', 'lokal']);
 const GERMAN_SEGMENTS = new Set(['spiele', 'bilder', 'klanglabor', 'tonwerkstatt', 'stimmen']);
 
