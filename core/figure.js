@@ -143,11 +143,11 @@ const shoeSole = () => geo('shoeSole', () => metres(new THREE.ExtrudeGeometry(fo
 export { SKINS, HAIRS };
 const UPPER = 0.27, LOWER = 0.33; // shoulder to elbow, elbow to palm centre
 
-function hairdo(head, style, color, skin) {
+function hairdo(head, style, color) {
   const m = mat(color, { tex: 'hair', roughness: 0.75 });
-  // shaved sides: a thin cap close to the skin, in a stubble colour between hair and skin
+  // shaved sides: a thin cap close to the skin, a shade darker than the hair
   const shaved = style === 'undercut' || style === 'mohawk';
-  const stubble = shaved ? mat('#' + new THREE.Color(color).lerp(new THREE.Color(skin), 0.6).getHexString(), { tex: 'hair', roughness: 0.85 }) : m;
+  const stubble = shaved ? mat('#' + new THREE.Color(color).multiplyScalar(0.35).getHexString(), { tex: 'hair', roughness: 0.85 }) : m;
   const cap = mesh(halfBall(shaved ? 0.204 : 0.214, 0.5), stubble, 0, 0.145, -0.016, head);
   cap.rotation.x = -0.42; cap.scale.set(0.97, 1.05, 1);
   const tuft = (r, l, x, y, z, rx, rz) => mesh(capsule(r, l, 8), m, x, y, z, head).rotation.set(rx, 0, rz);
@@ -259,7 +259,7 @@ export function person({ shirt = '#445', pants = '#23283a', skin = SKINS[0], hai
   mouth.scale.y = 0.2;
   const smile = mesh(ring(0.062, 0.0065, Math.PI * 0.62), mat('#8c3a35', { roughness: 0.6 }), 0, 0.082, 0.172, head); smile.rotation.set(0.12, 0, Math.PI * 1.19);
   if (!simple) for (const s of [-1, 1]) { const cheek = mesh(ball(0.034), mat('#e8776f', { transparent: true, opacity: 0.32, depthWrite: false }), s * 0.118, 0.066, 0.139, head); cheek.scale.set(1, 0.75, 0.3); cheek.rotation.y = s * 0.7; }
-  if (!bald) hairdo(extras, style, hair, skin);
+  if (!bald) hairdo(extras, style, hair);
   if (glasses) { const m = mat('#22242e', { roughness: 0.25 }); for (const s of [-1, 1]) { mesh(ring(0.05, 0.007), m, s * 0.074, 0.145, 0.196, extras); mesh(rbox(0.008, 0.01, 0.19, 0.003), m, s * 0.15, 0.155, 0.1, extras).rotation.y = s * -0.45; } mesh(rbox(0.05, 0.009, 0.009, 0.003), m, 0, 0.15, 0.2, extras); }
   if (headset) {
     const pad = mat('#15151c', { tex: 'leather', roughness: 0.5 }), shell = mat(headset, { emissive: headset, emissiveIntensity: 0.25, roughness: 0.35 });

@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lookFor, dress, cleanLook, FEATURES } from './look.js';
-import { HAIRS } from './look.js';
+import { lookFor, dress, cleanLook, FEATURES, HAIRS, SKINS } from './look.js';
 
 test('the catalogue does not change rolled players', () => {
   const base = { pants: '#23283a', cloth: 'weave', jacket: false, tie: undefined, bald: false };
@@ -9,6 +8,15 @@ test('the catalogue does not change rolled players', () => {
   assert.deepEqual(seen('Jule', '#36c5f0'), { ...base, shirt: '#36c5f0', skin: '#e3a47c', style: 'curly', hair: '#6b3f22', eyes: '#4a7bb0', glasses: false });
   assert.deepEqual(seen('Simon', '#ff5a7a'), { ...base, shirt: '#ff5a7a', skin: '#f0bd99', style: 'long', hair: '#d8b25e', eyes: '#4a7bb0', glasses: false }); // was hit by the old shift bug
   assert.deepEqual(seen('Praktikant', '#ffd23f'), { ...base, shirt: '#ffd23f', skin: '#f0bd99', style: 'short', hair: '#6b3f22', eyes: '#4a7bb0', glasses: false });
+});
+
+test('the light skin tone is shown first, and every rolled tone keeps its color', () => {
+  assert.equal(FEATURES.find((f) => f.id === 'skin').options[0].id, 'light');
+  for (let i = 0; i < 60; i++) {
+    const look = lookFor('n' + i, '#36c5f0');
+    assert.ok(SKINS.includes(dress(look, '#36c5f0').skin));
+  }
+  assert.equal(dress(lookFor('Jule', '#36c5f0'), '#36c5f0').skin, '#e3a47c');
 });
 
 test('every feature has a fallback among unique options', () => {

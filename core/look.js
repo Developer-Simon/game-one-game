@@ -4,6 +4,8 @@ export const SKINS = ['#f0bd99', '#e3a47c', '#c98659', '#9a5f3c', '#6f422b', '#f
 export const HAIRS = ['short', 'curly', 'bun', 'long', 'spiky'];
 // Hair colors a player's name can roll, in the order of the roll
 const ROLLED_HAIR = ['black', 'brown', 'blond', 'red', 'grey'];
+// Skin tones in the order of the roll (that of SKINS), which is not the order the catalogue shows them in
+const ROLLED_SKIN = ['peach', 'tan', 'bronze', 'brown', 'dark', 'light'];
 
 // The catalogue of parts. The first option named is the fallback unless stated.
 // Colors are hex; `shown(look)` hides a part that does not apply to the look.
@@ -40,9 +42,10 @@ export const FEATURES = [
   {
     id: 'skin', name: 'Haut', tab: 'head', fallback: 'peach',
     options: [
+      { id: 'light', name: 'Hell', color: '#f6cdb0' },
       { id: 'peach', name: 'Pfirsich', color: '#f0bd99' }, { id: 'tan', name: 'Beige', color: '#e3a47c' },
       { id: 'bronze', name: 'Bronze', color: '#c98659' }, { id: 'brown', name: 'Braun', color: '#9a5f3c' },
-      { id: 'dark', name: 'Dunkel', color: '#6f422b' }, { id: 'light', name: 'Hell', color: '#f6cdb0' },
+      { id: 'dark', name: 'Dunkel', color: '#6f422b' },
     ],
   },
   {
@@ -112,7 +115,7 @@ export function lookFor(name, color) {
     style: HAIRS[(n >>> 4) % HAIRS.length],
     hair,
     eyes: ['blue', 'brown', 'green'][(hairHex.length + hairHex.charCodeAt(2)) % 3],
-    skin: FEATURE_BY_ID.get('skin').options[n % SKINS.length].id,
+    skin: ROLLED_SKIN[n % ROLLED_SKIN.length],
     glasses: (n >>> 12) % 3 === 0 ? 'round' : 'none',
     top: 'plain',
     shirt: 'crew',
