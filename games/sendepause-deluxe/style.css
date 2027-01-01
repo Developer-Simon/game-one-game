@@ -53,6 +53,9 @@ h1 em { display: block; font-style: normal; font-size: .5em; letter-spacing: 0; 
 #loading .card { width: min(30rem, 100%); padding: 2rem; text-align: center; background: #07080d; }
 #loading .card > * + * { margin-top: 1rem; }
 #loading .bar { height: .5rem; }
+#reloadHint { font-size: .875rem; color: var(--soft); animation: hint .3s ease-out; }
+#reloadHint kbd { margin: 0; }
+@keyframes hint { from { opacity: 0; } }
 #loadBar { background: var(--accent); transform: scaleX(0); transition: transform .3s var(--settle); }
 #loadText { color: var(--soft); min-height: 1.45em; }
 

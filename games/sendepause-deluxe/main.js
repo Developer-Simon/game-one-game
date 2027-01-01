@@ -67,7 +67,7 @@ const opened = new Promise((open) => {
   });
   $('skip').onclick = open;
 });
-const offerSkip = setTimeout(() => { $('skip').hidden = false; }, 12_000); // bei langsamer Leitung: der Rest lädt im Hintergrund weiter
+const offerSkip = setTimeout(() => { $('skip').hidden = $('reloadHint').hidden = false; }, 12_000); // bei langsamer Leitung: der Rest lädt im Hintergrund weiter
 const breathe = () => new Promise((r) => setTimeout(r, 40)); // lässt den Browser zwischendurch zeichnen
 
 loadSounds();
@@ -79,6 +79,7 @@ try { world = createWorld($('view'), { looks }); } catch (e) {
   broken = true;
   clearTimeout(offerSkip);
   $('skip').hidden = true;
+  $('reloadHint').hidden = false;
   throw e;
 }
 const room = location.hash.slice(1);
