@@ -41,13 +41,10 @@ export function tick(ctx, dt) {
   const { s } = ctx, st = s.stage;
   st.left -= dt;
   if (st.step === 'ask') st.speaker = st.total - st.left > 4000 ? 'guest' : 'host'; // erst die Frage, dann das Gestammel
-  if (st.left > 0) return;
-  if (st.step === 'pause') { if (st.n < st.count) ask(ctx); else st.over = true; return; }
-  ctx.score(-9 * ctx.tune.bad);
-  ctx.fail('Der Studiogast wusste nichts über sich selbst.');
-  ctx.say('Der Gast stammelt nur. Sehr sympathisch, aber keine Antwort.', false, 'show');
-  rest(ctx);
+  if (st.step === 'pause' && st.left <= 0) { if (st.n < st.count) ask(ctx); else st.over = true; }
 }
+// Offen, solange der Gast auf seine Frage keine Antwort hat (die Pause zwischen den Fragen läuft von allein)
+export const task = ({ stage: st }) => (st.step === 'ask' ? { left: st.left, total: st.total, name: 'die Antwort des Gasts', helper: 'Frau Krawuttke' } : null);
 export function act(ctx, p, name, i, value) {
   const { s, score, say } = ctx, st = s.stage;
   if (st.step !== 'ask') return ['sign', 'read'].includes(name);

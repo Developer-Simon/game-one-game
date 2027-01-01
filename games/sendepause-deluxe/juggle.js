@@ -18,7 +18,6 @@ export function tick(ctx, dt) {
   st.left -= dt;
   st.speaker = st.total - st.left > 4000 ? 'guest' : 'host';
   st.hold = st.air.length === MOST ? st.hold + dt : 0;
-  if (st.left <= 0) { end(ctx); st.over = true; return; }
   if (st.hold < HOLD) return;
   ctx.score(7);
   ctx.credit(st.who);
@@ -45,12 +44,9 @@ export function act(ctx, p, name, i) {
   }
   return true;
 }
-export function end(ctx) {
-  const half = ctx.s.stage.air.length >= 3;
-  ctx.score(-9 * ctx.tune.bad * (half ? 0.5 : 1));
-  if (!half) ctx.fail('Der Jongleur beherrschte vor allem das Bücken.');
-  ctx.say(half ? 'Drei Stück, immerhin. Der Applaus ist höflich.' : 'Das war eher Werfen als Jonglieren.', false, 'show');
-}
+export function end() {}
+// Der ganze Auftritt ist offen, bis vier Stück in der Luft sind
+export const task = ({ stage: st }) => ({ left: st.left, total: st.total, name: 'das Jonglieren', helper: 'Frau Krawuttke' });
 
 export function card(v, id, here) {
   const st = v.stage, mine = v.players.find((p) => p.id === id);

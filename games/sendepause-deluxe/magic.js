@@ -26,13 +26,9 @@ export function tick(ctx, dt) {
   const seen = s.players.find((p) => p.id !== st.who && isProp(p.item) && !p.low && inShot(s, p));
   st.peek = seen ? st.peek + dt : 0;
   if (st.peek >= SEEN) { st.peek = 0; back(ctx, seen, 'schleppt den Trick quer durchs Bild. Magie ist das nicht.'); }
-  if (st.left > 0) return;
-  ctx.score(-9 * ctx.tune.bad);
-  ctx.fail('Der Zauberer zog minutenlang nichts aus seinem Hut.');
-  ctx.say('Der Hut ist leer. Der Zauberer schaut selbst noch mal nach.', false, 'show');
-  s.players.forEach((p) => { if (isProp(p.item)) p.item = null; });
-  rest(st);
 }
+// Offen, solange der Trick nicht gezogen ist (der Gast wartet, die Zeit läuft ins Minus)
+export const task = ({ stage: st }) => (st.step === 'ask' ? { left: st.left, total: st.total, name: 'der Zaubertrick', helper: 'Frau Krawuttke' } : null);
 export function act(ctx, p, name, i) {
   const { s } = ctx, st = s.stage, star = p.id === st.who;
   if (!['prop', 'hide', 'pull'].includes(name)) return false;

@@ -33,18 +33,26 @@ function finish({ s }) {
 export function tick(ctx, dt, frozen) {
   const { s } = ctx, st = s.stage;
   if (frozen || ['sub', 'done'].includes(st.phase)) return;
-  if (!s.players.some((p) => p.id === st.who)) return finish(ctx); // er hat das Spiel verlassen
-  if (st.phase === 'call') {
-    if ((st.left -= dt) > 0) return;
-    ctx.score(-6);
-    ctx.say('Der Gast kommt nicht. Zum Glück stand Frau Krawuttke schon im Flur.', false, 'call');
-    ctx.speak('hostMissing', Math.floor(ctx.random() * 2));
-    s.lady = { from: s.t, until: st.until + CLOSING, talk: s.talks++ };
-    Object.assign(st, { phase: 'sub', who: null });
-    return;
+  if (!s.players.some((p) => p.id === st.who)) { // er hat das Spiel verlassen
+    if (st.phase === 'call' && st.left < 0) return sub(ctx); // im Überziehen springt Frau Krawuttke ein
+    return finish(ctx);
   }
+  if (st.phase === 'call') { st.left -= dt; return; } // er kommt, solange er im Spiel ist
   ACTS[st.act].tick(ctx, dt);
   if (st.over) finish(ctx);
+}
+function sub(ctx) {
+  const { s } = ctx, st = s.stage;
+  ctx.say('Der Gast geht. Zum Glück stand Frau Krawuttke schon im Flur.', false, 'call');
+  ctx.speak('hostMissing', Math.floor(ctx.random() * 2));
+  s.lady = { from: s.t, until: st.until + CLOSING, talk: s.talks++ };
+  Object.assign(st, { phase: 'sub', who: null });
+}
+// Offen, solange der Gast nicht im Sessel sitzt oder die Show auf der Bühne läuft (dann die Aufgabe des Auftritts)
+export function task(s) {
+  const st = s.stage;
+  if (st.phase === 'call') return { left: st.left, total: st.total, name: 'der Studiogast', helper: 'Frau Krawuttke' };
+  return st.phase === 'show' ? ACTS[st.act].task(s) : null;
 }
 export function act(ctx, p, name, i, value) {
   const st = ctx.s.stage;

@@ -598,6 +598,8 @@ test('Studiogast: bis zwei Leute kommt Frau Krawuttke, sonst springt sie ein', (
   assert.ok(two.s.stage === null && two.s.lady.from === 0);
   const { g, st } = show('quiz', 3, 'normal', false);
   pass(g, CALL + 50);
+  assert.ok(st.phase === 'call' && st.left < 0 && !g.s.lady, 'der Gast kommt noch, also springt niemand ein');
+  g.leave(st.who); g.tick(50);
   assert.ok(st.phase === 'sub' && g.s.lady.from >= CALL && g.s.lady.until === 65_000 && !g.s.news[0].good);
   let spoke = false; for (let i = 0; i < 800; i++) { g.tick(50); g.s.rating = 50; spoke ||= g.s.speaker === 'guest'; }
   assert.ok(spoke, 'das Gespräch läuft trotzdem');
@@ -632,9 +634,10 @@ test('Kreuzverhör: Schild holen, hochhalten, vorlesen', () => {
   g.act(a, 'sign' + right); r = g.s.rating; g.act(b, 'read', a); assert.equal(st.step, 'ask', 'nur der Gast liest');
   g.act(who, 'read', a); assert.ok(g.s.rating === r + 7 && st.step === 'pause' && holder.item === null);
   const topic = st.topic; pass(g, 1600); assert.ok(st.step === 'ask' && st.n === 2 && st.topic !== topic);
-  pass(g, 15_050, true); assert.ok(!g.s.news[0].good && st.step === 'pause');
+  pass(g, 15_050, true); assert.ok(st.step === 'ask' && st.left < 0, 'die Antwort bleibt offen, nichts wird abgezogen');
   g.act(who, 'read', 'nix'); g.act(who, 'read', {}); g.act(a, 'sign9');
-  pass(g, 20_000, true); assert.ok(st.phase === 'done' && onChair(g.s) === null);
+  pass(g, 20_000, true); assert.ok(st.step === 'ask' && st.phase === 'show' && onChair(g.s) === who);
+  g.leave(who); g.tick(50); assert.ok(st.phase === 'done' && onChair(g.s) === null);
 });
 
 test('Studiogast: der Senderchef hält den Auftritt an und lässt den Gast in Ruhe', () => {
@@ -725,7 +728,7 @@ test('Turm: Reihenfolge, Kippen, Halten', () => {
   g.act(who, 'lean', 0.5); assert.equal(st.lean, 0.5); g.act(who, 'lean', 'x'); g.act(who, 'lean', 99); assert.equal(st.lean, 1);
   for (const id of st.order.slice(1)) bring(id);
   assert.equal(st.tower.length, 4); r = g.s.rating; pass(g, 4100); assert.ok(g.s.rating > r + 6 && st.phase === 'done');
-  const late = show('tower'); pass(late.g, 61_000, true); assert.ok(late.st.phase === 'done' && !late.g.s.news[0].good);
+  const late = show('tower'); pass(late.g, 61_000, true); assert.ok(late.st.phase === 'show' && late.st.left < 0, 'der Turm bleibt offen');
 });
 
 test('Jonglieren: Wunsch fangen, fallen lassen, oben halten', () => {

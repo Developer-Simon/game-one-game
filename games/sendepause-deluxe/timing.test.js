@@ -82,7 +82,7 @@ test('Überziehen: jede Rubrik hält ihre offene Aufgabe, bis die Crew sie löst
   }
   for (const act of ['quiz', 'magic', 'tower', 'juggle']) {
     const g = crew(4, 7, 'normal', false, ['guest', 'finale'], act);
-    for (let i = 0; i < 3000 && !taskOf(g); i++) { const st = g.s.stage; if (st?.phase === 'call') { g.move(st.who, { ...GUEST_OUT, yaw: 0 }); g.act(st.who, 'chair'); } g.tick(50); g.s.rating = 50; }
+    for (let i = 0; i < 3000 && !(taskOf(g) && g.s.stage.phase === 'show'); i++) { const st = g.s.stage; if (st?.phase === 'call') { g.move(st.who, { ...GUEST_OUT, yaw: 0 }); g.act(st.who, 'chair'); } g.tick(50); g.s.rating = 50; }
     const task = taskOf(g); assert.ok(task, `Studiogast ${act}`);
     const snap = JSON.stringify([g.s.stage.phase, g.s.stage.n, g.s.stage.log, g.s.stage.who, g.s.stage.step]);
     for (let t = 0; t < 3 * (g.s.stage.total ?? task.total); t += 50) { g.tick(50); g.s.rating = 50; }
@@ -112,3 +112,10 @@ for (const [kind, phase] of [['shopping', 'offer'], ['weather', 'ask']]) {
     assert.ok(st.phase === phase && !st.who);
   });
 }
+test('Überziehen: ein gerufener Studiogast, der geht, wird binnen 100 ms von Frau Krawuttke ersetzt', () => {
+  const g = crew(4, 7, 'normal', false, ['guest', 'finale'], 'quiz', false, null, true); g.tick(50);
+  const st = g.s.stage; assert.equal(st.phase, 'call');
+  overtime(g); assert.ok(st.left < 0 && st.phase === 'call');
+  g.leave(st.who); g.tick(50); g.tick(50);
+  assert.ok(st.phase === 'sub' && g.s.lady.from >= CALL);
+});
