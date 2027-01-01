@@ -78,6 +78,8 @@ export const deskPath = (k) => around(DESKS[k]);
 export const CHEF_PATH = around(COOK);
 export const TABLE_PATH = around(HOST); // Frau Krawuttke übernimmt die Moderation
 export const TABLE_OUT = { x: 3.2, z: -5.4 }; // hier steht der Ersatz, wenn der Moderator zurückkommt
+export const AD = { x: -5.4, z: -5.55 }; // freier Platz am Regiepult, hier liegt der rote Knopf für die Werbepause
+export const helpPath = (spot) => around(spot); // Hilfe kommt von außen um die Kulisse herum
 // Wo der Studiogast zur Zeit t ist: kommt ab from herein, sitzt, geht ab until denselben Weg hinaus. null: nicht im Studio
 export function guestAt({ from, until }, t, path = GUEST_PATH) {
   const legs = path.slice(1).map((p, i) => distance(path[i], p)), all = legs.reduce((a, b) => a + b, 0);

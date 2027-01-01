@@ -22,6 +22,7 @@ import * as cameras from './cameras.js';
 import * as host from './host.js';
 import * as cooking from './cooking.js';
 import * as standin from './standin.js';
+import * as adbreak from './adbreak.js';
 import { onMark } from './actor.js';
 import { addPlayer, applyPose, createSocial } from '../../core/players.js';
 
@@ -56,7 +57,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     t: 0, rating: 50, news: [], mishaps: [], facing: 1, live: 1, level: 0, mood: 0.8,
     cams: cameras.freshCams(), field: cameras.freshField(), ops: [], host: host.freshHost(), lostFor: 0, moanAt: 0, speaker: 'host', trouble: { picture: false, sound: false, crowd: false },
     coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, laughs: 0, danceAt: 0, stage: null, seat: null, lady: null, line: null, spot: null, spots: 0, spotAt: 0, master: null,
-    standin: null, standins, leaving: null, outs: 0, pre: null,
+    standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null,
     change: null, sets: change.place(s.rundown), curtain: curtain.freshCurtain(), doors: doors.freshDoors(),
   });
   fresh();
@@ -67,7 +68,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     for (let i = 0; n && i < Math.max(n, 3); i++) s.players[i % n].posts.push(POSTS[(i + s.round) % 3]);
   };
   const say = (text, good, type, name, item) => { s.news = [{ id: ++counter, text: name ? `${name} ${text}` : text, good, type, item }, ...s.news].slice(0, 5); };
-  const score = (n) => { s.rating = Math.max(0, Math.min(100, s.rating + n)); };
+  const score = (n, own = false) => { if (s.ad && !own) return; s.rating = Math.max(0, Math.min(100, s.rating + n)); }; // in der Werbepause zählt nur die Pause selbst
   const find = (type) => s.mishaps.find((m) => m.type === type);
   const active = (type) => { const m = find(type); return m?.phase === 'on' ? m : undefined; };
   const bound = (id) => guest.onChair(s) === id || contest.atDesk(s, id) || onMark(s) === id || standin.presenter(s) === id; // sitzt im Sessel, steht am Quizpult, an der Kulisse oder am Tisch
@@ -133,6 +134,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s.stage = null;
     s.seat = null;
     s.lady = s.line = s.spot = s.standin = null;
+    s.ad = null;
     s.phase = 'over';
   };
 
@@ -263,15 +265,17 @@ export function createGame(random = Math.random, { events = true, rundown = null
         s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0 }));
       }
       s.t += dt;
+      const brk = !!s.ad; // die letzte Sekunde der Pause bleibt Pause, auch wenn sie jetzt endet
+      if (brk) { adbreak.freeze(s, dt); adbreak.tick(ctx, dt); nextAt += dt; }
       const applauseAt = showTime(s.rundown) - 15_000;
       // Der Chef hält alles andere an, damit niemand für zwei Dinge gleichzeitig bestraft wird
       const frozen = !!active('boss');
       change.tick(ctx, dt, frozen); // vor der Rubrik: Ist er fertig, geht es sofort weiter
       curtain.tick(ctx, dt, frozen);
       runStage(dt, frozen);
-      if (!frozen) { if (standins) standin.tick(ctx, dt); host.tick(ctx, dt); cameras.tick(s, dt); daily(dt); overtime.tick(ctx, dt); flow.tick(ctx, dt); }
+      if (!frozen) { if (standins) standin.tick(ctx, dt); host.tick(ctx, dt); cameras.tick(s, dt); if (!brk) { daily(dt); overtime.tick(ctx, dt); flow.tick(ctx, dt); } }
       else if (flow.holds(s)) moveEnd(s, segment().n, dt); // eingefroren, aber die wartende Rubrik darf nicht ablaufen
-      if (!frozen && spots) spot.tick(ctx, dt, showTime(s.rundown));
+      if (!frozen && !brk && spots) spot.tick(ctx, dt, showTime(s.rundown));
       for (const m of [...s.mishaps]) {
         if (frozen && m.type !== 'boss') continue;
         m.left -= dt;
@@ -282,7 +286,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         step[m.type]?.(m, dt);
         if (s.mishaps.includes(m) && m.left <= 0 && !MISHAPS[m.type].lasts) (timeout[m.type] ?? ((x) => resolve(x, false)))(m);
       }
-      if (events && !find('boss')) { // wartet, bis der Chef weg ist
+      if (events && !find('boss') && !brk) { // wartet, bis der Chef weg ist
         if (!applauded && s.t >= applauseAt && segment().id === 'finale') { applauded = true; spawn('applause'); }
         if (s.t >= nextAt && s.t < applauseAt - 6000) {
           const type = s.mishaps.length < tune.atOnce ? nextType() : null;
@@ -312,6 +316,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         soc.emit(emote.id, p);
         if (s.phase !== 'running') return;
         if (s.pre) return preshow.emoted(s, p, emote.id);
+        if (adbreak.emoted(ctx, p, emote.id)) { if (s.rating <= 0) end(); return; }
         if (!boss) STAGES[onStage]?.emoted?.(ctx, p, value);
         if (!watched) { spot.emoted(ctx, p, value); standin.emoted(ctx, p, value); }
         if (watched) { if (!seated && !fixed) resolve(boss, false, p); }
@@ -327,6 +332,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         return;
       }
       if (s.phase !== 'running') return;
+      if (what === 'adbreak') { adbreak.act(ctx, p, what); return; }
       if (what === 'stand') { if (seated) { s.seat = null; Object.assign(p, SEAT_OUT); } return; }
       if (what === 'sit') {
         if (s.seat || distance(p, SEAT) > 2.4 || find('goat')?.holder === id) return;

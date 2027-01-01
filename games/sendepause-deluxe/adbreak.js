@@ -1,0 +1,73 @@
+// Notfall-Werbepause: Eine überzogene Crew ruft sie aus. Die Uhren stehen still, die Quote sinkt, bis alle bereit sind. Danach helfen die Leute, die noch offen sind. Reine Regeln, kein DOM.
+import { overdue } from './overtime.js';
+import { stageOf } from './stages.js';
+import * as standin from './standin.js';
+import * as change from './change.js';
+import { moveEnd, segmentAt } from './rundown.js';
+
+export const ANNOUNCE = 5000, COUNT = 5000;
+export const DRAIN = { easy: 0.15, normal: 0.25, hard: 0.4 }; // Punkte je Sekunde, ohne Faktor für die Crewgröße
+const STOPS = ['boss', 'sneeze', 'curse', 'applause']; // laufen nur Sekunden und dürfen nicht halb eingefroren werden
+const BACK = 60_000, AIR = 5000; // die Hilfe zählt von einer Minute vor der Pause bis fünf Sekunden danach
+
+export const canCall = (s) => s.phase === 'running' && !s.pre && !s.ad && overdue(s).length > 0 && !s.mishaps.some((m) => STOPS.includes(m.type));
+export const onBreak = (s) => s.ad?.phase === 'on' || s.ad?.phase === 'count';
+
+// Der Knopf am Regiepult. Gebundene Spieler kommen hier nicht hin, das regelt rules.js
+export function act(ctx, p, name) {
+  if (name !== 'adbreak' || !canCall(ctx.s)) return false;
+  ctx.s.ad = { phase: 'announce', left: ANNOUNCE, total: ANNOUNCE, ready: [] };
+  return true;
+}
+
+// Die Uhren der Aufgaben laufen in der Pause nicht weiter: dt wird vor jedem Tick wieder dazugezählt
+export function freeze(s, dt) {
+  if (Number.isFinite(s.stage?.left)) s.stage.left += dt;
+  if (s.standin) { if (s.standin.gap > 0) s.standin.gap += dt; else s.standin.left += dt; }
+  if (s.change?.phase === 'on') s.change.left += dt;
+  for (const m of s.mishaps) m.left += dt;
+  if (s.leaving) s.leaving.at += dt;
+  moveEnd(s, segmentAt(s.rundown, s.t).n, dt);
+}
+
+const everyone = (s) => s.players.length > 0 && s.players.every((p) => s.ad.ready.includes(p.id));
+
+// Daumen hoch schaltet die eigene Bereitschaft um. Alle bereit startet den Countdown, wer zurücknimmt, bricht ihn ab.
+// Andere Zeichen zählen in der Pause nicht, und Moderator und Ersatz bekommen sie auch nicht.
+export function emoted(ctx, p, id) {
+  const { s } = ctx, ad = s.ad;
+  if (!ad) return false;
+  if (id === 'thumbs') {
+    ad.ready = ad.ready.includes(p.id) ? ad.ready.filter((x) => x !== p.id) : [...ad.ready, p.id];
+    if (ad.phase === 'count' && !everyone(s)) Object.assign(ad, { phase: 'on', left: 0, total: 0 });
+    else if (ad.phase === 'on' && everyone(s)) Object.assign(ad, { phase: 'count', left: COUNT, total: COUNT });
+  }
+  return true;
+}
+
+// Die Rettung: Jede offene Aufgabe wird von der Crew aus erledigt, kostet Punkte und gibt an, wer einspringt
+const rescueOf = (s, key) => {
+  if (key === 'standin') return standin.rescue;
+  if (key === 'stage') return stageOf(s)?.rescue;
+  if (key === 'change') return change.rescue;
+  return undefined; // Pannen folgen in Teil B
+};
+function finish(ctx) {
+  const { s } = ctx, late = overdue(s).map((t) => t.key);
+  s.ad = null; // zuerst, damit die Kosten der Rettung zählen
+  let help = null;
+  for (const key of late) {
+    const r = rescueOf(s, key)?.(ctx);
+    if (r && !help) help = { ...r, from: s.t - BACK, until: s.t + AIR };
+  }
+  if (help) s.help = help;
+}
+
+export function tick(ctx, dt) {
+  const { s } = ctx, ad = s.ad;
+  if (!ad) return;
+  ctx.score(-DRAIN[s.difficulty] * dt / 1000, true); // die Pause kostet auch dann, wenn alles läuft
+  if (ad.phase === 'announce') { ad.left -= dt; if (ad.left <= 0) Object.assign(ad, { phase: 'on', left: 0, total: 0 }); }
+  if (ad.phase === 'on' && everyone(s)) Object.assign(ad, { phase: 'count', left: COUNT, total: COUNT });
+  if (ad.phase === 'count') { ad.left -= dt; if (ad.left <= 0) finish(ctx); }
+}
