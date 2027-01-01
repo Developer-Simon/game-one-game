@@ -303,6 +303,7 @@ test('Pannen passen zur Rubrik: keine neuen im Einspieler, keine Requisite ins T
     const g = crew(8, seed * 13, 'hard'), known = new Set();
     while (g.s.phase === 'running') {
       g.tick(100); g.s.rating = 80;
+      if (g.s.stage?.kind === 'clip' && g.s.stage.phase === 'black') g.act('p0', 'film');
       for (const m of g.s.mishaps) {
         if (known.has(m.id)) continue;
         known.add(m.id);
@@ -810,7 +811,7 @@ test('Umbau: zu langsam kostet und räumt sich von selbst auf, im Einspieler lä
   Object.assign(d.set('kitchen'), { ...L.DEPOT.kitchen, at: 'depot' }); d.g.tick(50);
   assert.equal(d.c.phase, 'done');
   const change = d.g.s.rundown.find((x) => x.id === 'change'); assert.equal(change.until, change.from, 'entfällt ganz');
-  while (d.g.s.stage?.kind === 'clip') { d.g.s.rating = 50; d.g.tick(50); }
+  while (d.g.s.stage?.kind === 'clip') { d.g.s.rating = 50; d.g.tick(50); if (d.g.s.stage?.phase === 'black') d.g.act('p0', 'film'); }
   assert.ok(segmentAt(d.g.s.rundown, d.g.s.t).id === 'guest');
 });
 
@@ -919,6 +920,7 @@ test('Lange Sendung: jede Rubrik beginnt neu, jeder Umbau zählt einzeln, alle k
   const g = crew(6, 5, 'normal', false, null, undefined, false, { count: 12, off: [], acts: [] }), stages = new Set(), changes = new Set(), stars = [], asked = [];
   while (g.s.phase === 'running') {
     g.tick(100); g.s.rating = 60;
+    if (g.s.stage?.kind === 'clip' && g.s.stage.phase === 'black') g.act('p0', 'film');
     if (g.s.change) changes.add(g.s.change.n);
     if (g.s.change?.phase === 'on') assert.ok(segmentAt(g.s.rundown, g.s.t).n <= g.s.change.n);
     const st = g.s.stage; if (!st || stages.has(st)) { if (st?.phase === 'ask' && st.kind === 'contest' && asked.at(-1) !== st.q) asked.push(st.q); continue; }
@@ -1333,9 +1335,7 @@ test('Außenreporter: Der Störenfried kostet, wenn er auf Sendung winkt', () =>
 test('Außenreporter: Kamera 4 gibt es nur in dieser Rubrik, danach fällt sie aus', () => {
   const g = street(3);
   gearUp(g); g.act('p0', 'cut3'); assert.equal(g.s.live, 3);
-  const before = [g.s.rundown[1].until];
-  while (g.s.t < before[0] - 100) { g.tick(100); g.s.rating = 50; }
-  while (g.s.stage) g.tick(50);
+  while (g.s.stage) { g.s.rating = 50; g.tick(50); }
   assert.equal(g.s.live, 1);
   g.act('p0', 'cut3'); assert.equal(g.s.live, 1);
 });
