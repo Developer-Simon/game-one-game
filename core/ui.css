@@ -68,6 +68,7 @@ input[role=switch]:checked::before { transform: translateX(1.2rem); }
 #hints li div i { display: block; height: 100%; background: #ffc23d; transform-origin: left; }
 #hints li.omen { color: var(--soft); }
 #hints li.freeze { background: #b3122f; }
+#hints li.late { box-shadow: inset 0 0 0 2px #ff5a72; }
 #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .45); transition: transform .25s var(--settle); }
 #crosshair.on { transform: scale(2); }
 #prompt { position: absolute; left: 50%; top: calc(50% + 3.2rem); display: flex; align-items: center; gap: .5rem; padding: .5rem 1rem .5rem .6rem; border-radius: 1.2rem; font-weight: 600; white-space: nowrap; transform: translateX(-50%) scale(.92); opacity: 0; transition: transform .25s var(--settle), opacity .15s; }

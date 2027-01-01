@@ -30,6 +30,8 @@ import * as standin from './standin.js';
 import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
+import * as adbreak from './adbreak.js';
+import { lateText, overdue, tasks } from './overtime.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createControls } from '../../core/controls.js';
 import { createCards, createToast, floatIcon } from '../../core/hud.js';
@@ -381,10 +383,12 @@ function renderHud() {
   $('ratingBar').style.background = v.rating < 25 ? '#ff5a72' : v.rating < 45 ? '#ffc23d' : '#6fe39a';
   for (const li of $('trouble').children) li.classList.toggle('bad', v.trouble[li.dataset.key]);
   const part = segmentAt(v.rundown, v.t), now = part.n;
-  $('segment').textContent = v.pre ? 'Vorlauf' : part.name;
+  $('segment').textContent = v.pre ? 'Vorlauf' : adbreak.onBreak(v) ? 'Werbepause' : part.name;
+  const clock = Object.fromEntries(tasks(v).map((t) => [t.key, t.left])), late = overdue(v).length > 0; // jede Uhr, die gerade läuft
   [...$('rundown').children].forEach((li, i) => {
     const { from, until } = v.rundown[i];
     li.classList.toggle('now', i === now);
+    li.classList.toggle('late', i === now && late);
     li.style.flex = until - from; // ein schneller Umbau verkürzt die Sendung
     li.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, (v.t - from) / (until - from)))})`;
   });
@@ -416,11 +420,12 @@ function renderHud() {
       : m.type === 'prop' && mine && mine !== 'extinguisher' ? 'Bring es dem Moderator auf die Bühne!'
       : m.type === 'goat' && m.holder === myId ? 'Du hast die Ziege. Bring sie zur braunen Tür!'
       : texts.all ?? texts[here];
-    if (text) cards.push({ key: `${m.id}${m.phase}`, text, kind: `${m.phase === 'warn' ? 'omen' : ''} ${m.type === 'boss' && m.phase === 'on' ? 'freeze' : ''}`, bar: m.type === 'goat' && m.phase === 'on' ? 1 - m.eaten : m.left / m.total });
+    if (text) cards.push({ key: `${m.id}${m.phase}`, clock: m.id, text, kind: `${m.phase === 'warn' ? 'omen' : ''} ${m.type === 'boss' && m.phase === 'on' ? 'freeze' : ''}`, bar: m.type === 'goat' && m.phase === 'on' ? 1 - m.eaten : m.left / m.total });
   }
   if (v.speaker === 'guest' && here === 'control') { const on = cameras.shooting(v, 'guest')[0]; if (on !== undefined) cards.push({ key: 'guest', text: `Der Studiogast redet. Schalte auf Kamera ${on + 1}!` }); }
   const st = v.stage, held = v.players.find((p) => p.id === myId)?.item, bar = st?.total ? Math.max(0, st.left / st.total) : undefined;
-  for (const c of [standin.card(v, myId, here), outside.card(v, myId, here), cameras.card(v, myId, here), curtain.card(v, myId, here), change.card(v, myId, here), actorCard(v, myId), cooking.card(v, myId, here), shopping.card(v, myId, here), weather.card(v, myId, here), contest.card(v, myId, here), spotCard(v, myId), guestShow.card(v, myId, here)]) if (c) cards.unshift(c);
+  // Jede Karte hängt an ihrer Uhr: Ist die Uhr abgelaufen, steht die Überziehung auf der Karte
+  for (const [c, clock] of [[standin.card(v, myId, here), 'standin'], [outside.card(v, myId, here), 'stage'], [cameras.card(v, myId, here), null], [curtain.card(v, myId, here), null], [change.card(v, myId, here), 'change'], [actorCard(v, myId), 'stage'], [cooking.card(v, myId, here), 'stage'], [shopping.card(v, myId, here), 'stage'], [weather.card(v, myId, here), 'stage'], [contest.card(v, myId, here), 'stage'], [spotCard(v, myId), null], [guestShow.card(v, myId, here), 'stage']]) if (c) cards.unshift({ ...c, clock });
   const shot = v.players.find((p) => p.id === myId)?.shot ?? 0;
   $('edge').style.opacity = v.spot?.who === myId ? 1 : Math.min(1, shot / CAUGHT);
   // Im Testraum hört man auch, was Regie und Ton sagen würden
@@ -438,11 +443,16 @@ function renderHud() {
       black: control ? 'Schwarzbild! Gelber Knopf links am Pult!' : 'Schwarzbild! Die Regie muss zurückschalten!',
     }[st.phase] });
   }
+  cards.unshift(...adbreak.cards(v, myId, here)); // die Werbepause steht oben
   if (v.pre) { // vor der Sendung zählt nur die Absprache
     const jobs = v.players.find((p) => p.id === myId)?.posts ?? [];
     cards.splice(0, cards.length, ...preshow.cards(v, myId, `Deine Aufgabe: ${jobs.map((o) => POSTS[o][0]).join(' und ')}. ${jobs.map((o) => POSTS[o][1]).join(' ')}`));
   }
+  const lateTexts = new Set();
+  for (const c of cards) if (c.bar !== undefined && c.clock && clock[c.clock] < 0) { c.text += ` ${lateText(clock[c.clock])}`; lateTexts.add(c.text); }
   showCards(cards);
+  // Bestehende Karten behalten ihr Element, also die Klasse nachziehen
+  for (const li of $('hints').children) li.classList.toggle('late', lateTexts.has(li.firstChild.textContent));
 }
 
 // ---------- Miteinander ----------
@@ -750,8 +760,10 @@ function frame(now) {
   if (view?.phase === 'running') {
     watchSpeed(dt);
     const ahead = now - receivedAt;
-    const s = Math.ceil(Math.max(0, (view.pre ? view.pre.left : showTime(view.rundown) - view.t) - ahead) / 1000);
-    $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const rest = Math.max(0, (view.pre ? view.pre.left : showTime(view.rundown) - view.t) - ahead), s = Math.ceil(rest / 1000);
+    // Genau nur vor der Sendung, im Countdown der Werbepause und im Finale, sonst grob in Minuten
+    const exact = view.pre || view.ad?.phase === 'count' || segmentAt(view.rundown, view.t).id === 'finale';
+    $('clock').textContent = exact ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `ca. ${Math.max(1, Math.round(rest / 60_000))} min`;
 
     // Laufen: Geschwindigkeit federt weich auf den Zielwert
     const on = (...codes) => playing() && controls.down(...codes);

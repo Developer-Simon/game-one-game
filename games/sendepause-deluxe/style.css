@@ -18,6 +18,9 @@
 #rundown { display: flex; gap: .4rem; }
 #rundown li > div { height: 100%; }
 #rundown li.now { background: rgba(255, 255, 255, .4); }
+#rundown li.now.late { background: #ff5a72; animation: late 1s ease-in-out infinite; }
+@keyframes late { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { #rundown li.now.late { animation: none; } }
 #status #segment { font-size: 1.0625rem; font-weight: 700; color: #fff; letter-spacing: -.01em; margin-bottom: .45rem; }
 #trouble { display: flex; gap: .4rem; }
 #trouble li { white-space: nowrap; font-size: .8125rem; font-weight: 700; padding: .3rem .7rem; border-radius: 1rem; background: #1f7a45; transition: background .25s; }
