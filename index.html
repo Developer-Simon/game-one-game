@@ -119,19 +119,23 @@ function sichern() {
   zeigeGesichert();
 }
 
-// Zusammenfassung eines Standes für den Vergleich: Name, Deluxe-Level und Sendungen
-function zusammenfassung(name, progressText) {
-  if (progressText === null) return ['Deluxe: kein Stand'];
-  const p = parse(progressText).progress;
-  if (!p) return ['Deluxe: kein Stand'];
-  return [`Name: ${name || '–'}`, `Deluxe-Level ${levelOf(p.points).level}`, `Sendungen: ${p.shows}`];
+// Deluxe-Zeilen eines Standes für den Vergleich: Level und Sendungen, sonst 'kein Stand'
+function deluxeZeilen(progressText) {
+  const p = progressText === null ? null : parse(progressText).progress;
+  return p ? [`Deluxe-Level ${levelOf(p.points).level}`, `Sendungen: ${p.shows}`] : ['Deluxe: kein Stand'];
 }
 
+// Liest erst alles, dann zeigt es: wirft das Lesen, bleibt der Dialog zu. Die Datei ersetzt nur, was sie enthält
 function zeigeVergleich(data) {
-  const jetzt = zusammenfassung(localStorage.getItem('name'), localStorage.getItem(KEY));
-  const aus = zusammenfassung(data.name, data['sendepause-deluxe-progress'] ?? null);
-  const andere = data.character !== undefined && data.character !== localStorage.getItem('character');
-  if (andere) aus.push('andere Figur');
+  const name = localStorage.getItem('name');
+  const progress = localStorage.getItem(KEY);
+  const figur = localStorage.getItem('character');
+  const jetzt = [`Name: ${name || '–'}`, ...deluxeZeilen(progress)];
+  const aus = [
+    data.name !== undefined ? `Name: ${data.name}` : `Name: bleibt (${name || '–'})`,
+    ...(data[KEY] !== undefined ? deluxeZeilen(data[KEY]) : ['Deluxe: nicht in der Datei, bleibt']),
+    data.character === undefined ? 'Figur: nicht in der Datei, bleibt' : data.character !== figur ? 'andere Figur' : 'Figur: wie jetzt',
+  ];
   const liste = (id, zeilen) => $(id).replaceChildren(...zeilen.map((z) => Object.assign(document.createElement('li'), { textContent: z })));
   liste('jetzt', jetzt);
   liste('aus', aus);
@@ -154,7 +158,12 @@ $('datei').addEventListener('change', async () => {
   const text = result.data[KEY];
   if (text !== undefined && parse(text).error) { meldung('Die Datei wurde verändert oder ist beschädigt.'); return; }
   pending = result.data;
-  zeigeVergleich(pending);
+  try {
+    zeigeVergleich(pending);
+  } catch {
+    pending = null;
+    meldung('Der Spielstand konnte nicht gelesen werden.');
+  }
 });
 $('abbrechen').addEventListener('click', () => { pending = null; $('vergleich').close(); });
 $('ersetzen').addEventListener('click', () => {
