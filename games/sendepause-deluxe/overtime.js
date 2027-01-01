@@ -23,8 +23,15 @@ export function tasks(s) {
 export const overdue = (s) => tasks(s).filter((t) => t.left < 0);
 
 // Nur die längste Überziehung zählt, nichts wächst von allein nach
+const WAIT = 14_000; // so oft überbrückt der Moderator, solange die Crew auf einen Aufruf wartet
 export function tick(ctx, dt) {
-  const late = overdue(ctx.s);
+  const { s } = ctx, late = overdue(s);
+  // Wartet der längst überzogene Punkt auf einen Aufruf, redet der Moderator weiter, bis er kommt
+  const top = late.reduce((a, b) => (b.left < a.left ? b : a), late[0]);
+  const calling = !!top && ((top.key === 'standin' && s.standin?.phase === 'call') || (top.key === 'stage' && s.stage?.phase === 'call'));
+  if (!calling) s.waitAt = null;
+  else if (s.waitAt == null) s.waitAt = s.t + WAIT;
+  else if (s.t >= s.waitAt) { s.waitAt += WAIT; ctx.speak('hostWait', Math.floor(ctx.random() * 3)); }
   if (!late.length) return;
   const longest = Math.max(...late.map((t) => -t.left));
   ctx.score(-drain(longest) * ctx.tune.bad * dt / 1000);

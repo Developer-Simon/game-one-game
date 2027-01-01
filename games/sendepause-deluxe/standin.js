@@ -26,7 +26,7 @@ export function hurt(s, why) { if (s.standins && room(s)) s.leaving = { why, at:
 
 function fits(s) {
   const seg = segmentAt(s.rundown, s.t);
-  return MOMENTS.includes(seg.id) && s.t > GREETING && s.host.at === 'desk' && !s.host.moving && !s.spot && !offAir(s.stage)
+  return MOMENTS.includes(seg.id) && s.t > GREETING && s.host.at === 'desk' && !s.host.moving && !s.spot && !offAir(s.stage) && !s.ad
     && !(s.lady && s.t < s.lady.until + WALK) && !s.mishaps.some((m) => WITH_HOST.includes(m.type));
 }
 const enter = (st, phase, left) => Object.assign(st, { phase, left, total: left });

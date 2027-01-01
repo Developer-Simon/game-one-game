@@ -2,6 +2,7 @@
 import { CURTAIN, distance, GATE, setBox } from './layout.js';
 import { sees } from './cameras.js';
 import { offAir } from './clip.js';
+import { onBreak } from './adbreak.js';
 
 export const REACH = 2.4, GRACE = 2500, AGAIN = 10_000;
 export const freshCurtain = () => ({ open: false, shown: 0, again: 0 });
@@ -10,7 +11,7 @@ export const curtainBox = (s) => (s.curtain && !s.curtain.open ? [[GATE.x - 0.1,
 // Ist der offene Durchgang auf der laufenden Kamera zu sehen?
 export function exposed(s) {
   const cam = s.cams[s.live];
-  if (!s.curtain?.open || !cam || cam.broken || cam.dirty || offAir(s.stage)) return false;
+  if (!s.curtain?.open || !cam || cam.broken || cam.dirty || offAir(s.stage) || onBreak(s)) return false;
   return [0.1, 0.5, 0.9].some((k) => sees(s.live, cam, GATE.x + 0.1, GATE.from + (GATE.to - GATE.from) * k));
 }
 export function tick(ctx, dt, frozen) {

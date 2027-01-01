@@ -1,5 +1,5 @@
 // Notfall-Werbepause: Eine überzogene Crew ruft sie aus. Die Uhren stehen still, die Quote sinkt, bis alle bereit sind. Danach helfen die Leute, die noch offen sind. Reine Regeln, kein DOM.
-import { overdue } from './overtime.js';
+import { overdue, tasks } from './overtime.js';
 import { stageOf } from './stages.js';
 import * as standin from './standin.js';
 import * as change from './change.js';
@@ -19,6 +19,8 @@ export const onBreak = (s) => s.ad?.phase === 'on' || s.ad?.phase === 'count';
 export function act(ctx, p, name) {
   if (name !== 'adbreak' || !canCall(ctx.s)) return false;
   ctx.s.ad = { phase: 'announce', left: ANNOUNCE, total: ANNOUNCE, ready: [] };
+  ctx.say('Der Moderator kündigt die Werbepause an.', false, 'adbreak');
+  ctx.speak('hostAd', Math.floor(ctx.random() * 2));
   return true;
 }
 
@@ -67,6 +69,23 @@ function finish(ctx) {
     if (r && !help) help = { ...r, from: s.t - BACK, until: s.t + AIR };
   }
   if (help) s.help = help;
+  ctx.speak('hostAdBack', Math.floor(ctx.random() * 2));
+}
+
+// Karten: Vor der Pause der Hinweis am Pult, in der Pause der Stand, danach die Bereitschaft
+export function cards(v, id, here) {
+  const ad = v.ad;
+  if (!ad) {
+    const long = overdue(v).some((t) => -t.left >= 10_000);
+    return here === 'control' && canCall(v) && long ? [{ key: 'adCall', text: 'Ihr hängt fest? Der rote Knopf am Pult ruft die Notfall-Werbepause aus.' }] : [];
+  }
+  if (ad.phase === 'announce') return [{ key: 'adAnnounce', text: 'Der Moderator kündigt die Werbepause an.', bar: ad.left / ad.total }];
+  if (ad.phase === 'count') return [{ key: 'adCount', text: 'Gleich sind wir wieder auf Sendung!', bar: ad.left / ad.total }];
+  const open = tasks(v)[0];
+  return [
+    { key: 'adOn', kind: 'freeze', text: `Notfall-Werbepause. Die Quote sinkt, bis ihr weitermacht. Daumen hoch (Taste 2), wenn du bereit bist. Bisher ${ad.ready.length} von ${v.players.length}.` },
+    open ? { key: 'adOpen', text: `Noch offen: ${open.name}. Startet ihr jetzt, übernimmt ${open.helper}.` } : { key: 'adOpen', text: 'Alles erledigt. Es kann weitergehen.' },
+  ];
 }
 
 export function tick(ctx, dt) {

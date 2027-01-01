@@ -139,7 +139,7 @@ export function tick(ctx, dt, frozen) {
   whisper(ctx);
   const k = st.who.indexOf(LADY);
   if (k >= 0 && !st.out[k]) {
-    if (st.left <= 0 || humansOut(st)) st.reach -= dt;
+    if (!s.ad && (st.left <= 0 || humansOut(st))) st.reach -= dt; // in der Werbepause antwortet niemand
     if (st.reach <= 0) reply(ctx, k, ctx.random() < 0.5 ? st.right : (st.right + 1) % 3);
   }
 }

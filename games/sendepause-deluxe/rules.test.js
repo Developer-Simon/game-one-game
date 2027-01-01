@@ -1131,7 +1131,7 @@ test('Koch, Verkäufer, Wetterfrosch: wer nicht kommt oder geht, wird ersetzt', 
 
 test('Texte: jede Regel spricht nur Sätze, die es gibt', async () => {
   const lines = JSON.parse(await readFile(new URL('./speech/lines.json', import.meta.url)));
-  for (const [pool, n] of Object.entries({ hostLost: 3, hostChef: 2, hostCookCall: 2, hostSeller: 2, hostFrog: 2, hostTaste: 6 })) assert.equal(lines[pool]?.length, n, pool);
+  for (const [pool, n] of Object.entries({ hostLost: 3, hostChef: 2, hostCookCall: 2, hostSeller: 2, hostFrog: 2, hostTaste: 6, hostAd: 2, hostAdBack: 2, hostWait: 3 })) assert.equal(lines[pool]?.length, n, pool);
 });
 
 // ---------- Einspringen ----------

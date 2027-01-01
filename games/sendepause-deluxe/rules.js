@@ -173,7 +173,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         const move = Math.min(d - stop, (holder ? 4.2 : 1.7) * dt / 1000);
         m.x += (target.x - m.x) / d * move;
         m.z += (target.z - m.z) / d * move;
-      } else if (!holder && (m.eaten += dt / (EAT_TIME * tune.time)) >= 1) return resolve(m, false);
+      } else if (!holder && !s.ad && (m.eaten += dt / (EAT_TIME * tune.time)) >= 1) return resolve(m, false); // in der Werbepause frisst sie nicht
       if (holder && distance(m, EXIT) < 1.5) resolve(m, true, holder);
     },
     fan(m, dt) { fan.tick(ctx, m, dt); },

@@ -125,9 +125,11 @@ export function tick(ctx, dt, frozen) {
   const speaks = ASK + ANSWER - st.left < ASK ? 'rep' : 'passer', at = PASSERS[st.asked], who = reporter(s);
   if (speaks !== st.turn) { st.turn = speaks; if (speaks === 'passer') ctx.speak('street', answerOf(st)); }
   if (st.rep === LADY) st.mic = speaks === 'rep' ? 'self' : 'passer';
-  if ((st.mic === 'self') !== (speaks === 'rep') || distance(who, at) > FAR) st.wrong += dt;
-  if (!framed(s)) st.off += dt;
-  mischief(ctx, dt);
+  if (!s.ad) { // in der Werbepause zählt das Interview nicht: kein Mikro-Fehler, kein Bild-Fehler, kein Streich
+    if ((st.mic === 'self') !== (speaks === 'rep') || distance(who, at) > FAR) st.wrong += dt;
+    if (!framed(s)) st.off += dt;
+    mischief(ctx, dt);
+  }
   if (st.left <= 0) finish(ctx);
 }
 function stroll(ctx, dt) {

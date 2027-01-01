@@ -1,6 +1,7 @@
 // Umbau zwischen den beiden wechselnden Rubriken: alte Kulisse ins Lager, neue auf die Bühne. Reine Regeln, läuft nur beim Host.
 import { DEPOT, distance, hitsSolid, SET_SPOT } from './layout.js';
 import { RUBRICS, SPAN } from './rundown.js';
+import { onBreak } from './adbreak.js';
 import { offAir } from './clip.js';
 import { inShot } from './spot.js';
 import { curtainBox } from './curtain.js';
@@ -55,7 +56,7 @@ export function tick(ctx, dt, frozen) {
   if (frozen) return; // solange der Chef schaut, läuft die Zeit für den Umbau nicht
   c.left -= dt;
   for (const k of s.sets) roll(s, k, dt);
-  const seen = !c.seen && !offAir(s.stage) && s.players.find((p) => heldBy(s, p.id) && !p.low && inShot(s, p));
+  const seen = !c.seen && !offAir(s.stage) && !onBreak(s) && s.players.find((p) => heldBy(s, p.id) && !p.low && inShot(s, p));
   if (seen) { c.seen = true; ctx.score(-3); ctx.say('schiebt eine Kulisse durchs Bild. Zu Hause fragen sie sich, ob das Kunst ist.', false, 'silly', seen.name); }
   if (!ready(s)) return; // Zu langsam heißt jetzt: die Crew wartet, die Zeit läuft über (overtime.js)
   const fast = c.total - c.left <= c.quick;

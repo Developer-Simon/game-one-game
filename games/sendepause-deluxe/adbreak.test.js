@@ -10,6 +10,10 @@ import { rng } from './testcrew.js';
 import { segmentAt } from './rundown.js';
 import * as L from './layout.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
+import { near } from './fan.js';
+import { HANGS } from './standin.js';
+import { LADY } from './contest.js';
+import { cards } from './adbreak.js';
 
 const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
 const run = (g, ms) => { for (let i = 0; i < ms / 50; i++) g.tick(50); };
@@ -305,4 +309,178 @@ test('Überprüfung 1: ein gebundener Studiogast verlässt die Sendung, und Frau
   g.tick(50);
   assert.equal(g.s.phase, 'running');
   assert.equal(g.s.stage.phase, 'sub');
+});
+
+// ---------- Was in der Pause nicht weiterläuft: Herd, Ziege, Interview, Quiz, Superfan, Einspringen, Vorhang ----------
+const fireOn = (g) => g.s.mishaps.some((m) => m.type === 'fire');
+const stepAtStove = (seed = 7) => {
+  const g = crew(2, seed, 'normal', false, ['intro', 'cooking', 'finale'], undefined, false, null, true);
+  reach(g, (s) => s.stage?.kind === 'cooking' && s.stage.phase === 'step');
+  g.s.rating = 90;
+  g.s.stage.calm = 0;
+  return g;
+};
+test('Werbepause: der Herd wird nicht heiß', () => {
+  const ctrl = stepAtStove();
+  run(ctrl, 8000);
+  assert.ok(ctrl.s.stage.hot > 0 || fireOn(ctrl), 'ohne Pause wird der Herd heiß');
+  const g = stepAtStove();
+  g.s.stage.left = -1; // überzogen, damit die Pause gerufen werden kann
+  callBreak(g);
+  assert.ok(g.s.ad, 'Pause läuft');
+  run(g, 60_000);
+  assert.equal(g.s.stage.hot, 0, 'kein Topf wird heiß');
+  assert.ok(!fireOn(g), 'kein Feuer');
+});
+
+test('Werbepause: die Ziege frisst nicht weiter', () => {
+  const { g } = late(2);
+  g.spawn('goat');
+  const goat = g.s.mishaps.find((m) => m.type === 'goat');
+  go(g, MISHAPS.goat.warn + 13_000); // erst läuft sie zum Teleprompter, dann frisst sie
+  assert.ok(goat.eaten > 0 && goat.holder === null, 'ohne Pause frisst sie');
+  callBreak(g);
+  const eaten = goat.eaten;
+  run(g, 60_000);
+  assert.equal(goat.eaten, eaten, 'in der Pause nicht');
+  assert.ok(g.s.mishaps.includes(goat), 'sie ist noch da');
+});
+
+test('Werbepause: der Superfan klebt am Moderator, und das zählt nicht gegen die Sendung', () => {
+  const place = (g) => {
+    g.spawn('fan');
+    const fan = g.s.mishaps.find((m) => m.type === 'fan');
+    const spot = near(g.s.host);
+    Object.assign(fan, { phase: 'on', left: -2000, total: 30_000, x: spot.x, z: spot.z, cling: true, held: HANGS - 100 });
+    g.s.leaving = null;
+    return fan;
+  };
+  const ctrl = standinCrew(2);
+  place(ctrl);
+  run(ctrl, 500);
+  assert.ok(ctrl.s.leaving, 'ohne Pause geht er');
+  const g = standinCrew(2);
+  place(g);
+  callBreak(g);
+  assert.ok(g.s.ad, 'Pause läuft');
+  run(g, 2000);
+  assert.equal(g.s.leaving, null, 'in der Pause nicht');
+});
+
+test('Werbepause: ein Ersatz setzt sich nicht mitten in die Pause', () => {
+  const g = standinCrew(3);
+  g.spawn('camera');
+  Object.assign(g.s.mishaps.find((m) => m.type === 'camera'), { phase: 'on', left: -2000 });
+  g.s.leaving = { why: 'mood', at: 0 };
+  g.s.rating = 90;
+  callBreak(g);
+  assert.ok(g.s.ad, 'Pause läuft');
+  run(g, 60_000);
+  assert.equal(g.s.standin, null, 'kein Ersatz in der Pause');
+  assert.ok(g.s.leaving, 'der Abgang wartet');
+});
+
+test('Werbepause: das Interview draußen zählt in der Pause nicht', () => {
+  // Mitten im Gespräch: Mikro beim Reporter, der Passant spricht, und ein Streich läuft
+  const toFind = () => {
+    const g = crew(2, 7, 'normal', false, ['intro', 'outside', 'finale'], undefined, false, null, true);
+    reach(g, (s) => s.stage?.kind === 'outside' && s.stage.phase === 'call');
+    onStreet(g);
+    reach(g, (s) => s.stage?.kind === 'outside' && s.stage.phase === 'find');
+    return g;
+  };
+  const talk = (g) => Object.assign(g.s.stage, { phase: 'talk', left: 30_000, total: 30_000, asked: 0, turn: 'rep', mic: 'passer', wrong: 0, off: 0, prank: { x: 0, z: 0, left: 20_000, seen: 0 } });
+
+  const ctrl = toFind();
+  talk(ctrl);
+  run(ctrl, 1000);
+  assert.ok(ctrl.s.stage.wrong > 0, 'ohne Pause zählt ein Fehler');
+
+  const g = toFind();
+  g.s.stage.left = -1; // in der Suche ist die Befragung überzogen, deshalb darf die Pause jetzt gerufen werden
+  callBreak(g);
+  assert.ok(g.s.ad, 'Pause läuft');
+  talk(g); // das Gespräch beginnt erst in der Pause, die Uhr steht dabei
+  const st = g.s.stage;
+  Object.assign(st, { left: 30_000 });
+  run(g, 60_000);
+  assert.equal(st.wrong, 0, 'kein Mikro-Fehler');
+  assert.equal(st.off, 0, 'kein Bild-Fehler');
+  assert.ok(st.prank && st.prank.seen === 0 && st.prank.left === 20_000, 'kein Streich läuft weiter');
+});
+
+test('Werbepause: der Quizkandidat antwortet nicht, und die Frau wartet nicht', () => {
+  const g = crew(2, 7, 'normal', false, ['intro', 'quiz', 'finale'], undefined, false, null, true);
+  reach(g, (s) => s.stage?.kind === 'contest' && s.stage.phase === 'call');
+  atDesk(g);
+  reach(g, (s) => s.stage?.kind === 'contest' && s.stage.phase === 'ask');
+  const st = g.s.stage;
+  assert.ok(st.who.indexOf(LADY) >= 0, 'Frau Krawuttke am Pult');
+  st.left = -1;
+  const ctrlReach = st.reach;
+  g.tick(50);
+  assert.ok(st.reach < ctrlReach, 'ohne Pause läuft die Zeit ab');
+  st.reach = ctrlReach;
+  callBreak(g);
+  assert.ok(g.s.ad, 'Pause läuft');
+  run(g, 60_000);
+  assert.equal(st.reach, ctrlReach, 'in der Pause läuft nichts ab');
+});
+
+// ---------- Texte: Ansage, Rückkehr und Überbrücken ----------
+test('Werbepause: der Moderator kündigt sie an und meldet sich nach der Rettung zurück', () => {
+  const { g } = late(2);
+  callBreak(g);
+  assert.equal(g.s.line?.pool, 'hostAd', 'Ansage');
+  endBreak(g);
+  assert.equal(g.s.line?.pool, 'hostAdBack', 'Rückkehr nach den Rettungen');
+});
+
+test('Werbepause: wartet eine Crew auf einen Aufruf, überbrückt der Moderator alle 14 Sekunden', () => {
+  const g = crew(4, 7, 'normal', false, ['intro', 'cooking', 'finale'], undefined, false, null, true);
+  reach(g, (s) => s.stage?.kind === 'cooking' && s.stage.phase === 'call');
+  g.s.stage.left = -1;
+  run(g, 13_000);
+  assert.notEqual(g.s.line?.pool, 'hostWait', 'noch nicht');
+  run(g, 1500);
+  assert.equal(g.s.line?.pool, 'hostWait', 'nach 14 Sekunden');
+});
+
+// ---------- Karten ----------
+const texts = (v, id = 'p0', here = 'studio') => cards(v, id, here).map((c) => c.text);
+test('Karten: am Pult, wenn etwas zehn Sekunden überzogen ist', () => {
+  const g = crew(4, 7, 'normal', false, ['intro', 'cooking', 'finale'], undefined, false, null, true);
+  reach(g, (s) => s.stage?.kind === 'cooking' && s.stage.phase === 'call');
+  g.s.stage.left = -9000;
+  assert.deepEqual(texts(g.s, 'p0', 'control'), [], 'neun Sekunden: noch nicht');
+  g.s.stage.left = -11_000;
+  assert.deepEqual(texts(g.s, 'p0', 'studio'), [], 'nicht am Pult');
+  assert.deepEqual(texts(g.s, 'p0', 'control'), ['Ihr hängt fest? Der rote Knopf am Pult ruft die Notfall-Werbepause aus.']);
+});
+
+test('Karten: Ansage, Pause, Countdown', () => {
+  const { g } = late(2);
+  callBreak(g);
+  assert.deepEqual(texts(g.s), ['Der Moderator kündigt die Werbepause an.'], 'Ansage');
+  run(g, 5200);
+  assert.ok(texts(g.s)[0].startsWith('Notfall-Werbepause. Die Quote sinkt'), 'Pause');
+  assert.ok(texts(g.s)[0].endsWith('Bisher 0 von 2.'), 'Bereitschaft');
+  g.act('p0', 'emote', THUMBS);
+  assert.ok(texts(g.s)[0].endsWith('Bisher 1 von 2.'), 'einer bereit');
+  g.act('p1', 'emote', THUMBS);
+  assert.deepEqual(texts(g.s).slice(0, 1), ['Gleich sind wir wieder auf Sendung!'], 'Countdown');
+});
+
+test('Karten: in der Pause sagen sie, was noch offen ist, oder dass alles erledigt ist', () => {
+  const { g, m } = late(2);
+  breakOn(g);
+  assert.ok(texts(g.s).at(-1).startsWith('Noch offen: '), 'Kamera offen');
+  g.act('p0', 'cam' + m.cam);
+  assert.equal(texts(g.s).at(-1), 'Alles erledigt. Es kann weitergehen.');
+  const c = crew(4, 7, 'normal', false, ['intro', 'cooking', 'finale'], undefined, false, null, true);
+  reach(c, (s) => s.stage?.kind === 'cooking' && s.stage.phase === 'call');
+  c.s.stage.left = -1;
+  callBreak(c);
+  run(c, 5200); // erst ist die Ansage dran, dann die Pause
+  assert.equal(texts(c.s).at(-1), 'Noch offen: der Koch. Startet ihr jetzt, übernimmt der Kantinenkoch.');
 });

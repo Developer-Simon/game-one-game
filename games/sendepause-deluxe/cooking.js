@@ -65,6 +65,7 @@ export function tick(ctx, dt, frozen) {
 // Der Topf wird immer wieder zu heiß, aber nicht mehr, sobald der letzte Schritt offen ist: Ein Feuer soll nicht in den Umbau brennen
 function simmer(ctx, dt) {
   const st = ctx.s.stage;
+  if (ctx.s.ad) return; // in der Werbepause wird der Herd nicht heiß
   if (!st.hot && ((st.calm -= dt) > 0 || st.log.length >= st.recipe.length - 1)) return;
   st.hot += dt;
   if (st.hot < HOT) return;
