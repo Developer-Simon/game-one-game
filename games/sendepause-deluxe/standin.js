@@ -122,3 +122,9 @@ export function card(v, id, here) {
   if (here === 'control') return { key, bar: st.gap > 0 ? undefined : bar, text: st.gap > 0 ? `${name} hat ${st.log.at(-1) ? 'es getroffen' : 'es vergeigt'}.` : `Sag ${name} die Geste an (${count}): ${e.icon} ${e.name}` };
   return { key: 'standinPlay', text: `${name} moderiert! Die Regie sagt die Gesten an, eine Kamera muss den Tisch zeigen.` };
 }
+// Offen, solange der Tisch leer ist oder eine Geste auf die Antwort wartet
+export function task({ standin: st }) {
+  if (st?.phase === 'call') return { left: st.left, total: st.total, name: 'der Moderatortisch', helper: 'Frau Krawuttke' };
+  if (st?.phase === 'play' && !(st.gap > 0)) return { left: st.left, total: st.total, name: 'die Geste am Tisch', helper: 'die Regie' };
+  return null;
+}

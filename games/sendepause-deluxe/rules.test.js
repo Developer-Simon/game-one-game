@@ -1143,6 +1143,13 @@ test('Einspringen: Kommt niemand, macht es Frau Krawuttke', () => {
   assert.equal(g.s.standin, null);
   assert.equal(g.s.phase, 'running');
 });
+test('Einspringen: Der Tisch wartet auf den Ersatz, und eine offene Geste wartet auch', () => {
+  const g = ready(3);
+  leaves(g); run(g, 60); assert.equal(g.s.standin.phase, 'call');
+  takeOver(g);
+  const n = g.s.standin.n; run(g, 60);
+  assert.equal(g.s.standin.phase, 'play'); assert.equal(g.s.standin.n, n);
+});
 test('Einspringen: Die Rubrik dauert länger, er ist vor der nächsten zurück, und kein Senderchef stört', () => {
   const g = ready(4);
   run(g, 20);

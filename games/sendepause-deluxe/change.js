@@ -94,3 +94,5 @@ export function card(v, id, here) {
   const jobs = [out && `${NAMES[c.old]} muss ins Lager`, into && `${NAMES[c.next]} muss auf die Bühne`].filter(Boolean).join(', ');
   return make(`Umbau! ${jobs[0].toUpperCase()}${jobs.slice(1)}. ${here === 'booth' ? 'Hilf im Studio, zu zweit geht es schneller!' : v.curtain.open ? 'Das Tor ist rechts, pack mit E an.' : 'Das Tor ist rechts, zieh erst am Seil daneben den Vorhang auf!'}`);
 }
+// Offen, solange der Umbau läuft: Die Crew wartet darauf
+export const task = ({ change: c }) => (c?.phase === 'on' ? { left: c.left, total: c.total, name: 'der Umbau', helper: 'die Praktikanten' } : null);
