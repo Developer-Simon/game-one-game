@@ -25,6 +25,7 @@ import * as cooking from './cooking.js';
 import * as standin from './standin.js';
 import * as adbreak from './adbreak.js';
 import { createRecord } from './record.js';
+import { review } from './review.js';
 import { onMark } from './actor.js';
 import { addPlayer, applyPose, createSocial } from '../../core/players.js';
 
@@ -53,7 +54,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const s = { phase: 'lobby', players: [], round: 0, newspaper: null, difficulty: 'normal', social: [], plan, talks: 0, rundown: draw() };
   const segment = () => segmentAt(s.rundown, s.t);
   let record = createRecord(); // eine pro Sendung, neu in start()
-  let speakIn = 0, part = 0, failures, points, counter = 0, turnIn, drift, driftIn, wrongFor;
+  let speakIn = 0, part = 0, counter = 0, turnIn, drift, driftIn, wrongFor;
   let tune = tuning(1, 'normal'), nextAt, queue, queueOf, lastType, applauded, onStage = null, onSeg = null, visit = null;
 
   const fresh = () => Object.assign(s, {
@@ -120,18 +121,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   };
 
   const end = () => {
-    const best = s.players.filter((p) => points[p.id]).sort((a, b) => points[b.id] - points[a.id])[0];
-    const rating = Math.round(s.rating);
-    s.newspaper = {
-      rating,
-      title: rating <= 0 ? 'SENDEPAUSE! Sendung mitten im Satz abgesetzt'
-        : rating >= 80 ? 'Fernsehwunder: Lokalsender sendet fehlerarm'
-        : rating >= 45 ? 'Es gab eine Sendung. Sie ging vorbei.'
-        : 'Zuschauer schalten freiwillig Werbung ein',
-      moments: [...new Set(failures)].slice(0, 3),
-      praise: best ? `Lichtblick des Abends: ${best.name}, ${points[best.id]}-mal Schlimmeres verhindert.` : null,
-      master: s.master,
-    };
+    s.newspaper = review(record.data(s), { level: s.difficulty, rating: Math.round(s.rating), master: s.master });
     s.players.forEach((p) => { p.item = null; });
     s.mishaps = [];
     s.stage = null;
@@ -147,8 +137,6 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s.mishaps = s.mishaps.filter((x) => x !== m);
     record.mishap(m, good ? 'solved' : 'bad', good && player ? [player.id] : []);
     score(good ? GOOD : BAD * tune.bad);
-    if (good && player) points[player.id] = (points[player.id] ?? 0) + 1;
-    if (!good) failures.push(def.review);
     say(good ? def.good : def.bad, good, m.type, m.type === 'boss' && !good ? player?.name : null, m.want);
     if (m.type === 'fire') s.players.forEach((p) => { if (p.item === 'extinguisher') p.item = null; });
     if (m.type === 'prop') s.players.forEach((p) => { if (p.item !== 'extinguisher') p.item = null; });
@@ -158,8 +146,8 @@ export function createGame(random = Math.random, { events = true, rundown = null
   };
   const ctx = {
     s, random, pick, shuffle, score, say, get tune() { return tune; },
-    credit: (id) => { points[id] = (points[id] ?? 0) + 1; record.credit(id); },
-    fail: (review, label = segment().name) => { failures.push(review); record.moment(s.t, label, review); },
+    credit: (id) => record.credit(id),
+    fail: (text, label = segment().name) => record.moment(s.t, label, text),
     slip: (area) => record.slip(area), missed: () => record.missed(), rescued: (keys) => record.rescued(keys),
     acting, spawn: (type) => spawn(type), get segment() { return segment(); },
     forced: act, speak: (pool, i) => { s.line = { id: ++counter, pool, i }; }, // Satz des Moderators, bei allen derselbe
@@ -250,7 +238,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       ages = aged(ages, s.rundown);
       fresh();
       record = createRecord();
-      failures = []; points = {}; turnIn = 9000; drift = 0.05; driftIn = 8000; wrongFor = 0;
+      turnIn = 9000; drift = 0.05; driftIn = 8000; wrongFor = 0;
       s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, y: 0, low: false, shot: 0 }));
       tune = tuning(s.players.length, s.difficulty, plan.count);
       nextAt = 13_000; queueOf = lastType = null; applauded = false; onStage = onSeg = visit = null;

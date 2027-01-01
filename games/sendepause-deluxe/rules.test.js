@@ -1613,3 +1613,10 @@ test('no game state contains a look', () => {
   g.join('a', 'A');
   assert.equal(JSON.stringify(g.view()).includes('"look"'), false);
 });
+
+test('Sendung: eine untätige Crew von vier bekommt eine 6', () => {
+  const g = crew(4, 7, 'normal');
+  for (let i = 0; g.s.phase === 'running' && i < 100_000; i++) g.tick(50);
+  assert.equal(g.s.phase, 'over');
+  assert.equal(g.s.newspaper.grade, '6');
+});
