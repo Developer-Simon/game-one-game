@@ -905,8 +905,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     const blackout = find('blackout'), dark = blackout?.phase === 'on';
     const sunny = weather(effects, time, dt, power, reduced.matches, running && onMark(v) ? front(v) : host.position);
     const flicker = sunny * (blackout?.phase === 'warn' ? (Math.sin(time * 41) * Math.sin(time * 17) > 0.1 ? 0.35 : 1) : 1);
-    const umbau = v?.pre?.probe?.step === 'dark'; // zwischen den Proben gehen die Lichter aus, die Sicherungen bleiben
-    power = damp(power, dark || umbau ? 0.14 : 1, dark || umbau ? 14 : 5, dt);
+    power = damp(power, dark ? 0.14 : 1, dark ? 14 : 5, dt);
     for (const [lamp, base] of lamps) if (lamp !== crowdLight) lamp.intensity = base * power * (onAd ? 1 : flicker);
     scene.environmentIntensity = 0.42 * power * flicker;
     drift(time, power, reduced.matches);
