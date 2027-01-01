@@ -1,26 +1,30 @@
 // Kochen: Die Regie hat das Rezept, das Studio die Zutaten, der Ton hört den Topf, und der Koch weiß nichts. Reine Regeln, läuft nur beim Host.
 import { COOK, distance } from './layout.js';
-import { PROPS } from './mishaps.js';
+import { PROPS, steps } from './mishaps.js';
 import * as actor from './actor.js';
 import { hurt } from './standin.js';
+import { FAR_OFF } from './rundown.js';
 
 export const TASTE = 6500, SMOKE = 3000, HOT = 7000, FEED = 3;
 const PAUSE = 900, ARRIVE = 5500, ALONE = 3500; // so lange läuft der fremde Koch herein und rührt er
-const PLANS = [['prop', 'stir', 'prop', 'stir'], ['prop', 'prop', 'stir', 'prop'], ['stir', 'prop', 'prop', 'stir']];
+const PLANS = {
+  3: [['prop', 'stir', 'prop'], ['stir', 'prop', 'prop']],
+  4: [['prop', 'stir', 'prop', 'stir'], ['prop', 'prop', 'stir', 'prop'], ['stir', 'prop', 'prop', 'stir']],
+  5: [['prop', 'stir', 'prop', 'stir', 'prop'], ['stir', 'prop', 'prop', 'stir', 'prop']],
+};
 const STIRS = ['Links herum rühren', 'Rechts herum rühren'];
 const isProp = (item) => PROPS.some((x) => x.id === item);
 const nameOf = (what) => PROPS.find((x) => x.id === what)?.name ?? STIRS[what.at(-1)];
 const burning = (s) => s.mishaps.some((m) => m.type === 'fire');
 const working = (st) => ['step', 'pause'].includes(st.phase);
-const LATE = 20_000;
 export const needs = (st) => st.recipe[st.log.length];
 
 export function start(ctx) {
   const { s, pick, shuffle, random } = ctx, n = s.players.length, stock = shuffle(PROPS.map((x) => x.id));
-  const recipe = pick(PLANS).map((what) => (what === 'prop' ? stock.pop() : `stir${Math.floor(random() * 2)}`));
+  const recipe = pick(PLANS[steps(ctx, [3, 4, 5])]).map((what) => (what === 'prop' ? stock.pop() : `stir${Math.floor(random() * 2)}`));
   s.stage = {
     kind: 'cooking', recipe, log: [], spot: COOK, who: null, marked: false, chef: null, hostStays: true, speaker: 'host', until: ctx.segment.until,
-    time: Math.round((n === 1 ? 20_000 : n <= 4 ? 14_000 : 11_000) * (s.difficulty === 'hard' ? 0.85 : 1)), hot: 0, calm: 9000 + random() * 4000,
+    time: Math.round((n === 1 ? 20_000 : n <= 4 ? 14_000 : 11_000) * ctx.tune.task), hot: 0, calm: 9000 + random() * 4000,
   };
   if (n >= 4) actor.call(ctx); else hire(ctx);
 }
@@ -28,7 +32,7 @@ export function start(ctx) {
 function hire(ctx) {
   const { s } = ctx, st = s.stage;
   s.players.forEach((p) => { if (isProp(p.item)) p.item = null; });
-  Object.assign(st, { chef: { from: s.t, until: st.until }, phase: 'wait', left: ARRIVE, total: ARRIVE, hostStays: true });
+  Object.assign(st, { chef: { from: s.t, until: FAR_OFF }, phase: 'wait', left: ARRIVE, total: ARRIVE, hostStays: true });
   ctx.speak('hostChef', Math.floor(ctx.random() * 2));
 }
 function step({ s }) {
@@ -44,7 +48,6 @@ export function tick(ctx, dt, frozen) {
   // Nach dem letzten Schritt braucht es keinen Ersatz mehr
   if (st.phase !== 'taste' && actor.tick(ctx, dt, frozen, () => (needs(st) ? hire(ctx) : taste(st)))) return;
   if (frozen) return;
-  if (working(st) && s.t >= st.until - TASTE) taste(st);
   if (st.phase !== 'taste' && burning(s)) return; // erst löschen
   st.left -= dt;
   if (st.phase === 'taste') {
@@ -54,17 +57,16 @@ export function tick(ctx, dt, frozen) {
   }
   if (st.phase === 'wait') { if (st.left <= 0) step(ctx); return; }
   simmer(ctx, dt);
+  // Der Schritt wartet auf die Crew, nur der fremde Koch rührt nach seiner Zeit selbst weiter
+  if (st.phase === 'step') { if (st.alone && st.left <= 0) next(st, true); return; }
   if (st.left > 0) return;
-  if (st.phase === 'pause') return st.log.length < st.recipe.length ? step(ctx) : taste(st);
-  if (st.alone) return next(st, true);
-  ctx.score(-6 * ctx.tune.bad);
-  ctx.say(`Zu spät. Das Rezept wollte: ${nameOf(needs(st))}.`, false, 'cook');
-  next(st, false);
+  return st.log.length < st.recipe.length ? step(ctx) : taste(st);
 }
-// Der Topf wird immer wieder zu heiß, aber nicht mehr kurz vor Schluss: Ein Feuer soll nicht in den Umbau brennen
+// Der Topf wird immer wieder zu heiß, aber nicht mehr, sobald der letzte Schritt offen ist: Ein Feuer soll nicht in den Umbau brennen
 function simmer(ctx, dt) {
   const st = ctx.s.stage;
-  if (!st.hot && ((st.calm -= dt) > 0 || st.until - ctx.s.t < LATE)) return;
+  if (ctx.s.ad) return; // in der Werbepause wird der Herd nicht heiß
+  if (!st.hot && ((st.calm -= dt) > 0 || st.log.length >= st.recipe.length - 1)) return;
   st.hot += dt;
   if (st.hot < HOT) return;
   relax(ctx);
@@ -84,6 +86,21 @@ function verdict(ctx) {
   if (poor) { ctx.fail('Der Moderator probierte die Suppe und moderierte danach leiser.'); hurt(s, 'soup'); }
   ctx.say(great ? 'Der Moderator probiert und bittet um Nachschlag.' : poor ? 'Der Moderator probiert und schweigt.' : 'Der Moderator probiert und nickt vorsichtig.', !poor, 'taste');
   ctx.speak('hostTaste', (great ? 4 : poor ? 0 : 2) + Math.floor(ctx.random() * 2));
+}
+// Offen, solange der Schritt auf die Crew wartet (der fremde Koch ist nicht gemeint)
+export function task({ stage: st }) {
+  if (st.phase === 'call') return actor.callTask(st);
+  if (st.phase === 'step' && !st.alone) return { left: st.left, total: st.total, name: `Rezept, Schritt ${st.log.length + 1}`, helper: 'der Kantinenkoch' };
+  return null;
+}
+// Rettung: Der Koch fehlt, oder ein Schritt ist offen. Der Schritt gilt als verpasst, die Crew zahlt
+export function rescue(ctx) {
+  const st = ctx.s.stage;
+  if (st.phase === 'call') return actor.callRescue(ctx, () => (needs(st) ? hire(ctx) : taste(st)));
+  ctx.score(-6 * ctx.tune.bad);
+  ctx.say(`Zu spät. Das Rezept wollte: ${nameOf(needs(st))}.`, false, 'cook');
+  next(st, false);
+  return { who: 'chef', x: COOK.x, z: COOK.z, text: 'Rein damit!' };
 }
 function finish({ s }) {
   const st = s.stage;

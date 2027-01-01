@@ -1,6 +1,7 @@
 // Einspieler: Die Regie startet den Film und muss pünktlich zurückschalten. Reine Regeln, die Bilder macht cinema.js.
+import { HOST } from './layout.js';
 export const RUN = 12_000;
-const EARLY = 1500, LATE = 2000;
+const EARLY = 1500, LATE = 2000, BLACK = 5000;
 // at: Sekunde, in der der Satz beginnt. Dieselben Sätze stehen als clip1 bis clip3 in speech/lines.json
 export const CLIPS = [
   { title: 'Miau Royal', lines: [{ at: 0.4, text: 'Miau Royal. Das Katzenfutter für Genießer.' }, { at: 4.4, text: 'Unser Senderchef isst es täglich. Freiwillig.' }, { at: 8.6, text: 'Miau Royal. Auch ohne Katze.' }] },
@@ -10,16 +11,33 @@ export const CLIPS = [
 export const offAir = (stage) => stage?.kind === 'clip' && ['run', 'over', 'black'].includes(stage.phase);
 const enter = (s, phase, left = 0) => Object.assign(s.stage, { phase, left, total: left });
 
-export function start({ s }, seg) { s.stage = { kind: 'clip', clip: seg.clip ?? 0 }; enter(s, 'wait', 5000); }
-export function tick({ s, score, say, fail }, dt) {
+export function start(ctx, seg) { ctx.s.stage = { kind: 'clip', clip: seg.clip ?? 0 }; enter(ctx.s, 'wait', Math.round(5000 * ctx.tune.task)); }
+export function tick({ s, say, fail }, dt) {
   const st = s.stage;
-  if (st.phase === 'black') return score(-3 * dt / 1000);
-  if (st.phase === 'back' || (st.left -= dt) > 0) return;
-  if (st.phase === 'wait') { score(-5); say('Der Film startet von allein. Er hatte wohl Mitleid.', false, 'clip'); return void enter(s, 'run', RUN); }
+  if (st.phase === 'back') return;
+  st.left -= dt;
+  if (st.phase === 'wait' || st.phase === 'black') return; // läuft erst, wenn jemand den Film startet, und das Schwarzbild bleibt offen
+  if (st.left > 0) return;
   if (st.phase === 'run') return void enter(s, 'over', LATE);
-  enter(s, 'black');
+  Object.assign(st, { phase: 'black', left: -BLACK, total: BLACK }); // schon fünf Sekunden überzogen, Kosten nur über die Überziehung
   fail('Der stärkste Beitrag des Abends war ein schwarzes Bild.');
   say('Schwarzbild! Die Zuschauer klopfen an ihre Fernseher.', false, 'clip');
+}
+// Offen, solange der Film nicht läuft oder das Schwarzbild steht
+export function task({ stage: st }) {
+  if (st.phase === 'wait') return { left: st.left, total: st.total, name: 'der Film', helper: 'der Moderator' };
+  if (st.phase === 'black') return { left: st.left, total: st.total, name: 'das Schwarzbild', helper: 'der Moderator' };
+  return null;
+}
+// Rettung: Der Film läuft von allein, oder das Schwarzbild endet. Das Schwarzbild hat seine Strafe schon bekommen
+export function rescue(ctx) {
+  const { s } = ctx, st = s.stage;
+  if (st.phase === 'wait') {
+    ctx.score(-5 * ctx.tune.bad);
+    ctx.say('Der Film startet von allein. Er hatte wohl Mitleid.', false, 'clip');
+    enter(s, 'run', RUN);
+  } else enter(s, 'back');
+  return { who: 'host', x: HOST.x, z: HOST.z, text: 'Verzeihung.' };
 }
 export function act({ s, score, say, credit }, p, name) {
   if (name !== 'film') return false;

@@ -30,6 +30,10 @@ Kein Build-Schritt.
 |---|---|
 | `mishaps.js` | Pannen, Schwierigkeit, Texte |
 | `rundown.js` | Rubriken, Regieplan (Länge und Auswahl) und ausgeloster Ablauf |
+| `flow.js` | Ablauf: Eine Rubrik endet, wenn ihr Auftritt fertig ist, nicht nach fester Zeit |
+| `stages.js` | Welche Rubrik welche Art von Auftritt hat, ordnet sie den Regeln zu |
+| `overtime.js` | Überziehen: Offene Aufgaben nach Ablauf der Zeit kosten Quote |
+| `adbreak.js` | Notfall-Werbepause: Ausruf, Bereitschaft per Daumen, Uhren stehen still |
 | `cast.js` | Wer als Nächstes dran ist: erst die, die am längsten nicht dran waren |
 | `actor.js` | Mitspieler an der Kulisse: Koch, Verkäufer, Wetterfrosch |
 | `cooking.js` | Kochen: Rezept, Rühren, Hitze, Probieren, reine Regeln |
@@ -48,7 +52,7 @@ Kein Build-Schritt.
 | `sandbox.js` | Testraum: Szenen einzeln starten, Zeit anhalten, Kollegen helfen draußen mit |
 | `outside.js` | Außenreporter: Mikro, Kamera 4, Interviews, Bus und Störenfried, reine Regeln |
 | `street.js` | Die Straße vor der Tür in 3D |
-| `fan.js` | Der Superfan: Weg zum Moderator und Belästigung |
+| `fan.js` | Der Superfan: Weg zum Moderator, Belästigung, Packen und Führen zur Tür |
 | `weather.js` | Wetter: Orte, Effekte und wer sie auslöst, reine Regeln |
 | `contest.js` | Quiz: Kandidaten, Fragen, Vorsagen, reine Regeln |
 | `carry.js` | Requisiten holen und zurückgeben |
@@ -97,6 +101,8 @@ Im Quiz sagt der Rest der Crew mit den Emotes vor. Welches gerade stimmt, weiß 
 Über „Sendung“ in der Lobby stellt der Host ein, wie lang sie wird (2 bis 12 Rubriken) und was vorkommen darf. Ohne Auswahl ist alles zufällig.
 
 Vor der Sendung läuft ein Vorlauf: Die Crew beginnt in der Garderobe und geht durch den Flur ins Studio. Das Publikum kommt herein, der Moderator spricht alles ab und übt das Klatschen. Wer den Daumen hebt, ist bereit. Sind alle bereit, startet der Countdown früher. Der Host kann den Vorlauf in der Lobby abschalten.
+Bleiben Aufgaben offen, nachdem die Zeit abgelaufen ist, kostet das Quote, und zwar umso mehr, je länger sie liegen. Dann kann die Crew am mittleren Knopf rechts an der Wand eine Notfall-Werbepause ausrufen (E halten; kurz drücken schaltet dort den Film): Die Uhren stehen still, bis alle mit dem Daumen hoch bereit sind, danach geht es weiter.
+
 Den Schwierigkeitsgrad stellt der Host in der Lobby ein. Wie oft Pannen kommen, hängt zusätzlich von der Spielerzahl ab (`tuning` in `mishaps.js`).
 
 ## Lizenz

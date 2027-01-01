@@ -1,14 +1,14 @@
 // Turm: Die Regie kennt die Reihenfolge, das Studio bringt die Requisiten, der Gast hält das Gleichgewicht (rig.js). Reine Regeln.
-import { distance } from './layout.js';
-import { PROPS } from './mishaps.js';
+import { distance, GUEST } from './layout.js';
+import { PROPS, steps } from './mishaps.js';
 import { back, isProp, nameOf, take } from './carry.js';
 
-const HOLD = 4000;
+const HOLD = 4000, SHOW = 45_000; // so lang dauert der Auftritt
+const NUMBER = { 3: 'Drei', 4: 'Vier' }; // Stückzahl je Stufe, siehe steps
 
 export function start(ctx) {
-  const { s, shuffle, random } = ctx, st = s.stage;
-  if (s.difficulty === 'hard') st.until = s.t + (st.until - s.t) * 0.85;
-  Object.assign(st, { order: shuffle(PROPS.map((x) => x.id)), tower: [], lean: 0, hold: 0, dropAt: 0, left: st.until - s.t, total: st.until - s.t, speaker: 'host' });
+  const { s, shuffle, random } = ctx, st = s.stage, goal = steps(ctx, [3, 4, 4]), time = Math.round(SHOW * ctx.tune.task);
+  Object.assign(st, { goal, order: shuffle(PROPS.map((x) => x.id)).slice(0, goal), tower: [], lean: 0, hold: 0, dropAt: 0, left: time, total: time, speaker: 'host' });
   ctx.speak('hostTower', Math.floor(random() * 3));
 }
 export function tick(ctx, dt) {
@@ -21,6 +21,15 @@ export function tick(ctx, dt) {
   ctx.credit(st.who);
   ctx.say('Der Turm steht! Architekten sind beunruhigt.', true, 'show');
   st.over = true;
+}
+// Rettung: Der Auftritt ist vorbei. Halb gebaut zählt halb
+export function rescue(ctx) {
+  const st = ctx.s.stage, half = st.tower.length >= 3;
+  ctx.score(-9 * ctx.tune.bad * (half ? 0.5 : 1));
+  if (!half) ctx.fail('Ein Turm wurde angekündigt. Gezeigt wurde Boden.');
+  ctx.say(half ? 'Fast ein Turm. Die Zuschauer haben mitgelitten.' : 'Aus dem Turm wurde nichts. Die Statik war dagegen.', false, 'show');
+  st.over = true;
+  return { who: 'lady', x: GUEST.x, z: GUEST.z, text: 'Das reicht jetzt.' };
 }
 export function act(ctx, p, name, i, value) {
   const { s } = ctx, st = s.stage, star = p.id === st.who;
@@ -39,16 +48,13 @@ export function act(ctx, p, name, i, value) {
   }
   return true;
 }
-export function end(ctx) {
-  const half = ctx.s.stage.tower.length >= 3;
-  ctx.score(-9 * ctx.tune.bad * (half ? 0.5 : 1));
-  if (!half) ctx.fail('Ein Turm wurde angekündigt. Gezeigt wurde Boden.');
-  ctx.say(half ? 'Fast ein Turm. Die Zuschauer haben mitgelitten.' : 'Aus dem Turm wurde nichts. Die Statik war dagegen.', false, 'show');
-}
+export function end() {}
+// Der ganze Auftritt ist offen, bis der Turm steht
+export const task = ({ stage: st }) => ({ left: st.left, total: st.total, name: 'der Turm', helper: 'Frau Krawuttke' });
 
 export function card(v, id, here) {
   const st = v.stage, mine = v.players.find((p) => p.id === id);
-  if (id === st.who) return st.tower.length === st.order.length ? 'Vier Stück! Nur noch kurz halten!' : 'Halt den Turm mit A und D im Gleichgewicht. Das Studio bringt dir das nächste Stück.';
+  if (id === st.who) return st.tower.length === st.order.length ? `${NUMBER[st.goal]} Stück! Nur noch kurz halten!` : 'Halt den Turm mit A und D im Gleichgewicht. Das Studio bringt dir das nächste Stück.';
   if (isProp(mine?.item)) return `Bring dem Gast das Stück: ${nameOf(mine.item)}!`;
   if (st.tower.length === st.order.length) return null;
   if (here === 'control') return `Der Gast baut einen Turm. Als Nächstes kommt: ${nameOf(st.order[st.tower.length])}. Sag es dem Studio!`;

@@ -50,7 +50,6 @@ export const PRICES = [-4.9, -4.4, -3.9].map((z) => ({ x: -3.15, z })); // Preis
 // Wetter: Schalter für die Sonne, Donnerblech in der Tonkabine, Gießkanne und Eimer unten im Regal. Die Windmaschine steht an der Wetterwand
 export const SUN = { x: 12.85, z: -0.9 }, THUNDER = { x: -3.2, z: 3.4 }, WIND = { x: 7.6, z: -3.9 };
 export const TOOL_SPOTS = [{ x: -2.6, z: -0.36 }, { x: -2.6, z: 0.36 }];
-export const FILM = { x: -7.76, z: -5.55 };
 export const SEAT = { x: 1.1, z: 4.7 }, SEAT_OUT = { x: 1.1, z: 3.7 }; // freier Platz im Publikum und wo man danach steht
 export const FAN_WAY = [[9.7, -3], [6.9, -3], [6.9, -5.25]].map(([x, z]) => ({ x, z })); // von der Tür an der Kulisse vorbei bis hinter den Tisch
 export const GUEST_PATH = [[15.6, 1.1], [15.6, 0.75], [12.6, 0.75], [11.6, -1], [9.4, -3], [3.2, -3], [2.3, -4.1]].map(([x, z]) => ({ x, z })); // aus der Garderobe bis vor den Sessel
@@ -78,6 +77,7 @@ export const deskPath = (k) => around(DESKS[k]);
 export const CHEF_PATH = around(COOK);
 export const TABLE_PATH = around(HOST); // Frau Krawuttke übernimmt die Moderation
 export const TABLE_OUT = { x: 3.2, z: -5.4 }; // hier steht der Ersatz, wenn der Moderator zurückkommt
+export const helpPath = (spot) => around(spot); // Hilfe kommt von außen um die Kulisse herum
 // Wo der Studiogast zur Zeit t ist: kommt ab from herein, sitzt, geht ab until denselben Weg hinaus. null: nicht im Studio
 export function guestAt({ from, until }, t, path = GUEST_PATH) {
   const legs = path.slice(1).map((p, i) => distance(path[i], p)), all = legs.reduce((a, b) => a + b, 0);

@@ -44,8 +44,9 @@ export function tick(ctx, dt, ends) {
   if (!p) return;
   s.players.forEach((q) => { q.shot = 0; });
   s.spots++;
-  s.spotAt = s.t + TIME + PAUSE;
-  s.spot = { who: p.id, emote: Math.floor(ctx.random() * EMOTES.length), left: TIME, total: TIME };
+  const time = Math.round(TIME * ctx.tune.task);
+  s.spotAt = s.t + time + PAUSE;
+  s.spot = { who: p.id, emote: Math.floor(ctx.random() * EMOTES.length), left: time, total: time };
   ctx.say('steht mitten in der Sendung. Der Moderator hat es gemerkt.', false, 'spot', p.name);
   ctx.speak('hostSpot', Math.floor(ctx.random() * 4));
 }

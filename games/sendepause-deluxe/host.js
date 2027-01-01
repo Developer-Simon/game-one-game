@@ -43,8 +43,8 @@ export function tick(ctx, dt) {
   }
   // Zeigt ihn keine Kamera, wartet er höflich und beschwert sich dann
   const lost = !s.standin && !h.moving && s.speaker === 'host' && !s.mishaps.length && !shooting(s, 'host').length;
-  s.lostFor = lost ? (s.lostFor ?? 0) + dt : 0;
-  if (s.lostFor < PATIENCE || s.t < (s.moanAt ?? 0)) return;
+  s.lostFor = lost && !s.ad ? (s.lostFor ?? 0) + dt : 0; // in der Werbepause beschwert er sich nicht
+  if (s.ad || s.lostFor < PATIENCE || s.t < (s.moanAt ?? 0)) return;
   s.moanAt = s.t + AGAIN;
   ctx.speak('hostLost', Math.floor(ctx.random() * 3));
 }

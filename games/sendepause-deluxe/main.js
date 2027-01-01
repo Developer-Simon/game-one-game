@@ -30,6 +30,9 @@ import * as standin from './standin.js';
 import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
+import * as adbreak from './adbreak.js';
+import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
+import { lateText, overdue, tasks } from './overtime.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createControls } from '../../core/controls.js';
 import { createCards, createToast, floatIcon } from '../../core/hud.js';
@@ -342,7 +345,7 @@ $('pre').onchange = () => choosePlan({ ...view.plan, pre: $('pre').checked });
 
 function renderPlan() {
   const { plan } = view, people = view.players.length, open = allowed(plan, people), names = open.map((id) => RUBRICS[id].name);
-  const time = minutes(plan, people), all = !plan.off.length && !plan.acts.length;
+  const time = minutes(plan, people, view.difficulty), all = !plan.off.length && !plan.acts.length;
   const what = all ? 'alles zufällig' : !plan.off.length ? 'Auftritte ausgewählt' : names.length < 3 ? names.join(' und ') : `${names.length} Rubriken zur Wahl`;
   for (const b of planRows) b.querySelector('span').textContent = `Sendung: ${time} Minuten, ${what}`;
   $('planLength').textContent = `rund ${time} Minuten, ${plan.count} Rubriken`;
@@ -381,10 +384,12 @@ function renderHud() {
   $('ratingBar').style.background = v.rating < 25 ? '#ff5a72' : v.rating < 45 ? '#ffc23d' : '#6fe39a';
   for (const li of $('trouble').children) li.classList.toggle('bad', v.trouble[li.dataset.key]);
   const part = segmentAt(v.rundown, v.t), now = part.n;
-  $('segment').textContent = v.pre ? 'Vorlauf' : part.name;
+  $('segment').textContent = v.pre ? 'Vorlauf' : adbreak.onBreak(v) ? 'Werbepause' : part.name;
+  const clock = Object.fromEntries(tasks(v).map((t) => [t.key, t.left])), late = overdue(v).length > 0; // jede Uhr, die gerade läuft
   [...$('rundown').children].forEach((li, i) => {
     const { from, until } = v.rundown[i];
     li.classList.toggle('now', i === now);
+    li.classList.toggle('late', i === now && late);
     li.style.flex = until - from; // ein schneller Umbau verkürzt die Sendung
     li.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, (v.t - from) / (until - from)))})`;
   });
@@ -416,11 +421,12 @@ function renderHud() {
       : m.type === 'prop' && mine && mine !== 'extinguisher' ? 'Bring es dem Moderator auf die Bühne!'
       : m.type === 'goat' && m.holder === myId ? 'Du hast die Ziege. Bring sie zur braunen Tür!'
       : texts.all ?? texts[here];
-    if (text) cards.push({ key: `${m.id}${m.phase}`, text, kind: `${m.phase === 'warn' ? 'omen' : ''} ${m.type === 'boss' && m.phase === 'on' ? 'freeze' : ''}`, bar: m.type === 'goat' && m.phase === 'on' ? 1 - m.eaten : m.left / m.total });
+    if (text) cards.push({ key: `${m.id}${m.phase}`, clock: m.id, text, kind: `${m.phase === 'warn' ? 'omen' : ''} ${m.type === 'boss' && m.phase === 'on' ? 'freeze' : ''}`, bar: m.type === 'goat' && m.phase === 'on' ? 1 - m.eaten : m.left / m.total });
   }
   if (v.speaker === 'guest' && here === 'control') { const on = cameras.shooting(v, 'guest')[0]; if (on !== undefined) cards.push({ key: 'guest', text: `Der Studiogast redet. Schalte auf Kamera ${on + 1}!` }); }
   const st = v.stage, held = v.players.find((p) => p.id === myId)?.item, bar = st?.total ? Math.max(0, st.left / st.total) : undefined;
-  for (const c of [standin.card(v, myId, here), outside.card(v, myId, here), cameras.card(v, myId, here), curtain.card(v, myId, here), change.card(v, myId, here), actorCard(v, myId), cooking.card(v, myId, here), shopping.card(v, myId, here), weather.card(v, myId, here), contest.card(v, myId, here), spotCard(v, myId), guestShow.card(v, myId, here)]) if (c) cards.unshift(c);
+  // Jede Karte hängt an ihrer Uhr: Ist die Uhr abgelaufen, steht die Überziehung auf der Karte
+  for (const [c, clock] of [[standin.card(v, myId, here), 'standin'], [outside.card(v, myId, here), 'stage'], [cameras.card(v, myId, here), null], [curtain.card(v, myId, here), null], [change.card(v, myId, here), 'change'], [actorCard(v, myId), 'stage'], [cooking.card(v, myId, here), 'stage'], [shopping.card(v, myId, here), 'stage'], [weather.card(v, myId, here), 'stage'], [contest.card(v, myId, here), 'stage'], [spotCard(v, myId), null], [guestShow.card(v, myId, here), 'stage']]) if (c) cards.unshift({ ...c, clock });
   const shot = v.players.find((p) => p.id === myId)?.shot ?? 0;
   $('edge').style.opacity = v.spot?.who === myId ? 1 : Math.min(1, shot / CAUGHT);
   // Im Testraum hört man auch, was Regie und Ton sagen würden
@@ -431,18 +437,23 @@ function renderHud() {
   }
   if (st?.kind === 'clip' && st.phase !== 'back') {
     const control = here === 'control';
-    cards.push({ key: `clip${st.phase}`, bar: st.phase === 'black' ? undefined : bar, kind: st.phase === 'black' ? 'freeze' : '', text: {
-      wait: control ? 'Film ab! Drück den gelben Knopf links am Pult.' : 'Gleich kommt ein Einspieler. Die Regie muss den Film starten!',
+    cards.push({ key: `clip${st.phase}`, bar, clock: 'stage', kind: st.phase === 'black' ? 'freeze' : '', text: {
+      wait: control ? 'Film ab! Drück den mittleren Knopf rechts an der Wand.' : 'Gleich kommt ein Einspieler. Die Regie muss den Film starten!',
       run: control ? 'Der Film läuft. Schalte zurück ins Studio, sobald er endet!' : 'Ihr seid nicht auf Sendung. Schnell aufräumen!',
-      over: control ? 'Jetzt zurück ins Studio! Gelber Knopf!' : 'Der Film ist aus. Die Regie muss zurückschalten!',
-      black: control ? 'Schwarzbild! Gelber Knopf links am Pult!' : 'Schwarzbild! Die Regie muss zurückschalten!',
+      over: control ? 'Jetzt zurück ins Studio! Mittlerer Knopf an der Wand!' : 'Der Film ist aus. Die Regie muss zurückschalten!',
+      black: control ? 'Schwarzbild! Mittlerer Knopf an der Wand!' : 'Schwarzbild! Die Regie muss zurückschalten!',
     }[st.phase] });
   }
+  cards.unshift(...adbreak.cards(v, myId, here)); // die Werbepause steht oben
   if (v.pre) { // vor der Sendung zählt nur die Absprache
     const jobs = v.players.find((p) => p.id === myId)?.posts ?? [];
     cards.splice(0, cards.length, ...preshow.cards(v, myId, `Deine Aufgabe: ${jobs.map((o) => POSTS[o][0]).join(' und ')}. ${jobs.map((o) => POSTS[o][1]).join(' ')}`));
   }
+  const lateTexts = new Set();
+  for (const c of cards) if (c.bar !== undefined && c.clock && clock[c.clock] < 0) { c.text += ` ${lateText(clock[c.clock])}`; lateTexts.add(c.text); }
   showCards(cards);
+  // Bestehende Karten behalten ihr Element, also die Klasse nachziehen
+  for (const li of $('hints').children) li.classList.toggle('late', lateTexts.has(li.firstChild.textContent));
 }
 
 // ---------- Miteinander ----------
@@ -513,7 +524,7 @@ const use = createUse({
   onStart(t) {
     $('prompt').classList.add('down');
     if (t.mate) return;
-    sound(t.id);
+    sound(t.tap ?? t.id); // mit tap klingt der Knopf wie die Tat, die er bei kurzem Drücken auslöst
     me.holding = !!t.hold;
   },
   onDone(t) {
@@ -541,6 +552,8 @@ let cheeredAt = -Infinity;
 function cheer() { const now = performance.now(); if (now - cheeredAt < 4500) return; cheeredAt = now; play('cheer', AUDIENCE, 1.3); }
 const rolled = {}; // wo eine Kulisse beim letzten Bild stand
 let filmPhase = null; // damit Start und Schwarzbild nur einmal klingen
+let adWas = false; // lief eben noch die Werbepause?
+const REACH_START = 3000; // contest.js: so lange reicht der Gast ein Zeichen, bevor die Antwort fällt (REACH)
 function ambience(now) {
   const find = (type) => view.mishaps.find((m) => m.type === type), here = L.roomOf(me.x, me.z);
   const goat = find('goat'), fire = find('fire'), parcel = find('parcel'), boss = find('boss');
@@ -549,13 +562,20 @@ function ambience(now) {
   if (phase !== filmPhase) { filmPhase = phase; if (phase === 'run') play('filmstart'); if (phase === 'black') play('static'); }
   const looks = boss?.phase === 'on', blackout = find('blackout'), fan = find('fan');
   // Während des Films läuft seine eigene Musik, beim Schwarzbild keine
-  setMusic(view.pre ? LOBBY : boss || blackout?.phase === 'on' ? null : offAir(view.stage) && view.stage.phase !== 'black' ? CLIP : segmentAt(view.rundown, view.t).song);
+  // Nach der Werbepause kommen Jingle und der Song des Abschnitts, in der Pause lacht nur das Lobby-Lied
+  const adOn = adbreak.onBreak(view);
+  if (adWas && !adOn && !view.pre) { play('jingle'); pauseTalk(2200); setMusic(segmentAt(view.rundown, view.t).song, 2.03); }
+  adWas = adOn;
+  setMusic(view.pre || adOn ? LOBBY : boss || blackout?.phase === 'on' ? null : offAir(view.stage) && view.stage.phase !== 'black' ? CLIP : segmentAt(view.rundown, view.t).song);
   setRush(blackout || boss ? 0 : [0, 0.35, 0.8, 1][Math.min(3, view.mishaps.length)]);
   if (goat) every('goat', goat.phase === 'warn' ? 1700 : 3400, now, () => play('goat', STUDIO(goat), 1.3));
   if (goat?.eaten > 0 && !goat.holder) every('munch', 900, now, () => play('munch', STUDIO(goat)));
   if (fire) every('fire', 400, now, () => play('crackle', STUDIO(L.STOVE), fire.phase === 'warn' ? 0.5 : 1.4));
   if (parcel) every('parcel', parcel.left < 8000 ? 250 : 500, now, () => play('tick', STUDIO(L.PARCEL_SPOTS[parcel.spot]), 1.5));
   if (find('sneeze')) every('sneeze', 1100, now, () => play('inhale', STUDIO(view.host), 1.8));
+  const cst = view.stage?.kind === 'contest' ? view.stage : null; // die letzte Antwort hält der Gast kurz an: einmal einatmen pro Frage
+  if (cst?.phase === 'ask' && cst.reach < REACH_START) once('reach', { id: cst.n }, () => play('inhale', STUDIO(view.host), 1.8));
+  if (adbreak.onBreak(view)) every('adcrowd', 3000, now, () => play('murmur', AUDIENCE, 1.4)); // der Saal murmelt in der Pause
   if (boss?.phase === 'warn') every('boss', 620, now, () => play('bossStep', { ...L.EXIT, room: 'flur' }, 3.5));
   if (looks) { once('door', boss, () => play('door', STUDIO(L.EXIT), 1.3)); every('heart', 850, now, () => play('heartbeat')); }
   if (blackout?.phase === 'warn') once('flicker', blackout, () => play('flicker'));
@@ -623,7 +643,7 @@ const streetVoice = () => {
 function talk(now, find, silent) {
   // Wer draußen dreht, hat das Studio im Ohr und hört es nicht durch die Wand
   const curse = find('curse'), guest = view.speaker === 'guest' && !curse && !punch, at = view.stage?.kind === 'outside' && L.roomOf(me.x, me.z) === 'street' ? null : STUDIO(guest ? L.GUEST : view.host), loud = 0.85 + view.level * 0.65;
-  if (silent || find('sneeze')) return hush();
+  if (silent || find('sneeze') || adbreak.onBreak(view)) return hush(); // in der Werbepause redet der Moderator nicht
   if (offAir(view.stage)) { // Jetzt spricht der Film, überall gleich laut
     if (filmLine === null) { hush(); filmLine = 0; }
     const t = view.stage.phase === 'run' ? (RUN - view.stage.left) / 1000 : Infinity, cue = CLIPS[view.stage.clip].lines[filmLine];
@@ -750,8 +770,10 @@ function frame(now) {
   if (view?.phase === 'running') {
     watchSpeed(dt);
     const ahead = now - receivedAt;
-    const s = Math.ceil(Math.max(0, (view.pre ? view.pre.left : showTime(view.rundown) - view.t) - ahead) / 1000);
-    $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    const rest = Math.max(0, (view.pre ? view.pre.left : showTime(view.rundown) - view.t) - ahead), s = Math.ceil(rest / 1000);
+    // Genau nur im Vorlauf samt Countdown und im Finale, sonst grob in Minuten
+    const exact = view.pre || segmentAt(view.rundown, view.t).id === 'finale';
+    $('clock').textContent = exact ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `ca. ${Math.max(1, Math.round(rest / 60_000))} min`;
 
     // Laufen: Geschwindigkeit federt weich auf den Zielwert
     const on = (...codes) => playing() && controls.down(...codes);
@@ -773,7 +795,7 @@ function frame(now) {
     const boxes = (view.sets ?? []).filter((k) => k !== mine).map(L.setBox).concat([L.hostBox(view.host)], curtain.curtainBox(view)); // eine rollende Kulisse schiebt auch Stehende zur Seite
     const door = doors.openDoors(view);
     const { landed, footstep } = stepBody(me, { fx, fz, jump: on('Space'), crouch: on('KeyC') }, dt, {
-      stays, sits, top: mine ? change.SPEED[mine.holders.length] : (boosted ? 5.8 : 4.3), crouchFactor: mine ? 1 : 0.5,
+      stays, sits, top: (mine ? change.SPEED[mine.holders.length] : (boosted ? 5.8 : 4.3)) * (view.mishaps.some((m) => m.type === 'fan' && leadsFan(m, myId)) ? FAN_LEAD : 1), crouchFactor: mine ? 1 : 0.5,
       collide: (m) => L.collide(m, 0.3, boxes, door), // in kleinen Schritten, damit ein Schubser niemanden durch die Wand drückt
     });
     if (landed) play('land', null, 0.5);
@@ -784,7 +806,7 @@ function frame(now) {
     const c = view.mishaps.find((m) => m.type === 'curse' && m.phase === 'on');
     me.curse = null;
     if (c) {
-      const frozen = view.mishaps.some((m) => m.type === 'boss' && m.phase === 'on');
+      const frozen = !!view.ad || view.mishaps.some((m) => m.type === 'boss' && m.phase === 'on');
       const progress = Math.max(0, Math.min(1, 1 - (c.left - (frozen ? 0 : ahead)) / c.total));
       const [a, b, d] = c.sentence.map((t) => t.length), { start, width } = c;
       // Der Text läuft so schnell mit, wie er spricht. Ohne Aufnahme verteilt er sich gleichmäßig
@@ -803,7 +825,7 @@ function frame(now) {
     $('prompt').classList.toggle('shown', !!target);
     $('crosshair').classList.toggle('on', !!target);
     $('pushKey').hidden = $('pushLabel').hidden = !target?.mate;
-    if (target) $('promptText').textContent = target.hold ? `${target.label} (halten)` : target.label;
+    if (target) $('promptText').textContent = target.hold && !target.tap ? `${target.label} (halten)` : target.label;
   }
 }
 world.resize();

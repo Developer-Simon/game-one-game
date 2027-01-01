@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
 import { crew, look, priceOf, propOf, rng } from './testcrew.js';
-import { COLORS, LEVELS, MISHAPS, PROPS, tuning } from './mishaps.js';
+import { COLORS, LEVELS, MISHAPS, PROPS, rescueMishap, tuning } from './mishaps.js';
 import { aged, allowed, cleanPlan, drawRundown, minutes, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { CLIPS } from './clip.js';
 import * as L from './layout.js';
@@ -23,8 +23,10 @@ import { openDoors } from './doors.js';
 import { callOf } from './juggle.js';
 import { ANSWERS, answerOf, card as outCard, doorOpen, PEOPLE, QUESTIONS as STREET_QUESTIONS, wanted } from './outside.js';
 import * as sandbox from './sandbox.js';
+import { overdue } from './overtime.js';
 import { createRig } from './rig.js';
 import { createProgress, PARTS } from './loading.js';
+import { stageOf } from './stages.js';
 import { readFile } from 'node:fs/promises';
 
 // Nur diese eine Panne, bereits im Gang
@@ -37,6 +39,18 @@ const only = (type, n = 3) => {
   return [g, m];
 };
 const gone = (g, m) => !g.s.mishaps.includes(m);
+// Die Crew erledigt, was überfällig ist
+const catchUp = (g) => {
+  const { s } = g, c = s.change;
+  if (c?.phase === 'on' && c.left < 0) for (const k of s.sets) Object.assign(k, k.id === c.next ? { ...L.SET_SPOT, at: 'stage' } : { ...L.DEPOT[k.id], at: 'depot' }, { holders: [] });
+  s.mishaps = s.mishaps.filter((m) => !(m.left < 0));
+  if (s.standin?.left < 0) { s.standin = null; s.leaving = null; }
+  const task = stageOf(s)?.task?.(s); // eine überfällige Rubrik ist fertig, der Wartende geht
+  if (task?.left < 0 && s.stage.kind === 'contest' && s.stage.phase === 'call') s.stage.ready = s.stage.who.map((id, k) => s.stage.ready[k] || !!id); // die Kandidaten kommen ans Pult
+  else if (task?.left < 0 && s.stage.kind === 'contest') s.stage.who.forEach((id) => g.act(id, 'answer' + (s.stage.right + 1) % 3)); // falsch geraten, die nächste Frage kommt
+  else if (task?.left < 0) { s.stage.phase = 'done'; if (s.stage.chef) s.stage.chef.until = s.t; }
+  s.cams.forEach((k) => { if (!s.mishaps.some((m) => m.type === 'camera')) k.broken = false; });
+};
 
 test('jede Hauptaufgabe ist bei 1 bis 8 Leuten vergeben', () => {
   for (let n = 1; n <= 8; n++) assert.equal(new Set(crew(n).s.players.flatMap((p) => p.posts)).size, 3);
@@ -55,7 +69,7 @@ test('alle Bedienstellen und Startplätze sind zu Fuß erreichbar', () => {
   assert.ok(spots.every(([x, z]) => x > -9 && x < 18.2 && z > -7 && z < 7 && (x < 13.2 || z < -0.5)), 'niemand kommt durch die Wand');
   assert.ok(!spots.some(([x, z]) => L.isHall(x, z) || L.isStreet(x, z)), 'die braune Tür ist zu');
   const targets = [...L.CAMS, ...L.CUT_BUTTONS, L.QUIETER, L.LOUDER, L.BEEP, L.MANUAL, L.LEVER, L.EXTINGUISHER, L.STOVE,
-    L.GOAT_SPOT, L.EXIT, L.COFFEE, L.LAUGH, L.SHELF, ...L.FUSES, ...L.PARCEL_SPOTS, ...L.SPAWNS.map(([x, z]) => ({ x, z })), ...L.PRICES, L.FILM, L.SEAT, ...L.SIGNS, L.GUEST_OUT, L.GUEST, L.SET_SPOT, ...Object.values(L.DEPOT), L.SUN, L.THUNDER, L.WIND, ...L.TOOL_SPOTS];
+    L.GOAT_SPOT, L.EXIT, L.COFFEE, L.LAUGH, L.SHELF, ...L.FUSES, ...L.PARCEL_SPOTS, ...L.SPAWNS.map(([x, z]) => ({ x, z })), ...L.PRICES, L.SEAT, ...L.SIGNS, L.GUEST_OUT, L.GUEST, L.SET_SPOT, ...Object.values(L.DEPOT), L.SUN, L.THUNDER, L.WIND, ...L.TOOL_SPOTS];
   for (const t of targets) assert.ok(spots.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 1.4), JSON.stringify(t));
 });
 
@@ -217,6 +231,27 @@ test('Requisite: falsche kostet etwas, richtige löst', () => {
   assert.ok(gone(g, m) && g.s.news[0].good && !g.s.players[0].item);
 });
 
+test('Requisite: der Moderator hält die richtige acht Sekunden lang in der freien Hand', () => {
+  const [g, m] = only('prop');
+  const right = PROPS.findIndex((p) => p.id === m.want), wrong = (right + 1) % 4;
+  g.act('p0', 'prop' + wrong); g.act('p0', 'host');
+  assert.equal(g.s.handed, null, 'falsche Requisite wird nicht gehalten');
+  g.act('p0', 'prop' + right); g.act('p0', 'host');
+  assert.deepEqual(g.s.handed, { item: m.want, until: g.s.t + 8000 });
+  g.tick(7000); assert.equal(g.s.handed?.item, m.want, 'noch nicht nach sieben Sekunden');
+  g.tick(1100); assert.equal(g.s.handed, null, 'nach acht Sekunden zurück ins Regal');
+});
+
+test('Requisite: Frau Krawuttke bringt die Requisite in der Werbepause, der Moderator hält sie', () => {
+  const g = crew(2, 7, 'normal', false, ['intro', 'finale']);
+  g.spawn('prop');
+  const m = g.s.mishaps.find((x) => x.type === 'prop');
+  const ctx = { s: g.s, score() {}, fail() {}, say() {}, tune: { bad: 1 } };
+  rescueMishap(ctx, m);
+  assert.deepEqual(g.s.handed, { item: m.want, until: g.s.t + 8000 });
+  assert.ok(!g.s.mishaps.includes(m));
+});
+
 test('Superfan rennt zum Moderator, klammert sich fest und lässt sich wegziehen', () => {
   for (const spot of [HOSTS.kitchen, HOSTS.stand, HOSTS.weather, L.HOST]) {
     const [g, m] = only('fan'); g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 }));
@@ -230,7 +265,64 @@ test('Superfan rennt zum Moderator, klammert sich fest und lässt sich wegziehen
   const [g, m] = only('fan'); g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 })); for (let i = 0; i < 200 && !m.cling; i++) g.tick(50);
   assert.ok(m.cling && clinging(g.s)); let cost = 0; grope({ s: g.s, tune: { bad: 1 }, score: (n) => { cost += n; } }, m, 1000); assert.ok(Math.abs(cost + 0.6) < 1e-9);
   g.move('p0', { x: 0, z: 3, yaw: 0 }); g.act('p0', 'fan'); assert.ok(g.s.mishaps.includes(m), 'zu weit weg');
-  g.move('p0', { x: m.x, z: -3.4, yaw: 0 }); g.act('p0', 'fan'); assert.ok(gone(g, m) && g.s.news[0].good, 'über den Tisch hinweg');
+  g.move('p0', { x: m.x, z: -3.4, yaw: 0 }); g.act('p0', 'fan'); assert.ok(m.holders.includes('p0') && !gone(g, m), 'packen reicht nicht');
+  for (let t = 0; t < 9000 && !gone(g, m); t += 50) { g.move('p0', { x: L.EXIT.x, z: L.EXIT.z, yaw: 0 }); g.tick(50); if (t % 2000 === 0) g.act('p0', 'fan'); }
+  assert.ok(gone(g, m) && g.s.news[0].good, 'an der braunen Tür');
+});
+
+// Superfan im Griff: packen, führen, loslassen. Spuren neben dem Tisch, damit niemand im Weg steht
+const gripped = () => {
+  const [g, m] = only('fan'); g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 }));
+  Object.assign(m, { x: L.FAN_WAY[1].x, z: L.FAN_WAY[1].z, node: 1, off: false, startled: 0 });
+  g.move('p0', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act('p0', 'fan');
+  return [g, m];
+};
+test('Superfan: packen löst ihn nicht, gelöst wird er erst an der braunen Tür', () => {
+  const [g, m] = gripped();
+  assert.ok(!gone(g, m) && m.holders.includes('p0') && !g.s.news.some((n) => n.good && n.type === 'fan'), 'gepackt, aber nicht gelöst');
+  g.move('p0', { x: L.EXIT.x, z: L.EXIT.z, yaw: 0 });
+  for (let t = 0; t < 8000 && !gone(g, m); t += 50) { g.tick(50); if (t % 1000 === 0) g.act('p0', 'fan'); }
+  assert.ok(gone(g, m) && g.s.news[0].good && g.s.news[0].type === 'fan', 'an der Tür gelöst');
+});
+test('Superfan: allein reißt er sich nach drei Sekunden los und läuft zurück zum Moderator', () => {
+  const [g, m] = gripped();
+  g.move('p0', { x: -8, z: -3, yaw: 0 });
+  for (let t = 0; t < 2900; t += 50) g.tick(50);
+  assert.deepEqual(m.holders, ['p0'], 'noch im Griff');
+  for (let t = 0; t < 300; t += 50) g.tick(50);
+  assert.deepEqual(m.holders, [], 'gerissen');
+  const spot = near(g.s.host), d0 = L.distance(m, spot);
+  for (let t = 0; t < 4000; t += 50) g.tick(50);
+  assert.ok(!gone(g, m) && L.distance(m, spot) < d0, 'läuft zurück');
+});
+test('Superfan: wer ihn im Griff hat, erneuert ihn mit E, dann hält er', () => {
+  const [g, m] = gripped();
+  for (let i = 0; i < 8; i++) { for (let t = 0; t < 2000; t += 50) g.tick(50); g.act('p0', 'fan'); }
+  assert.deepEqual(m.holders, ['p0']); assert.ok(!gone(g, m));
+});
+test('Superfan: zu zweit reißt er sich nie los', () => {
+  const [g, m] = gripped();
+  g.move('p1', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act('p1', 'fan');
+  for (let t = 0; t < 20_000; t += 50) g.tick(50);
+  assert.deepEqual([...m.holders].sort(), ['p0', 'p1']); assert.ok(!gone(g, m));
+});
+test('Superfan: geht der Führende, lässt er los, und der Griff am Moderator löst sich', () => {
+  const [g, m] = gripped();
+  Object.assign(m, { cling: true, held: 5000 });
+  g.move('p0', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act('p0', 'fan');
+  assert.ok(!m.cling && m.held === 0 && !clinging(g.s), 'packen lässt den Moderator los');
+  g.leave('p0'); g.tick(50);
+  assert.deepEqual(m.holders, []); assert.ok(!gone(g, m));
+});
+test('Superfan: in der Werbepause reißt er sich nicht los', () => {
+  const [g, m] = gripped();
+  g.move('p0', { x: -8, z: -3, yaw: 0 });
+  g.s.ad = { phase: 'on', left: 0, total: 0, ready: [] };
+  for (let t = 0; t < 10_000; t += 50) g.tick(50);
+  assert.deepEqual(m.holders, ['p0'], 'in der Pause noch im Griff');
+  g.s.ad = null;
+  for (let t = 0; t < 3200; t += 50) g.tick(50);
+  assert.deepEqual(m.holders, [], 'danach reißt er sich los');
 });
 
 test('Superfan: er folgt dem Moderator, hält ihn fest und stutzt, wenn jemand im Weg steht', () => {
@@ -302,7 +394,8 @@ test('Pannen passen zur Rubrik: keine neuen im Einspieler, keine Requisite ins T
   for (let seed = 1; seed < 40; seed++) {
     const g = crew(8, seed * 13, 'hard'), known = new Set();
     while (g.s.phase === 'running') {
-      g.tick(100); g.s.rating = 80;
+      catchUp(g); g.tick(100); g.s.rating = 80;
+      if (g.s.stage?.kind === 'clip' && g.s.stage.phase === 'black') g.act('p0', 'film');
       for (const m of g.s.mishaps) {
         if (known.has(m.id)) continue;
         known.add(m.id);
@@ -325,7 +418,7 @@ const shop = (n = 3, level = 'normal') => { const g = crew(n, 7, level, false, [
 
 test('Teleshopping: richtiges Produkt, richtiger Preis', () => {
   const g = shop();
-  assert.equal(g.s.stage.count, 3); assert.equal(g.s.stage.total, 17_000);
+  assert.equal(g.s.stage.count, 3); assert.equal(g.s.stage.total, 22_100);
   assert.equal(new Set(g.s.stage.options).size, 3);
   g.act('p1', priceOf(g)); assert.equal(g.s.stage.phase, 'offer', 'erst das Produkt');
   g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.stage.carrier, 'p0');
@@ -353,13 +446,17 @@ test('Teleshopping: Zeit abgelaufen, Anzahl der Angebote, Träger geht', () => {
   const g = shop();
   g.act('p2', propOf(g.s.stage.want)); g.leave('p2');
   g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.players[0].item, g.s.stage.want);
-  while (g.s.stage.phase === 'offer') g.tick(50);
-  assert.ok(!g.s.news[0].good && !g.s.players[0].item);
-  assert.equal(shop(2).s.stage.count, 2); assert.equal(shop(2).s.stage.total, 25_000);
+  for (let i = 0; i < 600; i++) { g.tick(50); g.s.rating = 50; }
+  assert.ok(g.s.stage.phase === 'offer' && g.s.stage.left < 0 && g.s.players[0].item === g.s.stage.want, 'das Angebot wartet auf den Verkauf, der Träger bleibt');
+  assert.equal(shop(2).s.stage.count, 2); assert.equal(shop(2).s.stage.total, 32_500);
   assert.equal(shop(5, 'easy').s.stage.count, 2);
-  assert.equal(shop(5, 'hard').s.stage.total, 13_940);
-  const wants = new Set(), h = shop();
-  while (h.s.stage) { wants.add(h.s.stage.want); h.tick(50); h.s.rating = 80; }
+  assert.equal(shop(5, 'hard').s.stage.total, 14_450);
+  const wants = new Set(), h = shop(), seller = h.s.players[0];
+  for (let i = 0; i < 1200 && h.s.stage; i++) {
+    const st = h.s.stage;
+    if (st.phase === 'offer') { wants.add(st.want); if (st.delivered) h.act(seller.id, priceOf(h)); else { h.act(seller.id, propOf(st.want)); h.act(seller.id, 'host'); } }
+    h.tick(50); h.s.rating = 80;
+  }
   assert.equal(wants.size, 3);
   assert.equal(h.s.news.filter((x) => x.type === 'shop').length, 3, 'jedes offene Angebot wird genau einmal gewertet');
 });
@@ -380,13 +477,15 @@ test('Einspieler: pünktlich zurück bringt Quote, aber nur einmal', () => {
 });
 
 test('Einspieler: verschlafen, zu früh, Schwarzbild', () => {
-  const a = film(); until(a, 'run'); assert.ok(a.s.rating < 46.5 && !a.s.news[0].good);
+  const a = film(); for (let i = 0; i < 200; i++) a.tick(50); assert.equal(a.s.stage.phase, 'wait', 'der Film startet nie von allein'); assert.ok(a.s.rating >= 49.9 && a.s.stage.left < 0);
+  a.act('p0', 'film'); assert.equal(a.s.stage.phase, 'run');
   const b = film(); b.act('p0', 'film'); b.act('p0', 'film'); assert.ok(b.s.stage.phase === 'back' && b.s.rating === 47);
   const c = film(); c.act('p0', 'film'); until(c, 'over'); c.act('p0', 'film'); assert.equal(c.s.rating, 57);
   const d = film(); d.act('p0', 'film'); until(d, 'black'); const r = d.s.rating;
   for (let i = 0; i < 20; i++) d.tick(50);
-  assert.ok(Math.abs(d.s.rating - r + 3) < 0.01); d.act('p0', 'film'); assert.equal(d.s.stage.phase, 'back');
-  const e = film(); e.act('p0', 'film'); until(e, 'black'); e.s.rating = 0.1; e.tick(50);
+  assert.ok(d.s.rating > r - 1 && d.s.stage.left < 0, 'ohne festen Abzug, nur die Überziehung'); d.act('p0', 'film'); assert.equal(d.s.stage.phase, 'back');
+  const e = film(); e.act('p0', 'film'); until(e, 'black'); e.s.rating = 0.1;
+  for (let i = 0; i < 400 && e.s.phase === 'running'; i++) e.tick(50);
   assert.equal(e.s.phase, 'over'); assert.equal(e.s.stage, null);
 });
 
@@ -432,7 +531,7 @@ const contest = (n = 5, level = 'normal') => {
 const free = (g) => g.s.players.find((p) => !g.s.stage.who.includes(p.id));
 
 test('Quiz: Kandidaten je nach Crew, Fragenzahl, Pult hält fest', () => {
-  for (const [n, humans, count, time] of [[2, 1, 2, 21_000], [3, 1, 2, 21_000], [4, 2, 2, 21_000], [8, 2, 3, 14_000]]) {
+  for (const [n, humans, count, time] of [[2, 1, 2, 27_300], [3, 1, 2, 27_300], [4, 2, 2, 27_300], [8, 2, 3, 18_200]]) {
     const [, st] = contest(n);
     assert.equal(st.who.filter((w) => w !== LADY).length, humans); assert.deepEqual([st.count, st.time], [count, time]);
   }
@@ -472,23 +571,52 @@ test('Quiz: richtig, falsch, niemand, Quizmeister und Gleichstand', () => {
   g.act(st.who[0], 'answer' + st.right); assert.equal(st.phase, 'ask', 'gesperrt');
   g.act(st.who[1], 'answer' + st.right); assert.ok(g.s.rating === 54 && st.phase === 'pause' && st.points.join() === '0,1');
   while (st.phase === 'pause') g.tick(50);
-  g.s.rating = 50; const n = st.n; while (st.n === n && st.phase === 'ask') g.tick(50);
-  assert.ok(g.s.rating < 42 && !g.s.news.find((x) => x.type === 'quiz').good);
-  while (st.phase !== 'done') { g.s.rating = 50; g.tick(50); }
+  // Niemand weiß es: beide daneben, und erst dann ist die Frage zu
+  const n = st.n; g.s.rating = 50; g.act(st.who[0], 'answer' + (st.right + 1) % 3); g.act(st.who[1], 'answer' + (st.right + 1) % 3);
+  assert.ok(g.s.rating < 42 && st.phase === 'pause' && st.n === n && !g.s.news.find((x) => x.type === 'quiz').good);
+  const wrongAll = (h, y) => { if (y.phase === 'ask') y.who.forEach((id) => h.act(id, 'answer' + (y.right + 1) % 3)); };
+  while (st.phase !== 'done') { g.s.rating = 50; wrongAll(g, st); g.tick(50); }
   assert.match(g.s.master, new RegExp('Quizmeister: P\\d mit 1')); assert.ok(!atDesk(g.s, st.who[1]));
   while (g.s.phase === 'running') { g.s.rating = 50; g.tick(50); } assert.equal(g.s.newspaper.master, g.s.master);
-  const [h, x, sit] = contest(); sit(); while (x.phase !== 'done') { h.s.rating = 50; h.tick(50); } assert.match(h.s.master, /Ziege/);
+  const [h, x, sit] = contest(); sit(); while (x.phase !== 'done') { h.s.rating = 50; wrongAll(h, x); h.tick(50); } assert.match(h.s.master, /Ziege/);
 });
 
 test('Quiz: wer fehlt oder geht, wird ersetzt, und nichts bleibt hängen', () => {
-  const [g, st] = contest(); while (st.phase === 'call') g.tick(50);
-  assert.ok(g.s.t >= DESK_CALL && st.who[0] === LADY && st.who[1] === null && st.out[1]);
-  while (st.phase !== 'done') { g.s.rating = 50; g.tick(50); }
+  const [g, st] = contest(); while (st.left > -5000) g.tick(50);
+  assert.ok(st.phase === 'call' && st.who[0] !== LADY, 'wer nicht kommt, bleibt gerufen');
+  g.leave(st.who[0]); g.tick(50); assert.ok(st.who[0] === LADY && st.phase === 'call', 'Frau Krawuttke springt ein, der Zweite muss noch kommen');
+  g.leave(st.who[1]); g.tick(50); assert.ok(st.who[1] === null && st.out[1] && st.phase === 'ask');
+  for (let i = 0; i < 80 && st.phase === 'ask'; i++) { g.s.rating = 50; g.tick(50); }
+  assert.notEqual(st.phase, 'ask', 'sie antwortet nach drei Sekunden');
+  while (st.phase !== 'done') { g.s.rating = 50; catchUp(g); g.tick(50); }
   const [h, x, seat] = contest(); seat(); h.tick(50); h.s.rating = 50; h.leave(x.who[1]); h.tick(50);
   assert.ok(x.who[1] === LADY && h.s.rating > 49);
-  while (h.s.phase === 'running') { h.s.rating = 50; h.tick(50); }
+  while (h.s.phase === 'running') { h.s.rating = 50; catchUp(h); h.tick(50); }
   const [c, y, sit] = contest(3); sit(); c.tick(50); let lady = 0;
-  while (y.phase !== 'done') { c.s.rating = 50; c.tick(50); if (y.phase === 'ask' && y.out[1]) lady++; assert.ok(y.phase !== 'ask' || !y.out[1] || y.left <= y.total / 3, 'sie wartet zwei Drittel der Zeit'); }
+  while (y.phase !== 'done') { c.s.rating = 50; catchUp(c); c.tick(50); if (y.phase === 'ask' && y.out[1]) lady++; assert.ok(y.phase !== 'ask' || !y.out[1] || y.left <= 0, 'sie wartet, bis die Zeit um ist'); }
+});
+
+test('Quiz: ohne Kandidaten, die gehen, bleibt keine Frage offen, und Frau Krawuttke antwortet binnen drei Sekunden', () => {
+  const [g, st, seat] = contest(); seat(); g.tick(50); assert.equal(st.phase, 'ask');
+  g.leave(st.who[0]); g.leave(st.who[1]); g.tick(50);
+  assert.ok(st.who[0] === LADY && st.who[1] === null && st.out[1] && st.left > 0);
+  let ms = 0; while (st.phase === 'ask' && ms < 4000) { g.s.rating = 50; g.tick(50); ms += 50; }
+  assert.notEqual(st.phase, 'ask'); assert.ok(ms <= 3100, `${ms} ms`);
+});
+
+test('Quiz: Frau Krawuttke wartet, bis die Zeit um ist, und antwortet dann nach drei Sekunden', () => {
+  const [g, st, seat] = contest(2), k = st.who.indexOf(LADY); seat(); g.tick(50);
+  assert.equal(st.phase, 'ask');
+  while (st.left > 0) { g.s.rating = 50; g.tick(50); assert.ok(st.phase === 'ask' && !st.out[k], 'sie wartet, bis die Zeit um ist'); }
+  let ms = 0; while (st.phase === 'ask' && !st.out[k] && ms < 5000) { g.s.rating = 50; g.tick(50); ms += 50; }
+  assert.ok(ms >= 2900 && ms <= 3150, `${ms} ms`);
+});
+test('Quiz: ist der Mensch schon raus, zählt Frau Krawuttke ihre drei Sekunden sofort', () => {
+  const [g, st, seat] = contest(2), k = st.who.indexOf(LADY), human = 1 - k; seat(); g.tick(50);
+  g.act(st.who[human], 'answer' + (st.right + 1) % 3);
+  assert.ok(st.out[human] && st.left > 0 && st.phase === 'ask');
+  let ms = 0; while (st.phase === 'ask' && !st.out[k] && ms < 5000) { g.s.rating = 50; g.tick(50); ms += 50; }
+  assert.ok(ms >= 2900 && ms <= 3150 && st.left > 0, `${ms} ms`);
 });
 
 test('Quiz: der Chef hält alles an, Kandidaten sind sicher', () => {
@@ -564,7 +692,7 @@ const pass = (g, ms, keep) => { for (let t = 0; t < ms; t += 50) { g.tick(50); i
 
 test('Studiogast: wird ausgelost, nie zweimal derselbe, muss zum Sessel', () => {
   const { g, st, who } = show('quiz', 4, 'normal', false);
-  assert.ok(st.phase === 'call' && st.total === CALL && g.s.lady === null);
+  assert.ok(st.phase === 'call' && st.total === Math.round(CALL * LEVELS.normal.time) && g.s.lady === null);
   g.move(who, { x: 9, z: 3, yaw: 0 }); g.act(who, 'chair'); assert.equal(onChair(g.s), null, 'zu weit weg');
   const other = g.s.players.find((p) => p.id !== who).id;
   g.move(other, { ...L.GUEST_OUT, yaw: 0 }); g.act(other, 'chair'); assert.equal(onChair(g.s), null, 'nur der Aufgerufene');
@@ -581,8 +709,10 @@ test('Studiogast: bis zwei Leute kommt Frau Krawuttke, sonst springt sie ein', (
   const two = crew(2, 7, 'normal', false, ['guest', 'finale'], 'quiz'); two.tick(50);
   assert.ok(two.s.stage === null && two.s.lady.from === 0);
   const { g, st } = show('quiz', 3, 'normal', false);
-  pass(g, CALL + 50);
-  assert.ok(st.phase === 'sub' && g.s.lady.from >= CALL && g.s.lady.until === 65_000 && !g.s.news[0].good);
+  pass(g, Math.round(CALL * LEVELS.normal.time) + 50);
+  assert.ok(st.phase === 'call' && st.left < 0 && !g.s.lady, 'der Gast kommt noch, also springt niemand ein');
+  g.leave(st.who); g.tick(50);
+  assert.ok(st.phase === 'sub' && g.s.lady.from >= Math.round(CALL * LEVELS.normal.time) && g.s.lady.until === 65_000 && !g.s.news[0].good);
   let spoke = false; for (let i = 0; i < 800; i++) { g.tick(50); g.s.rating = 50; spoke ||= g.s.speaker === 'guest'; }
   assert.ok(spoke, 'das Gespräch läuft trotzdem');
 });
@@ -605,7 +735,7 @@ test('Studiogast: Verlassen, Publikumsplatz und Ziege machen keinen Ärger', () 
 
 test('Kreuzverhör: Schild holen, hochhalten, vorlesen', () => {
   const { g, st, who, crewmates: [a, b] } = show('quiz');
-  assert.ok(st.count === 3 && st.total === 15_000 && new Set(st.signs).size === 3 && st.signs.includes(st.right));
+  assert.ok(st.count === 3 && st.total === 19_500 && new Set(st.signs).size === 3 && st.signs.includes(st.right));
   const right = st.signs.indexOf(st.right), wrong = (right + 1) % 3, holder = g.s.players.find((p) => p.id === a);
   g.act(who, 'sign' + right); assert.ok(!g.s.players.some((p) => p.item), 'der Gast holt nichts');
   g.act(a, 'sign' + right); assert.equal(holder.item, 'sign:' + st.right);
@@ -616,9 +746,10 @@ test('Kreuzverhör: Schild holen, hochhalten, vorlesen', () => {
   g.act(a, 'sign' + right); r = g.s.rating; g.act(b, 'read', a); assert.equal(st.step, 'ask', 'nur der Gast liest');
   g.act(who, 'read', a); assert.ok(g.s.rating === r + 7 && st.step === 'pause' && holder.item === null);
   const topic = st.topic; pass(g, 1600); assert.ok(st.step === 'ask' && st.n === 2 && st.topic !== topic);
-  pass(g, 15_050, true); assert.ok(!g.s.news[0].good && st.step === 'pause');
+  pass(g, 19_550, true); assert.ok(st.step === 'ask' && st.left < 0, 'die Antwort bleibt offen, nichts wird abgezogen');
   g.act(who, 'read', 'nix'); g.act(who, 'read', {}); g.act(a, 'sign9');
-  pass(g, 20_000, true); assert.ok(st.phase === 'done' && onChair(g.s) === null);
+  pass(g, 20_000, true); assert.ok(st.step === 'ask' && st.phase === 'show' && onChair(g.s) === who);
+  g.leave(who); g.tick(50); assert.ok(st.phase === 'done' && onChair(g.s) === null);
 });
 
 test('Studiogast: der Senderchef hält den Auftritt an und lässt den Gast in Ruhe', () => {
@@ -649,7 +780,7 @@ test('Im Bild: Warnung, Aufruf, Emote auf der Bühne', () => {
   const g = onAir(), p = g.s.players[0];
   g.move('p0', IN); pass(g, WARN); assert.ok(p.shot >= WARN && !g.s.spot);
   g.move('p0', { ...IN, low: true }); pass(g, 1000); assert.ok(p.shot < 100, 'geduckt unsichtbar');
-  g.move('p0', IN); pass(g, CAUGHT + 100); assert.ok(g.s.spot.who === 'p0' && g.s.spot.total === TIME);
+  g.move('p0', IN); pass(g, CAUGHT + 100); assert.ok(g.s.spot.who === 'p0' && g.s.spot.total === Math.round(TIME * LEVELS.normal.time));
   const r = g.s.rating, want = g.s.spot.emote;
   g.act('p0', 'emote', (want + 1) % EMOTES.length); g.act('p1', 'emote', want); assert.ok(g.s.spot);
   g.move('p0', { x: 5, z: 2, yaw: 0 }); g.act('p0', 'emote', want); assert.ok(g.s.spot, 'nur vor dem Tisch');
@@ -660,7 +791,7 @@ test('Im Bild: Warnung, Aufruf, Emote auf der Bühne', () => {
 test('Im Bild: Sprung fällt sofort auf, Nichtstun kostet, Weggehen beendet es', () => {
   const g = onAir();
   g.move('p0', { ...IN, y: 0.3 }); g.tick(50); assert.equal(g.s.spot?.who, 'p0');
-  pass(g, TIME + 50); assert.ok(!g.s.spot && !g.s.news[0].good);
+  pass(g, Math.round(TIME * LEVELS.normal.time) + 50); assert.ok(!g.s.spot && !g.s.news[0].good);
   const h = onAir(); h.move('p0', { ...IN, y: 0.3 }); h.tick(50); h.leave('p0'); h.tick(50); assert.equal(h.s.spot, null);
   const k = onAir(); k.s.spots = 2; k.move('p0', IN); pass(k, 6000); assert.ok(!k.s.spot && k.s.players[0].shot === 0, 'höchstens zweimal');
   const f = onAir(2, ['clip', 'finale']); f.act('p1', 'film'); f.move('p0', IN); pass(f, 5000); assert.ok(!f.s.spot, 'nicht im Einspieler');
@@ -709,7 +840,7 @@ test('Turm: Reihenfolge, Kippen, Halten', () => {
   g.act(who, 'lean', 0.5); assert.equal(st.lean, 0.5); g.act(who, 'lean', 'x'); g.act(who, 'lean', 99); assert.equal(st.lean, 1);
   for (const id of st.order.slice(1)) bring(id);
   assert.equal(st.tower.length, 4); r = g.s.rating; pass(g, 4100); assert.ok(g.s.rating > r + 6 && st.phase === 'done');
-  const late = show('tower'); pass(late.g, 61_000, true); assert.ok(late.st.phase === 'done' && !late.g.s.news[0].good);
+  const late = show('tower'); pass(late.g, 61_000, true); assert.ok(late.st.phase === 'show' && late.st.left < 0, 'der Turm bleibt offen');
 });
 
 test('Jonglieren: Wunsch fangen, fallen lassen, oben halten', () => {
@@ -799,17 +930,23 @@ test('Umbau: Loslassen, Weglaufen, Verlassen, Feuer', () => {
   g.act('p1', 'grab', 'quatsch'); g.act('p1', 'grab'); g.act('p1', 'letgo');
 });
 
-test('Umbau: zu langsam kostet und räumt sich von selbst auf, im Einspieler läuft die Zeit schon', () => {
+test('Umbau: zu langsam wartet die Crew, die Zeit läuft über, nichts räumt sich selbst auf, im Einspieler läuft die Zeit schon', () => {
   const { g, c, set } = rebuild(); g.s.level = 0;
-  while (c.phase === 'on') { g.s.rating = 50; g.tick(50); }
-  assert.ok(g.s.rating < 43 && !g.s.news[0].good && set('stand').at === 'stage' && set('kitchen').at === 'depot');
+  while (c.left >= -30_000) { g.s.rating = 50; g.tick(50); }
+  g.s.rating = 50; g.tick(50);
+  assert.ok(g.s.rating < 50 && c.phase === 'on' && c.left < 0, 'Überziehen kostet, der Umbau bleibt offen');
+  assert.ok(set('stand').at === 'depot' && set('kitchen').at === 'stage', 'nichts wird von selbst umgestellt');
+  Object.assign(set('stand'), { ...L.SET_SPOT, at: 'stage' }); Object.assign(set('kitchen'), { ...L.DEPOT.kitchen, at: 'depot' });
+  g.s.rating = 50; g.tick(50);
+  assert.equal(c.phase, 'done');
+  g.tick(50);
   assert.equal(g.s.stage.kind, 'shopping');
   const d = rebuild(3, ['cooking', 'clip', 'change', 'guest', 'finale']);
-  assert.ok(d.g.s.stage.kind === 'clip' && d.c.phase === 'on' && d.c.next === null && d.c.total === 30_000);
+  assert.ok(d.g.s.stage.kind === 'clip' && d.c.phase === 'on' && d.c.next === null && d.c.total === 39_000);
   Object.assign(d.set('kitchen'), { ...L.DEPOT.kitchen, at: 'depot' }); d.g.tick(50);
   assert.equal(d.c.phase, 'done');
   const change = d.g.s.rundown.find((x) => x.id === 'change'); assert.equal(change.until, change.from, 'entfällt ganz');
-  while (d.g.s.stage?.kind === 'clip') { d.g.s.rating = 50; d.g.tick(50); }
+  while (d.g.s.stage?.kind === 'clip') { d.g.s.rating = 50; d.g.tick(50); if (['wait', 'black'].includes(d.g.s.stage?.phase)) d.g.act('p0', 'film'); }
   assert.ok(segmentAt(d.g.s.rundown, d.g.s.t).id === 'guest');
 });
 
@@ -834,7 +971,7 @@ const sky = (n = 4, level = 'normal') => { const g = crew(n, 11, level, false, [
 
 test('Wetter: beide Effekte zugleich, dann der nächste Ort', () => {
   const g = sky(), st = g.s.stage, first = st.place;
-  assert.ok(st.count === 3 && st.time === 16_000 && st.map.length === 5 && st.needs.length === 2);
+  assert.ok(st.count === 3 && st.time === 20_800 && st.map.length === 5 && st.needs.length === 2);
   assert.equal(new Set(st.map.map((m) => m.place)).size, 5);
   st.needs = ['sun', 'thunder'];
   g.act('p0', 'sun'); pass(g, HOLD + 200, true); assert.equal(st.phase, 'ask', 'einer allein reicht nicht');
@@ -847,8 +984,8 @@ test('Wetter: falscher Effekt kostet und muss auslaufen, Zeit um kostet mehr', (
   g.act('p0', 'wind'); assert.equal(g.s.rating, 47); g.act('p0', 'wind'); assert.equal(g.s.rating, 47, 'nur einmal, solange er läuft');
   g.act('p0', 'sun'); g.act('p1', 'thunder'); pass(g, HOLD + 200, true); assert.equal(st.phase, 'ask', 'der Wind stört');
   pass(g, LASTS - HOLD, true); g.act('p0', 'sun'); g.act('p1', 'thunder'); pass(g, HOLD + 100, true); assert.equal(st.phase, 'pause');
-  const h = sky(5), r = h.s.stage; while (r.phase === 'ask') { h.s.rating = 50; h.tick(50); }
-  assert.ok(h.s.rating < 39 && !h.s.news[0].good);
+  const h = sky(5), r = h.s.stage; for (let i = 0; i < 600; i++) { h.s.rating = 50; h.tick(50); }
+  assert.ok(r.phase === 'ask' && r.left < 0, 'die Zeit um kostet nichts, das Wetter wartet');
 });
 
 test('Wetter: Gießkanne und Eimer holen, am Tisch ausleeren, Ducken lohnt sich', () => {
@@ -861,7 +998,7 @@ test('Wetter: Gießkanne und Eimer holen, am Tisch ausleeren, Ducken lohnt sich'
   g.act('p0', 'pour'); assert.equal(g.s.rating, 48, 'nur einmal je Ort');
   pass(g, 6000, true); assert.ok(p.shot === 0 && !g.s.spot, 'niemand holt ihn auf die Bühne');
   const h = sky(); h.s.stage.needs = ['rain', 'snow']; h.act('p0', 'tool1'); h.act('p0', 'cut1'); h.move('p0', { x: 5, z: -2.9, yaw: 0, low: true }); h.act('p0', 'pour'); assert.equal(h.s.rating, 50);
-  while (h.s.stage) { h.s.rating = 50; h.tick(50); } assert.equal(h.s.players[0].item, null);
+  while (h.s.stage) { catchUp(h); h.s.rating = 50; h.tick(50); } assert.equal(h.s.players[0].item, null);
 });
 
 test('Wetter: allein immer nur ein Effekt, Stufen und Unsinn', () => {
@@ -911,13 +1048,14 @@ test('Regieplan: Unsinn wird aussortiert, geändert wird nur zwischen den Sendun
   assert.equal(cleanPlan({ pre: false }).pre, false);
   const g = crew(3); g.setPlan({ count: 9 }); assert.equal(g.s.plan.count, 2);
   g.s.phase = 'over'; g.setPlan({ count: 9, off: ['guest'] }); g.start(); assert.equal(slotsOf(g).length, 9); assert.ok(!slotsOf(g).includes('guest'));
-  for (let seed = 1; seed < 20; seed++) { const h = crew(4, seed, 'normal', true, null, undefined, false, { count: 2, off: ['cooking', 'shopping', 'weather', 'quiz', 'outside'], acts: ['quiz', 'magic', 'tower'] }); while (!h.s.stage) { h.tick(100); h.s.rating = 50; } assert.equal(h.s.stage.act, 'juggle'); }
+  for (let seed = 1; seed < 20; seed++) { const h = crew(4, seed, 'normal', true, null, undefined, false, { count: 2, off: ['cooking', 'shopping', 'weather', 'quiz', 'outside'], acts: ['quiz', 'magic', 'tower'] }); while (!h.s.stage) { catchUp(h); h.tick(100); h.s.rating = 50; } assert.equal(h.s.stage.act, 'juggle'); }
 });
 
 test('Lange Sendung: jede Rubrik beginnt neu, jeder Umbau zählt einzeln, alle kommen dran', () => {
   const g = crew(6, 5, 'normal', false, null, undefined, false, { count: 12, off: [], acts: [] }), stages = new Set(), changes = new Set(), stars = [], asked = [];
   while (g.s.phase === 'running') {
-    g.tick(100); g.s.rating = 60;
+    catchUp(g); g.tick(100); g.s.rating = 60;
+    if (g.s.stage?.kind === 'clip' && g.s.stage.phase === 'black') g.act('p0', 'film');
     if (g.s.change) changes.add(g.s.change.n);
     if (g.s.change?.phase === 'on') assert.ok(segmentAt(g.s.rundown, g.s.t).n <= g.s.change.n);
     const st = g.s.stage; if (!st || stages.has(st)) { if (st?.phase === 'ask' && st.kind === 'contest' && asked.at(-1) !== st.q) asked.push(st.q); continue; }
@@ -966,7 +1104,7 @@ test('Kameras: von Hand schnell, per Joystick langsam, an der Kamera hat man Vor
 test('Moderator: läuft zur Kulisse, wenn sie steht, und danach zurück', () => {
   const g = crew(3, 7, 'normal', false, ['cooking', 'change', 'weather', 'change', 'guest', 'finale']), set = (id) => g.s.sets.find((k) => k.id === id), h = g.s.host, go = (ms) => { for (let i = 0; i < ms / 50; i++) { g.tick(50); g.s.rating = 50; } };
   go(5000); assert.ok(h.at === 'kitchen' && !h.moving && L.distance(h, HOSTS.kitchen) < 0.01); g.s.t = g.s.rundown[0].until - 50; go(5000); assert.ok(h.at === 'desk' && !h.moving && L.distance(h, L.HOST) < 0.01, 'zum Umbau geht er an den Tisch');
-  while (g.s.change.phase === 'on') g.tick(50);
+  while (g.s.change.phase === 'on') { catchUp(g); g.tick(50); }
   go(500); assert.ok(h.moving && h.at === 'weather' && set('weather').at === 'stage'); go(6000); assert.ok(!h.moving && L.distance(h, HOSTS.weather) < 0.01);
   const boxes = [L.setBox(L.SET_SPOT)]; for (const path of Object.values(L.HOST_PATHS)) path.forEach((b, i) => { for (let k = 0; i && k <= 1; k += 0.1) { const a = path[i - 1], p = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }, q = L.collide({ ...p }, 0.2, boxes); assert.ok(L.distance(p, q) < 1e-6, `stößt an bei ${p.x}/${p.z}`); } });
 });
@@ -1000,7 +1138,7 @@ const cookStep = ({ g, st, go, crewmate }) => {
 
 test('Kochen: die Crew bringt, der Koch wirft ein und rührt, am Ende probiert der Moderator', () => {
   const k = kitchen(), { g, st, go } = k;
-  assert.ok(onMark(g.s) === st.who && st.phase === 'step' && st.time === 11_000 && st.recipe.length === 4 && g.s.speaker === 'host'); go(50); assert.equal(g.s.speaker, 'star');
+  assert.ok(onMark(g.s) === st.who && st.phase === 'step' && st.time === 14_300 && st.recipe.length === 4 && g.s.speaker === 'host'); go(50); assert.equal(g.s.speaker, 'star');
   assert.equal(new Set(st.recipe.filter((x) => !x.startsWith('stir'))).size, st.recipe.filter((x) => !x.startsWith('stir')).length, 'keine Zutat doppelt');
   g.move(st.who, { x: 0, z: 0, yaw: 0 }); assert.equal(L.distance(g.s.players.find((p) => p.id === st.who), L.COOK), 0, 'der Koch bleibt am Herd');
   g.act(st.who, propOf('duck')); assert.ok(!g.s.players.some((p) => p.item), 'er holt nichts selbst');
@@ -1017,8 +1155,11 @@ test('Kochen: Falsches kostet, Trödeln kostet mehr, zu weit weg geht nichts', (
   g.move(crewmate.id, NEAR); g.act(crewmate.id, 'feed'); assert.ok(cook.item === 'duck' && !crewmate.item);
   assert.equal(rate(() => g.act(cook.id, 'throw')), 47); assert.ok(!cook.item && st.log.length === 0);
   assert.equal(rate(() => g.act(cook.id, 'stir0')), 47); assert.equal(rate(() => g.act(cook.id, 'stir7')), 50); assert.equal(rate(() => g.act(crewmate.id, 'stir1')), 50);
-  st.left = 40; assert.ok(rate(() => g.tick(50)) < 44.2); assert.deepEqual(st.log, [false]); go(1000);
-  assert.equal(rate(() => g.act(cook.id, 'stir1')), 54); assert.deepEqual(st.log, [false, true]);
+  st.left = 40; assert.equal(rate(() => g.tick(50)), 50, 'Trödeln kostet nichts, der Schritt bleibt offen'); assert.ok(st.phase === 'step' && st.left < 0 && st.log.length === 0); go(1000);
+  assert.ok(st.phase === 'step' && st.log.length === 0);
+  g.act(crewmate.id, propOf('fish')); g.move(crewmate.id, NEAR); g.act(crewmate.id, 'feed');
+  assert.equal(rate(() => g.act(cook.id, 'throw')), 54); assert.deepEqual(st.log, [true]); go(1000);
+  assert.equal(rate(() => g.act(cook.id, 'stir1')), 54); assert.deepEqual(st.log, [true, true]);
   assert.equal(rate(() => g.act(cook.id, 'cool')), 49, 'ohne Not heruntergedreht');
 });
 
@@ -1031,7 +1172,7 @@ test('Kochen: der Topf wird zu heiß, dann brennt es, und beim Löschen steht da
 });
 
 test('Kochen: zu dritt kommt der fremde Koch, er rührt selbst', () => {
-  const k = kitchen(3), { g, st, go, crewmate } = k; assert.ok(st.chef && !st.who && st.time === 14_000 && st.phase === 'step' && g.s.speaker === 'star');
+  const k = kitchen(3), { g, st, go, crewmate } = k; assert.ok(st.chef && !st.who && st.time === 18_200 && st.phase === 'step' && g.s.speaker === 'star');
   assert.ok(L.distance(L.guestAt(st.chef, g.s.t, L.CHEF_PATH), L.COOK) < 0.5, 'er steht am Herd');
   while (st.phase !== 'taste') { if (!st.alone && st.log.length === 1) { g.move(crewmate.id, NEAR); st.hot = 10; g.act(crewmate.id, 'cool'); assert.equal(st.hot, 0, 'die Crew dreht die Hitze'); } cookStep(k); }
   assert.deepEqual(st.log, [true, true, true, true]); go(TASTE + 100); assert.ok(st.chef.until <= g.s.t);
@@ -1045,13 +1186,21 @@ test('Kochen: geht der Koch nach dem letzten Schritt oder beim Probieren, wird e
   go(3000); const news = g.s.news.length, rating = g.s.rating; g.leave(st.who); go(TASTE); assert.ok(st.phase === 'done' && !st.chef && g.s.rating <= rating && g.s.news.length <= news + 1);
 });
 
+test('Kochen: während es brennt, holen die anderen weiter Zutaten und reichen sie an', () => {
+  const { g, st } = kitchen(), helper = g.s.players.find((p) => p.id !== st.who && p.item !== 'extinguisher').id;
+  g.spawn('fire'); while (g.s.mishaps[0].phase !== 'on') g.tick(50);
+  g.act(helper, 'prop', 0);
+  assert.ok(g.s.players.find((p) => p.id === helper).item, 'das Regal ist offen');
+});
+
 test('Kochen: kurz vor Schluss der Rubrik wird der Topf nicht mehr heiß', () => {
-  const { g, st, go } = kitchen(); g.s.t = st.until - 19_000; st.calm = 10; go(1000); assert.equal(st.hot, 0);
+  const { g, st, go } = kitchen(); st.log = st.recipe.slice(1).map(() => true); st.calm = 10; go(1000); assert.equal(st.hot, 0);
 });
 
 test('Koch, Verkäufer, Wetterfrosch: wer nicht kommt oder geht, wird ersetzt', () => {
   const late = kitchen(5, 'normal', false); assert.ok(late.st.phase === 'call' && late.g.s.speaker === 'host'); late.g.act(late.st.who, 'mark'); assert.equal(late.st.phase, 'call', 'erst hingehen');
-  late.go(MARK_CALL + 100); assert.ok(late.st.chef && late.st.phase === 'wait' && !late.st.who); late.go(5600); assert.equal(late.st.phase, 'step');
+  late.go(Math.round(MARK_CALL * LEVELS.normal.time) + 100); assert.ok(late.st.phase === 'call' && late.st.who && late.st.left < 0, 'wer nicht kommt, bleibt gerufen');
+  late.g.leave(late.st.who); late.go(50); assert.ok(late.st.chef && late.st.phase === 'wait' && !late.st.who); late.go(5600); assert.equal(late.st.phase, 'step');
   const gone = kitchen(); cookStep(gone); gone.g.leave(gone.st.who); gone.go(50); assert.ok(gone.st.chef && gone.st.log.length === 1); gone.go(5600); assert.ok(gone.st.phase === 'step' && gone.st.log.length === 1);
   const seen = { shopping: [0, 0], weather: [0, 0] };
   for (const kind of ['shopping', 'weather']) for (let seed = 1; seed <= 24; seed++) {
@@ -1059,7 +1208,7 @@ test('Koch, Verkäufer, Wetterfrosch: wer nicht kommt oder geht, wird ersetzt', 
     go(50); const st = g.s.stage, star = st.phase === 'call'; seen[kind][+star]++;
     if (!star) continue;
     const who = st.who; g.move(who, { ...st.spot, yaw: 0 });
-    if (seed % 2) { g.act(who, 'mark'); go(50); assert.ok(g.s.speaker === 'star' && front(g.s) === st.spot && ['offer', 'ask'].includes(st.phase) && st.n === 1); assert.equal(g.s.line.pool === 'hostWeather', false); g.leave(who); go(50); } else go(MARK_CALL + 50);
+    if (seed % 2) { g.act(who, 'mark'); go(50); assert.ok(g.s.speaker === 'star' && front(g.s) === st.spot && ['offer', 'ask'].includes(st.phase) && st.n === 1); assert.equal(g.s.line.pool === 'hostWeather', false); g.leave(who); go(50); } else { g.leave(who); go(50); }
     assert.ok(!st.who && ['offer', 'ask'].includes(st.phase) && st.n === 1 && front(g.s) === g.s.host && g.s.speaker === 'host'); go(6000); assert.equal(g.s.host.at, kind === 'shopping' ? 'stand' : 'weather');
   }
   for (const n of Object.values(seen).flat()) assert.ok(n > 4, JSON.stringify(seen));
@@ -1068,11 +1217,12 @@ test('Koch, Verkäufer, Wetterfrosch: wer nicht kommt oder geht, wird ersetzt', 
 
 test('Texte: jede Regel spricht nur Sätze, die es gibt', async () => {
   const lines = JSON.parse(await readFile(new URL('./speech/lines.json', import.meta.url)));
-  for (const [pool, n] of Object.entries({ hostLost: 3, hostChef: 2, hostCookCall: 2, hostSeller: 2, hostFrog: 2, hostTaste: 6 })) assert.equal(lines[pool]?.length, n, pool);
+  for (const [pool, n] of Object.entries({ hostLost: 3, hostChef: 2, hostCookCall: 2, hostSeller: 2, hostFrog: 2, hostTaste: 6, hostAd: 2, hostAdBack: 2, hostWait: 3 })) assert.equal(lines[pool]?.length, n, pool);
 });
 
 // ---------- Einspringen ----------
 const run = (g, seconds) => { for (let i = 0; i < seconds * 20; i++) g.tick(50); };
+const hold = (g, seconds) => { for (let i = 0; i < seconds * 20; i++) { g.s.rating = 50; g.tick(50); } };
 const ready = (n, rundown = ['intro', 'cooking', 'finale'], options = {}) => {
   const g = createGame(rng(5), { events: false, rundown, act: null, spots: false, acting: false, standins: true, ...options });
   for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i);
@@ -1122,32 +1272,35 @@ test('Einspringen: falsche und verpasste Gesten, dann geht der Ersatz ganz', () 
   g.act('p0', 'emote', g.s.standin.emote);
   assert.equal(g.s.standin.log.length, 1, 'ein Versuch je Geste');
   run(g, 5.2);
-  assert.deepEqual(g.s.standin.log, [false, false]);
+  assert.deepEqual(g.s.standin.log, [false], 'die offene Geste wartet, sie zählt nicht als verpasst');
   g.leave('p0');
   g.tick(100);
   assert.equal(g.s.standin.phase, 'back');
   run(g, 6);
   assert.equal(g.s.standin, null);
 });
-test('Einspringen: Kommt niemand, macht es Frau Krawuttke', () => {
+test('Einspringen: Kommt niemand, wartet der Tisch, und die Zeit läuft über', () => {
   const g = ready(3), before = g.s.rating;
-  leaves(g); run(g, 10.2);
-  assert.equal(g.s.standin.phase, 'lady');
-  assert.ok(g.s.rating < before - 2 && g.s.lady.table);
-  run(g, 7);
-  assert.equal(g.s.speaker, 'sub');
-  run(g, 13);
-  assert.equal(g.s.standin, null);
+  leaves(g); run(g, 30); // ohne feste Quote, sonst sieht man den Abzug nicht
+  assert.equal(g.s.standin.phase, 'call');
+  assert.ok(g.s.rating < before - 2 && g.s.standin.left < 0);
   assert.equal(g.s.phase, 'running');
+});
+test('Einspringen: Der Tisch wartet auf den Ersatz, und eine offene Geste wartet auch', () => {
+  const g = ready(3);
+  leaves(g); hold(g, 60); assert.equal(g.s.standin.phase, 'call');
+  takeOver(g);
+  const n = g.s.standin.n; hold(g, 60);
+  assert.equal(g.s.standin.phase, 'play'); assert.equal(g.s.standin.n, n);
 });
 test('Einspringen: Die Rubrik dauert länger, er ist vor der nächsten zurück, und kein Senderchef stört', () => {
   const g = ready(4);
   run(g, 20);
   const until = g.s.rundown[0].until;
   leaves(g);
-  assert.ok(g.s.rundown[0].until > until + 20_000 && g.s.rundown[1].from === g.s.rundown[0].until);
   run(g, 10.2 + 14 + 6);
   assert.equal(g.s.standin, null);
+  assert.ok(g.s.rundown[0].until > until + 15_000 && g.s.rundown[1].from === g.s.rundown[0].until);
   assert.equal(segmentAt(g.s.rundown, g.s.t).id, 'intro');
 });
 test('Einspringen: wartet auf Begrüßung, Umbau oder Finale und auf einen freien Moderator', () => {
@@ -1281,20 +1434,22 @@ test('Außenreporter: falsche Person, Mikro beim Falschen, niemand gefragt', () 
   while (st.phase === 'talk') g.tick(50);
   assert.equal(st.log[0], false, 'Mikro nie hinübergehalten'); assert.notEqual(g.s.line.pool, 'hostStreetReply', 'was man nicht hört, kommentiert er nicht');
   while (st.phase !== 'find') g.tick(50);
-  while (st.phase === 'find') g.tick(50);
-  assert.deepEqual(st.log, [false, false]);
+  for (let i = 0; i < 200; i++) g.tick(50);
+  assert.equal(st.phase, 'find', 'niemand fragt nach, die Suche bleibt offen'); assert.ok(st.left < 0);
+  assert.deepEqual(st.log, [false]);
 });
 test('Außenreporter: Das Stativ schwenkt von selbst auf das Gespräch', () => {
   const g = street(2), st = gearUp(g);
   g.act('p0', 'cut3');
   for (let n = 0; n < 3; n++) { stop(g); run(g, 2.5); assert.ok(framed(g.s), `Platz ${st.asked}`); g.act(st.rep, 'turn'); while (st.phase === 'talk') g.tick(50); assert.equal(st.log[n], true); while (st.phase === 'pause') g.tick(50); }
 });
-test('Außenreporter: Kommt niemand, geht Frau Krawuttke, und es gibt keine Punkte', () => {
+test('Außenreporter: Kommt niemand, bleibt die Crew gerufen, und geht der Reporter, springt Frau Krawuttke ein', () => {
   const g = street(5), { rep } = g.s.stage;
-  for (let i = 0; i < 262; i++) { g.tick(100); g.s.rating = 50; }
+  for (let i = 0; i < 340; i++) { g.tick(100); g.s.rating = 50; }
   const st = g.s.stage;
+  assert.equal(st.rep, rep); assert.equal(st.phase, 'call'); assert.ok(st.left < 0, 'wer nicht kommt, bleibt gerufen');
+  g.leave(rep); g.tick(50);
   assert.equal(st.rep, 'lady'); assert.equal(st.op, null); assert.equal(st.phase, 'find');
-  assert.ok(!onChairOrBound(g, rep));
   while (['find', 'talk', 'pause'].includes(st.phase)) { g.tick(50); g.s.rating = 50; }
   assert.deepEqual(st.log, [false, false, false]);
   while (g.s.stage) { g.tick(50); g.s.rating = 50; }
@@ -1332,9 +1487,7 @@ test('Außenreporter: Der Störenfried kostet, wenn er auf Sendung winkt', () =>
 test('Außenreporter: Kamera 4 gibt es nur in dieser Rubrik, danach fällt sie aus', () => {
   const g = street(3);
   gearUp(g); g.act('p0', 'cut3'); assert.equal(g.s.live, 3);
-  const before = [g.s.rundown[1].until];
-  while (g.s.t < before[0] - 100) { g.tick(100); g.s.rating = 50; }
-  while (g.s.stage) g.tick(50);
+  while (g.s.stage) { g.s.rating = 50; catchUp(g); g.tick(50); }
   assert.equal(g.s.live, 1);
   g.act('p0', 'cut3'); assert.equal(g.s.live, 1);
 });
@@ -1373,6 +1526,7 @@ test('Testraum: Ohne Zeitdruck wartet jede Szene minutenlang, und nichts wird ab
     const kind = g.s.stage?.kind, who = JSON.stringify(g.s.stage?.who), step = g.s.stage?.phase;
     go(120);
     assert.equal(g.s.phase, 'running', scene.id);
+    if (scene.id !== 'adbreak') assert.deepEqual(overdue(g.s), [], scene.id);
     if (scene.group === 'Studiogast') assert.equal(g.s.stage.phase, 'call', scene.id);
     if (['quiz', 'cooking', 'reporter', 'camera4'].includes(scene.id)) assert.deepEqual([g.s.stage.kind, JSON.stringify(g.s.stage.who), g.s.stage.phase], [kind, who, step], scene.id);
     if (scene.id === 'standin') assert.equal(g.s.standin.phase, 'call');
@@ -1390,6 +1544,23 @@ test('Testraum: In der Regie machen die Kollegen draußen das Interview allein',
   g.act(sandbox.ME, 'cut3');
   go(54);
   assert.ok(g.s.stage.log.length >= 3 && g.s.stage.log.every(Boolean), JSON.stringify(g.s.stage.log));
+});
+
+test('Testraum: Notfall-Werbepause startet sofort, die Kollegen sind nach drei Sekunden bereit, man selbst nicht', () => {
+  const { g, go } = testRoom('adbreak');
+  assert.equal(g.s.stage.left, -6000, 'überzogen ab Start');
+  g.act(sandbox.ME, 'adbreak'); assert.ok(g.s.ad, 'der Knopf geht sofort');
+  go(2.9); assert.deepEqual(g.s.ad.ready, [], 'noch keine Daumen');
+  go(0.2); assert.deepEqual(g.s.ad.ready, sandbox.MATES.slice(0, 3), 'Kollegen, nicht man selbst');
+  go(2); assert.equal(g.s.ad.phase, 'on', 'nach der Ankündigung');
+  g.act(sandbox.ME, 'emote', 1); assert.equal(g.s.ad.phase, 'count', 'alle bereit, Countdown');
+  go(5.1); assert.equal(g.s.ad, null, 'Werbepause vorbei');
+});
+test('Testraum: Ohne Zeitdruck bleibt die Werbepause offen, bis man selbst Daumen hoch zeigt', () => {
+  const { g, go } = testRoom('adbreak');
+  g.act(sandbox.ME, 'adbreak'); go(60);
+  assert.ok(g.s.ad && g.s.ad.phase === 'on', 'nichts läuft von allein ab');
+  assert.equal(g.s.ad.ready.includes(sandbox.ME), false);
 });
 
 // ---------- Vorlauf ----------

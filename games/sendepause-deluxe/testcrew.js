@@ -11,6 +11,8 @@ import { needs, SMOKE } from './cooking.js';
 import { atDesk, LADY } from './contest.js';
 import { presenter } from './standin.js';
 import { crew as outdoors, LADY as KRAWUTTKE, wanted } from './outside.js';
+import { overdue } from './overtime.js';
+import { EMOTES } from '../../core/gestures/emotes.js';
 
 export const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 export const PLAIN = ['intro', 'cooking', 'guest', 'finale'];
@@ -22,6 +24,9 @@ export const crew = (n, seed = 7, level = 'normal', events = true, rundown = eve
   g.start();
   return g;
 };
+// Wer nicht gebunden ist und den Knopf am Pult drücken darf. Gebunden sind Sessel, Pult, Kulisse und Tisch
+export const unbound = (g) => g.s.players.filter((q) => q.id !== onChair(g.s) && q.id !== onMark(g.s) && q.id !== presenter(g.s) && !atDesk(g.s, q.id));
+const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
 export const propOf = (id) => 'prop' + PROPS.findIndex((x) => x.id === id);
 export const priceOf = (g, right = true) => 'price' + g.s.stage.options.findIndex((o) => (o === g.s.stage.tags[g.s.stage.want]) === right);
 
@@ -96,9 +101,10 @@ const dish = (g, p, what) => {
   g.move(p.id, home);
 };
 export const simulate = (n, level, skill, runs = 40, plan = null) => {
-  let survived = 0, rating = 0, events = 0;
+  let survived = 0, rating = 0, events = 0, minutes = 0, breaks = 0;
   for (let seed = 1; seed <= runs; seed++) {
     const g = crew(n, seed * 97 + n, level, true, null, undefined, true, plan), z = rng(seed * 31 + n), jobs = new Map(), ids = new Set();
+    let since = null, thumbed = false; // Werbepause: seit wann sie läuft und ob alle schon Daumen hoch zeigen
     const finish = (job, ok) => {
       const m = job.m, p = g.s.players.find((q) => ![g.s.stage?.who].flat().includes(q.id) && q.id !== presenter(g.s)) ?? g.s.players[0];
       if (!m) {
@@ -134,12 +140,23 @@ export const simulate = (n, level, skill, runs = 40, plan = null) => {
     while (g.s.phase === 'running') {
       g.tick(100);
       if (g.s.phase !== 'running') break;
+      if (g.s.t >= 3_600_000) assert.fail(`Sendung läuft seit 60 Minuten (${n} Leute, ${level}, Lauf ${seed})`);
       g.s.mishaps.forEach((m) => ids.add(m.id));
+      // Werbepause: Ist eine Aufgabe länger als 25 s überzogen, ruft ein freier Spieler sie. Die Crew arbeitet weiter, nach 10 s zeigen alle Daumen hoch
+      if (!g.s.ad) { since = null; thumbed = false; const late = overdue(g.s); if (late.length && Math.max(...late.map((t) => -t.left)) > 25_000 && unbound(g)[0]) { g.act(unbound(g)[0].id, 'adbreak'); if (g.s.ad) { breaks += 1 / runs; since = g.s.t; } } }
+      else if (!thumbed && g.s.t - since >= 10_000) { thumbed = true; g.s.players.forEach((q) => g.act(q.id, 'emote', THUMBS)); }
       if (g.s.mishaps.some((m) => m.type === 'boss' && m.phase === 'on')) continue;
-      for (const q of g.s.players) if (q.z < 2 && q.id !== onChair(g.s) && q.id !== onMark(g.s) && q.id !== presenter(g.s) && !outdoors(g.s).includes(q.id) && !atDesk(g.s, q.id) && !g.s.mishaps.some((m) => m.holder === q.id)) g.move(q.id, { x: 5, z: 2.8, yaw: 0 }); // niemand bleibt im Bild stehen
+      for (const q of g.s.players) if (q.z < 2 && q.id !== onChair(g.s) && q.id !== onMark(g.s) && q.id !== presenter(g.s) && !outdoors(g.s).includes(q.id) && !atDesk(g.s, q.id) && !g.s.mishaps.some((m) => m.holder === q.id || m.holders?.includes(q.id))) g.move(q.id, { x: 5, z: 2.8, yaw: 0 }); // niemand bleibt im Bild stehen
+      // Wer den Superfan im Griff hat, führt ihn zur Tür und erneuert den Griff, wenn er allein ist
+      for (const m of g.s.mishaps) if (m.type === 'fan') for (const id of m.holders ?? []) {
+        const q = g.s.players.find((x) => x.id === id); if (!q) continue;
+        const dx = L.EXIT.x - q.x, dz = L.EXIT.z - q.z, d = Math.hypot(dx, dz) || 1, k = Math.min(d, 0.25) / d;
+        g.move(id, { x: q.x + dx * k, z: q.z + dz * k, yaw: 0 });
+        if (m.holders.length === 1 && m.grip < 1000) g.act(id, 'fan');
+      }
       for (const [key, j] of jobs) if ((j.left -= 100) <= 0) { jobs.delete(key); finish(j, z() < skill); if (g.s.phase !== 'running') break; }
       if (g.s.phase !== 'running') break;
-      const open = g.s.mishaps.filter((m) => m.phase === 'on' && DURATION[m.type]).map((m) => ({ key: m.id, m, need: m.type === 'blackout' && n > 1 ? 2 : 1 }));
+      const open = g.s.mishaps.filter((m) => m.phase === 'on' && DURATION[m.type] && !m.holders?.length).map((m) => ({ key: m.id, m, need: m.type === 'blackout' && n > 1 ? 2 : 1 }));
       if (g.s.stage?.phase === 'offer') open.push({ key: 'sell' + g.s.stage.n, need: n > 1 ? 2 : 1 });
       const gs = g.s.stage; if (gs?.kind === 'guest' && (gs.phase === 'call' || (gs.phase === 'show' && (gs.step === 'ask' || (gs.tower ?? gs.air)?.length < 4)))) { const act = gs.phase === 'call' ? 'call' : gs.act; open.push({ key: act + (gs.n ?? (gs.tower ?? gs.air)?.length ?? 0), act, need: act === 'call' ? 1 : 2 }); }
       if (gs?.phase === 'call' && gs.spot) open.push({ key: 'mark' });
@@ -166,7 +183,7 @@ export const simulate = (n, level, skill, runs = 40, plan = null) => {
       if (Math.abs(g.s.level) > 0.3) open.push({ key: 'level' });
       if (g.s.mood < 0.4) open.push({ key: 'mood' });
       if (g.s.cams.some((c, i) => (c.dirty || c.broken) && !g.s.mishaps.some((m) => m.cam === i))) open.push({ key: 'dirty' });
-      let busy = [...jobs.values()].reduce((sum, j) => sum + (j.need ?? 1), 0) + (onChair(g.s) || onMark(g.s) || presenter(g.s) ? 1 : 0) + g.s.players.filter((q) => atDesk(g.s, q.id)).length + outdoors(g.s).length;
+      let busy = [...jobs.values()].reduce((sum, j) => sum + (j.need ?? 1), 0) + (onChair(g.s) || onMark(g.s) || presenter(g.s) ? 1 : 0) + g.s.players.filter((q) => atDesk(g.s, q.id)).length + outdoors(g.s).length + g.s.mishaps.reduce((n, m) => n + (m.holders?.length ?? 0), 0);
       for (const j of open) {
         if (jobs.has(j.key) || busy + (j.need ?? 1) > n) continue;
         busy += j.need ?? 1;
@@ -176,9 +193,10 @@ export const simulate = (n, level, skill, runs = 40, plan = null) => {
     }
     events += ids.size / runs;
     rating += g.s.rating / runs;
+    minutes += g.s.t / 60_000 / runs;
     if (g.s.rating > 0) survived += 1 / runs;
   }
-  return { survived, rating, events };
+  return { survived, rating, events, minutes, breaks };
 };
 
 // Lange Sendungen: least ist der Anteil, der mindestens durchkommt. Allein auf „hard“ darf man scheitern

@@ -367,5 +367,18 @@
     "Den Fisch! Den Fisch!",
     "Die Krone! Die Krone!",
     "Ananas! Ananas!"
+  ],
+  "hostAd": [
+    "Wir unterbrechen für eine längere Werbepause. Bleiben Sie dran, wir müssen es ja auch.",
+    "Es folgt Werbung. Wie lange, weiß hier niemand."
+  ],
+  "hostAdBack": [
+    "Da sind wir wieder. Sie haben nichts verpasst, wir auch nicht.",
+    "Willkommen zurück! Es ist fast alles wieder an seinem Platz."
+  ],
+  "hostWait": [
+    "Es geht gleich weiter. Das sage ich seit einer Weile.",
+    "Wir haben Zeit. Sie hoffentlich auch.",
+    "Während wir warten: Ich habe heute neue Socken an."
   ]
 }
