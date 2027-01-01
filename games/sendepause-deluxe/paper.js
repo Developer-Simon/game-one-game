@@ -36,11 +36,14 @@ function chart(n) {
 }
 
 // Box neu füllen: Schlagzeile, Noten, Kurve, Höhepunkte, Bereiche, Preise, Quizmeister
-export function render(box, n) {
+// extra (die Erfahrung) steht gleich unter der Note: Das ist die Belohnung, die Einzelheiten kommen danach
+export function render(box, n, extra) {
   const level = LEVELS[n.level]?.name ?? n.level;
   box.replaceChildren(
     el('h2', { textContent: n.title }),
-    el('p', { className: 'grade' }, el('strong', {}, `Gesamtnote ${n.grade} (${level})`), el('span', {}, `Quote im Schnitt ${n.average} %`)),
+    el('div', { className: 'grade' }, el('strong', { className: 'stamp', textContent: n.grade }),
+      el('p', {}, el('b', { textContent: 'Gesamtnote' }), el('span', { textContent: `${level} · Quote im Schnitt ${n.average} %` }))),
+    ...(extra ? [extra] : []),
     chart(n),
     el('ol', { className: 'moments' }, ...n.moments.map((m) => el('li', {}, el('span', { className: 'label', textContent: m.label }), ` ${m.review}`))),
     el('div', { className: 'areas' }, ...n.areas.map((a) => el('div', { className: 'area' },

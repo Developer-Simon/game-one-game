@@ -36,25 +36,52 @@ export function createCareer({ storage, testing = false } = {}) {
   // Die gespeicherten Sendungen, die neueste zuletzt
   const history = () => [...load(storage).grades];
 
-  // Zeichnet den letzten Gewinn in box. Die Leiste läuft vom alten zum neuen Stand, einmal je Gewinn
+  // Zeichnet den letzten Gewinn in box, einmal je Gewinn: Die Punkte zählen hoch, die Leiste füllt sich.
+  // Beim Aufstieg läuft sie erst voll, dann steht das neue Level da und sie beginnt von vorn
   function renderXp(box) {
     if (!box) return;
     box.hidden = !last;
     if (!last || shown === last) return;
     shown = last;
-    const { points, before, after, unlocked } = last;
-    const doc = box.ownerDocument;
+    const { points, before, after, unlocked } = last, up = after.level > before.level;
+    const doc = box.ownerDocument, win = doc.defaultView;
+    const calm = !!win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !box.animate;
     const el = (tag, props = {}, ...children) => { const e = Object.assign(doc.createElement(tag), props); e.append(...children); return e; };
-    const fraction = (s) => s.into / s.need;
+    const count = el('strong', { className: 'points', textContent: `+${calm ? points : 0}` });
+    const level = el('b', { textContent: `Level ${calm ? after.level : before.level}` });
+    const rest = `noch ${after.need - after.into} bis Level ${after.level + 1}`;
+    const left = el('span', { textContent: calm || !up ? rest : '' });
     const bar = el('i');
-    bar.style.transform = `scaleX(${fraction(before)})`;
-    const level = after.level > before.level ? `Level ${before.level} → ${after.level}` : `Level ${after.level}`;
-    const news = unlocked.length ? [el('p', {}, `Neu: ${unlocked.map((k) => NAMES[k]).join(', ')}`)] : [];
+    const [from, to] = [before.into / before.need, after.into / after.need];
+    bar.style.transform = `scaleX(${to})`;
+    const chips = unlocked.length ? [el('p', { className: 'news' }, 'Neu freigeschaltet'), el('ul', { className: 'chips' }, ...unlocked.map((k, n) => {
+      const chip = el('li', { textContent: NAMES[k] });
+      chip.style.animationDelay = `${(up ? 1250 : 700) + n * 60}ms`;
+      return chip;
+    }))] : [];
     // Nach einem Levelaufstieg lohnt sich die Sicherung: der Spielstand liegt nur in diesem Browser
-    const backup = after.level > before.level ? [el('button', { type: 'button', onclick: () => saveBackup(doc, storage) }, 'Spielstand sichern')] : [];
-    box.replaceChildren(el('p', {}, el('strong', {}, `Erfahrung +${points}`)), el('p', {}, level), el('div', { className: 'bar' }, bar), ...news, ...backup);
-    bar.getBoundingClientRect(); // der Startwert muss stehen, bevor die Leiste läuft
-    bar.style.transform = `scaleX(${fraction(after)})`;
+    const backup = up ? [el('button', { type: 'button', className: 'backup', onclick: () => saveBackup(doc, storage) }, 'Spielstand sichern')] : [];
+    box.replaceChildren(el('p', { className: 'head' }, el('span', {}, 'Erfahrung'), count), el('p', { className: 'rank' }, level, left), el('div', { className: 'bar' }, bar), ...chips, ...backup);
+    if (calm) return;
+
+    // Erst wenn das Blatt da ist (delay), dann füllen. ease-out: Der Anfang antwortet sofort
+    const fill = (a, b, duration, delay) => bar.animate([{ transform: `scaleX(${a})` }, { transform: `scaleX(${b})` }], { duration, delay, easing: 'cubic-bezier(0.23, 1, 0.32, 1)', fill: 'both' });
+    if (!up) fill(from, to, 700, 350);
+    else {
+      fill(from, 1, 500, 350).finished.then(() => {
+        level.textContent = `Level ${after.level}`;
+        left.textContent = rest;
+        level.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+        fill(0, to, 600, 100);
+      }).catch(() => {}); // abgebrochen, weil das Blatt neu gebaut wurde
+    }
+    const start = win.performance.now() + 350;
+    const tick = (now) => {
+      const k = Math.min(1, Math.max(0, (now - start) / 700));
+      count.textContent = `+${Math.round(points * (1 - (1 - k) ** 3))}`;
+      if (k < 1) win.requestAnimationFrame(tick);
+    };
+    win.requestAnimationFrame(tick);
   }
 
   return { profile, record, renderXp, history };

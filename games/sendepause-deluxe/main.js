@@ -331,7 +331,7 @@ function renderSheets(mine) {
   renderPlan();
   const n = view.newspaper;
   if (n) {
-    if (JSON.stringify(n) !== shownPaper) { shownPaper = JSON.stringify(n); render($('review'), n); } // Gäste bekommen bei jeder Ansicht ein neues Objekt
+    if (JSON.stringify(n) !== shownPaper) { shownPaper = JSON.stringify(n); render($('review'), n, $('xp')); } // Gäste bekommen bei jeder Ansicht ein neues Objekt
     career.renderXp($('xp'));
     $('again').hidden = !isHost;
     $('toLobby').hidden = !isHost;
