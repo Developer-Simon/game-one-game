@@ -210,7 +210,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     },
     closeStage() {
       if (s.stage) STAGES[onStage].end(ctx);
-      Object.assign(s, before, { stage: null, seat: null, lady: null, line: null, news: [], master: null, mishaps: [], live: 1, level: 0, mood: 0.8, cams: cameras.freshCams(), field: cameras.freshField(), ops: [], curtain: curtain.freshCurtain(), doors: doors.freshDoors(), host: host.freshHost(), rundown: s.pre.rundown });
+      Object.assign(s, before, { stage: null, seat: null, lady: null, line: null, news: [], master: null, mishaps: [], moanAt: 0, lostFor: 0, live: 1, level: 0, mood: 0.8, cams: cameras.freshCams(), field: cameras.freshField(), ops: [], curtain: curtain.freshCurtain(), doors: doors.freshDoors(), host: host.freshHost(), rundown: s.pre.rundown });
       s.sets = change.place(s.rundown);
       s.players.forEach((p) => { p.item = null; });
       before = null; probeSeg = null; onStage = null;

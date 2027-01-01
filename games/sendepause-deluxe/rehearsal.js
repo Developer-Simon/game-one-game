@@ -28,7 +28,7 @@ function solved(s, probe) {
   if (st.kind === 'cooking') return st.log.some((ok, i) => ok && !(st.chef && st.recipe[i].startsWith('stir')));
   if (st.kind === 'shopping' || st.kind === 'weather') return st.n >= 1 && ['pause', 'done'].includes(st.phase);
   if (st.kind === 'contest') return st.phase === 'pause' && st.result !== null;
-  if (st.kind === 'outside') return st.log.length >= 1;
+  if (st.kind === 'outside') return st.log.some(Boolean);
   if (st.act === 'tower') return (st.tower?.length ?? 0) >= 1;
   if (st.act === 'juggle') return (st.air?.length ?? 0) >= 2;
   return st.phase === 'show' && st.step === 'pause';

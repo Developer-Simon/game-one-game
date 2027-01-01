@@ -126,7 +126,7 @@ test('Außenreporter: Mikro und Kamera, dann die richtige Person fragen', () => 
   until(g, () => probe(g)?.step === 'try');
   const p = g.s.players[0];
   report(g, p, 'gear', true);
-  leaves(g, () => report(g, p, 'ask', true));
+  leaves(g, () => { report(g, p, 'ask', true); report(g, p, 'turn', true); });
 });
 
 for (const act of Object.keys(ACTS)) test(`Gast ${act}: Aufruf, Sessel, Auftritt bis zum Schluss`, () => {
@@ -135,4 +135,17 @@ for (const act of Object.keys(ACTS)) test(`Gast ${act}: Aufruf, Sessel, Auftritt
   assert.equal(probe(g).act, act);
   const p = g.s.players.find((q) => q.id !== g.s.stage.who);
   leaves(g, () => { perform(g, p, 'call'); perform(g, p, act); });
+});
+
+test('Probe Straße: ein Interview mit falschem Mikro beendet sie nicht, erst ein richtiges', () => {
+  const g = start('outside');
+  const p = g.s.players[0];
+  until(g, () => { if (probe(g)?.step === 'try' && g.s.stage?.phase === 'call') report(g, p, 'gear', true); return probe(g)?.step === 'try' && g.s.stage?.phase === 'find'; });
+  const st = g.s.stage; // bleibt nach dem Schließen lesbar
+  report(g, p, 'ask', true); // die richtige Person, aber niemand dreht das Mikro: die Antwort kommt vom Falschen
+  until(g, () => st.log.length > 0 || probe(g).step !== 'try', 120_000);
+  assert.deepEqual(st.log, [false]);
+  assert.equal(probe(g).step, 'try');
+  for (let t = 0; t < 120_000 && probe(g).step === 'try'; t += 100) { report(g, p, 'ask', true); report(g, p, 'turn', true); g.tick(100); }
+  assert.equal(probe(g).step, 'dark');
 });
