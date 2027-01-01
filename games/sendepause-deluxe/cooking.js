@@ -3,6 +3,7 @@ import { COOK, distance } from './layout.js';
 import { PROPS } from './mishaps.js';
 import * as actor from './actor.js';
 import { hurt } from './standin.js';
+import { FAR_OFF } from './rundown.js';
 
 export const TASTE = 6500, SMOKE = 3000, HOT = 7000, FEED = 3;
 const PAUSE = 900, ARRIVE = 5500, ALONE = 3500; // so lange läuft der fremde Koch herein und rührt er
@@ -12,7 +13,6 @@ const isProp = (item) => PROPS.some((x) => x.id === item);
 const nameOf = (what) => PROPS.find((x) => x.id === what)?.name ?? STIRS[what.at(-1)];
 const burning = (s) => s.mishaps.some((m) => m.type === 'fire');
 const working = (st) => ['step', 'pause'].includes(st.phase);
-const LATE = 20_000;
 export const needs = (st) => st.recipe[st.log.length];
 
 export function start(ctx) {
@@ -28,7 +28,7 @@ export function start(ctx) {
 function hire(ctx) {
   const { s } = ctx, st = s.stage;
   s.players.forEach((p) => { if (isProp(p.item)) p.item = null; });
-  Object.assign(st, { chef: { from: s.t, until: st.until }, phase: 'wait', left: ARRIVE, total: ARRIVE, hostStays: true });
+  Object.assign(st, { chef: { from: s.t, until: FAR_OFF }, phase: 'wait', left: ARRIVE, total: ARRIVE, hostStays: true });
   ctx.speak('hostChef', Math.floor(ctx.random() * 2));
 }
 function step({ s }) {
@@ -44,7 +44,6 @@ export function tick(ctx, dt, frozen) {
   // Nach dem letzten Schritt braucht es keinen Ersatz mehr
   if (st.phase !== 'taste' && actor.tick(ctx, dt, frozen, () => (needs(st) ? hire(ctx) : taste(st)))) return;
   if (frozen) return;
-  if (working(st) && s.t >= st.until - TASTE) taste(st);
   if (st.phase !== 'taste' && burning(s)) return; // erst löschen
   st.left -= dt;
   if (st.phase === 'taste') {
@@ -61,10 +60,10 @@ export function tick(ctx, dt, frozen) {
   ctx.say(`Zu spät. Das Rezept wollte: ${nameOf(needs(st))}.`, false, 'cook');
   next(st, false);
 }
-// Der Topf wird immer wieder zu heiß, aber nicht mehr kurz vor Schluss: Ein Feuer soll nicht in den Umbau brennen
+// Der Topf wird immer wieder zu heiß, aber nicht mehr, sobald der letzte Schritt offen ist: Ein Feuer soll nicht in den Umbau brennen
 function simmer(ctx, dt) {
   const st = ctx.s.stage;
-  if (!st.hot && ((st.calm -= dt) > 0 || st.until - ctx.s.t < LATE)) return;
+  if (!st.hot && ((st.calm -= dt) > 0 || st.log.length >= st.recipe.length - 1)) return;
   st.hot += dt;
   if (st.hot < HOT) return;
   relax(ctx);

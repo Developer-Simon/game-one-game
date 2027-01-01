@@ -11,7 +11,6 @@ export const NAMES = { kitchen: 'die Küche', stand: 'der Verkaufsstand', weathe
 const WHOM = { kitchen: 'die Küche', stand: 'den Verkaufsstand', weather: 'die Wetterwand', desk: 'das Quizpult' };
 
 const slots = (rundown) => rundown.filter((g) => RUBRICS[g.id].slot);
-const segOf = (s) => s.rundown.find((g) => g.n === s.change.n);
 // Zu Beginn steht die Kulisse der ersten wechselnden Rubrik auf der Bühne, alles andere im Lager
 export function place(rundown) {
   const first = RUBRICS[slots(rundown)[0]?.id]?.set;
@@ -22,14 +21,8 @@ export const heldBy = (s, id) => s.sets?.find((k) => k.holders.some((h) => h.id 
 const goalOf = (c, id) => (id === c.next ? SET_SPOT : DEPOT[id]);
 const ready = ({ sets, change: c }) => sets.every((k) => k.at === (k.id === c.next ? 'stage' : 'depot'));
 
-// Der Rest der Sendung rückt vor, wenn der Umbau früher fertig ist
-export function cut(s) {
-  const seg = segOf(s), end = Math.max(s.t, seg.from), gain = seg.until - end;
-  if (gain <= 0) return;
-  s.rundown = s.rundown.map((g) => (g.n === seg.n ? { ...g, until: end } : g.from >= seg.until ? { ...g, from: g.from - gain, until: g.until - gain } : g));
-}
 function start({ s }, a, b, seg) {
-  s.change = { n: seg.n, phase: 'on', old: RUBRICS[a.id].set ?? null, next: RUBRICS[b.id].set ?? null, from: s.t, total: seg.until - a.until, quick: (seg.until - a.until) * 2 / 3, seen: false };
+  s.change = { n: seg.n, phase: 'on', old: RUBRICS[a.id].set ?? null, next: RUBRICS[b.id].set ?? null, total: seg.until - a.until, left: seg.until - a.until, quick: (seg.until - a.until) * 2 / 3, seen: false };
 }
 function roll(s, k, dt) {
   const at = (h) => { const p = s.players.find((q) => q.id === h.id); return p && { x: p.x + h.dx, z: p.z + h.dz }; };
@@ -56,20 +49,17 @@ export function tick(ctx, dt, frozen) {
     if (!before || !after || s.t < before.until) return;
     start(ctx, before, after, seg);
   }
-  const c = s.change, seg = segOf(s);
-  if (frozen) { // solange der Chef schaut, läuft die Zeit für den Umbau nicht
-    c.from += dt;
-    s.rundown = s.rundown.map((g) => (g.n === seg.n ? { ...g, until: g.until + dt } : g.from >= seg.until ? { ...g, from: g.from + dt, until: g.until + dt } : g));
-    return;
-  }
+  const c = s.change;
+  if (frozen) return; // solange der Chef schaut, läuft die Zeit für den Umbau nicht
+  c.left -= dt;
   for (const k of s.sets) roll(s, k, dt);
   const seen = !c.seen && !offAir(s.stage) && s.players.find((p) => heldBy(s, p.id) && !p.low && inShot(s, p));
   if (seen) { c.seen = true; ctx.score(-3); ctx.say('schiebt eine Kulisse durchs Bild. Zu Hause fragen sie sich, ob das Kunst ist.', false, 'silly', seen.name); }
   if (ready(s)) {
-    const fast = s.t - c.from <= c.quick;
+    const fast = c.total - c.left <= c.quick;
     if (fast) ctx.score(5);
     ctx.say(fast ? 'Umgebaut in Rekordzeit. Nur eine Schraube ist übrig.' : 'Umgebaut. Der Moderator hatte noch einen Witz, zum Glück.', true, 'change');
-  } else if (s.t >= seg.until) {
+  } else if (c.left <= 0) {
     ctx.score(-8);
     ctx.fail('Ein Teil der Sendung bestand aus Leuten, die Möbel suchen.');
     ctx.say('Der Umbau dauert zu lange. Die Praktikanten vom Nachmittag haben geholfen.', false, 'change');
@@ -77,7 +67,6 @@ export function tick(ctx, dt, frozen) {
     s.curtain.open = false;
   } else return;
   c.phase = 'done';
-  if (!s.standin) cut(s); // sonst wartet die Sendung, bis der Moderator zurück ist
 }
 // grab packt an, letgo lässt los
 export function act({ s }, p, name, value) {
@@ -97,7 +86,7 @@ export function act({ s }, p, name, value) {
 export function card(v, id, here) {
   const c = v.change;
   if (c?.phase !== 'on') return null;
-  const mine = heldBy(v, id), left = Math.max(0, 1 - (v.t - c.from) / c.total), wrong = (k) => k && v.sets.some((q) => q.id === k && q.at !== (k === c.next ? 'stage' : 'depot'));
+  const mine = heldBy(v, id), left = Math.max(0, c.left / c.total), wrong = (k) => k && v.sets.some((q) => q.id === k && q.at !== (k === c.next ? 'stage' : 'depot'));
   const out = wrong(c.old), into = wrong(c.next), make = (text) => ({ key: 'change', bar: left, text });
   if (mine && !v.curtain.open) return make('Der Vorhang ist zu! Lass los und zieh am Seil neben dem Tor.');
   if (mine) return make(mine.id === c.next ? `Schieb ${WHOM[mine.id]} auf die Markierung rechts neben dem Tisch!` : `Schieb ${WHOM[mine.id]} durchs Tor auf den Platz im Lager!`);

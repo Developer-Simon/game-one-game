@@ -802,6 +802,7 @@ test('Umbau: Loslassen, Weglaufen, Verlassen, Feuer', () => {
 test('Umbau: zu langsam kostet und räumt sich von selbst auf, im Einspieler läuft die Zeit schon', () => {
   const { g, c, set } = rebuild(); g.s.level = 0;
   while (c.phase === 'on') { g.s.rating = 50; g.tick(50); }
+  g.tick(50);
   assert.ok(g.s.rating < 43 && !g.s.news[0].good && set('stand').at === 'stage' && set('kitchen').at === 'depot');
   assert.equal(g.s.stage.kind, 'shopping');
   const d = rebuild(3, ['cooking', 'clip', 'change', 'guest', 'finale']);
@@ -1046,7 +1047,7 @@ test('Kochen: geht der Koch nach dem letzten Schritt oder beim Probieren, wird e
 });
 
 test('Kochen: kurz vor Schluss der Rubrik wird der Topf nicht mehr heiß', () => {
-  const { g, st, go } = kitchen(); g.s.t = st.until - 19_000; st.calm = 10; go(1000); assert.equal(st.hot, 0);
+  const { g, st, go } = kitchen(); st.log = st.recipe.slice(1).map(() => true); st.calm = 10; go(1000); assert.equal(st.hot, 0);
 });
 
 test('Koch, Verkäufer, Wetterfrosch: wer nicht kommt oder geht, wird ersetzt', () => {
@@ -1145,9 +1146,9 @@ test('Einspringen: Die Rubrik dauert länger, er ist vor der nächsten zurück, 
   run(g, 20);
   const until = g.s.rundown[0].until;
   leaves(g);
-  assert.ok(g.s.rundown[0].until > until + 20_000 && g.s.rundown[1].from === g.s.rundown[0].until);
   run(g, 10.2 + 14 + 6);
   assert.equal(g.s.standin, null);
+  assert.ok(g.s.rundown[0].until > until + 15_000 && g.s.rundown[1].from === g.s.rundown[0].until);
   assert.equal(segmentAt(g.s.rundown, g.s.t).id, 'intro');
 });
 test('Einspringen: wartet auf Begrüßung, Umbau oder Finale und auf einen freien Moderator', () => {

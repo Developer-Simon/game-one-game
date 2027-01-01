@@ -3,12 +3,12 @@ import { distance } from './layout.js';
 import { PROPS } from './mishaps.js';
 import { back, isProp, nameOf, take } from './carry.js';
 
-const HOLD = 4000;
+const HOLD = 4000, SHOW = 45_000; // so lang dauert der Auftritt
 
 export function start(ctx) {
   const { s, shuffle, random } = ctx, st = s.stage;
-  if (s.difficulty === 'hard') st.until = s.t + (st.until - s.t) * 0.85;
-  Object.assign(st, { order: shuffle(PROPS.map((x) => x.id)), tower: [], lean: 0, hold: 0, dropAt: 0, left: st.until - s.t, total: st.until - s.t, speaker: 'host' });
+  const time = s.difficulty === 'hard' ? SHOW * 0.85 : SHOW;
+  Object.assign(st, { order: shuffle(PROPS.map((x) => x.id)), tower: [], lean: 0, hold: 0, dropAt: 0, left: time, total: time, speaker: 'host' });
   ctx.speak('hostTower', Math.floor(random() * 3));
 }
 export function tick(ctx, dt) {
@@ -16,6 +16,7 @@ export function tick(ctx, dt) {
   st.left -= dt;
   st.speaker = st.total - st.left > 4000 ? 'guest' : 'host';
   st.hold = st.tower.length === st.order.length ? st.hold + dt : 0;
+  if (st.left <= 0) { end(ctx); st.over = true; return; }
   if (st.hold < HOLD) return;
   ctx.score(7);
   ctx.credit(st.who);

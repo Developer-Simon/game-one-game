@@ -3,11 +3,10 @@ import { distance, HOST, roomOf } from './layout.js';
 import { release } from './cameras.js';
 import { segmentAt, showTime } from './rundown.js';
 import { offAir } from './clip.js';
-import { cut } from './change.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 
 export const CALL = 10_000, CUE = 4000, HINT = 2000, CUES = 5, LADY = 14_000, HANGS = 10_000;
-const GAP = 900, NEED = 41_000, CLOSING = 16_000, WALK = 6000, REACH = 2.6, GREETING = 6000;
+const GAP = 900, WALK = 6000, REACH = 2.6, GREETING = 6000;
 // Pannen, die den Moderator am Tisch brauchen
 export const WITH_HOST = ['sneeze', 'curse', 'prop', 'fan', 'boss', 'applause'];
 const MOMENTS = ['intro', 'change', 'finale'];
@@ -30,13 +29,6 @@ function fits(s) {
   return MOMENTS.includes(seg.id) && s.t > GREETING && s.host.at === 'desk' && !s.host.moving && !s.spot && !offAir(s.stage)
     && !(s.lady && s.t < s.lady.until + WALK) && !s.mishaps.some((m) => WITH_HOST.includes(m.type));
 }
-// Die Rubrik dauert so lange, dass er vor ihrem Ende wieder am Tisch steht
-function stretch(s) {
-  const seg = segmentAt(s.rundown, s.t), more = s.t + NEED + (seg.id === 'finale' ? CLOSING : 0) - seg.until;
-  if (more <= 0) return;
-  s.rundown = s.rundown.map((g) => (g.n === seg.n ? { ...g, until: g.until + more } : g.n > seg.n ? { ...g, from: g.from + more, until: g.until + more } : g));
-  if (s.change?.phase === 'on') s.change.total += more;
-}
 const enter = (st, phase, left) => Object.assign(st, { phase, left, total: left });
 function cue(ctx) {
   const st = ctx.s.standin, last = st.emote;
@@ -58,7 +50,6 @@ export function tick(ctx, dt) {
   if (!st) {
     if (!s.leaving || s.t < s.leaving.at || !room(s) || !fits(s)) return;
     const { why } = s.leaving;
-    stretch(s);
     s.leaving = null;
     s.outs++;
     s.standin = { who: null, why, n: 0, log: [], texts: ctx.shuffle(TEXTS.map((_, i) => i)).slice(0, CUES), emote: null, gap: 0 };
@@ -71,7 +62,6 @@ export function tick(ctx, dt) {
     if (s.host.at !== 'desk' || s.host.moving) return;
     ctx.speak('hostBack', st.grade * 2 + Math.floor(ctx.random() * 2));
     s.standin = null;
-    if (s.change?.phase === 'done' && segmentAt(s.rundown, s.t).id === 'change') cut(s); // der Umbau ist längst fertig
     return;
   }
   if (st.phase === 'play' && !s.players.some((p) => p.id === st.who)) return comeBack(ctx);

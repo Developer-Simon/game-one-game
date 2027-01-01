@@ -279,7 +279,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         if (s.mishaps.includes(m) && m.left <= 0) (timeout[m.type] ?? ((x) => resolve(x, false)))(m);
       }
       if (events && !find('boss')) { // wartet, bis der Chef weg ist
-        if (!applauded && s.t >= applauseAt) { applauded = true; spawn('applause'); }
+        if (!applauded && s.t >= applauseAt && segment().id === 'finale') { applauded = true; spawn('applause'); }
         if (s.t >= nextAt && s.t < applauseAt - 6000) {
           const type = s.mishaps.length < tune.atOnce ? nextType() : null;
           if (type) { spawn(type); lastType = type; }

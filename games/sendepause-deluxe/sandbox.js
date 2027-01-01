@@ -1,7 +1,7 @@
 // Testraum (?sandbox): allein jede Szene ausprobieren, auf Wunsch ohne Zeitdruck. Läuft nur beim Host, an den Regeln ändert er nichts.
 import * as L from './layout.js';
 import { MISHAPS } from './mishaps.js';
-import { buildRundown, RUBRICS } from './rundown.js';
+import { buildRundown, moveEnd, RUBRICS } from './rundown.js';
 import { ACT_NAMES } from './guest.js';
 import { place } from './change.js';
 import { FIELD } from './cameras.js';
@@ -49,7 +49,6 @@ export function launch(game, scene) {
   return scene?.at ? SPOTS[scene.at] : null;
 }
 
-const moveEnd = (s, seg, by) => { s.rundown = s.rundown.map((g) => (g.n === seg.n ? { ...g, until: g.until + by } : g.n > seg.n ? { ...g, from: g.from + by, until: g.until + by } : g)); };
 const wait = (x, dt) => { if (x && x.left < x.total * HOLD) x.left = Math.min(x.total * HOLD, x.left + dt) + 0.01; };
 
 // Vor jedem Takt: gibt zurück, was der Takt gleich abzieht. So läuft nichts ab, worauf jemand reagieren soll
@@ -58,11 +57,10 @@ export function hold(s, dt) {
   s.rating = Math.max(s.rating, 30); // im Testraum wird nichts abgesetzt
   if (!seg || s.pre) return;
   const over = st && ['done', 'back'].includes(st.phase);
-  if (over && seg.until - s.t > 4000) moveEnd(s, seg, s.t + 4000 - seg.until); // gleich kommt dieselbe Szene noch einmal
+  if (over && seg.until - s.t > 4000) moveEnd(s, seg.n, s.t + 4000 - seg.until); // gleich kommt dieselbe Szene noch einmal
   if (!over) {
-    moveEnd(s, seg, dt);
-    if (s.change?.phase === 'on') s.change.total += dt;
-    if (st?.until) st.until += dt;
+    moveEnd(s, seg.n, dt);
+    if (s.change?.phase === 'on') s.change.left += dt;
     const cooks = st?.kind === 'cooking' && (st.alone || st.phase === 'wait'); // der fremde Koch arbeitet selbst
     if (st && WAITS.includes(st.phase) && (st.step ?? 'ask') === 'ask' && !cooks) wait(st, dt);
     if (st?.distract > s.t) st.distract += dt;

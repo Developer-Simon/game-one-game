@@ -43,7 +43,6 @@ export function tick(ctx, dt, frozen) {
     Object.assign(st, { phase: 'sub', who: null });
     return;
   }
-  if (s.t >= st.until) { ACTS[st.act].end(ctx); return finish(ctx); }
   ACTS[st.act].tick(ctx, dt);
   if (st.over) finish(ctx);
 }

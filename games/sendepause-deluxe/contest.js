@@ -3,6 +3,7 @@ import { DESKS, distance } from './layout.js';
 import { cast, rotate } from './cast.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { inShot } from './spot.js';
+import { FAR_OFF } from './rundown.js';
 
 // Dieselbe Reihenfolge wie hostContest in speech/lines.json
 export const QUESTIONS = [
@@ -33,7 +34,7 @@ export function start(ctx, seg) {
   const { s, shuffle } = ctx, n = s.players.length, list = cast(ctx, n >= 4 ? 2 : 1);
   const few = n <= 4 || s.difficulty === 'easy';
   const who = [list[0]?.id ?? null, list[1]?.id ?? LADY];
-  s.lady = who[1] === LADY ? { from: s.t, until: seg.until, desk: 1 } : null;
+  s.lady = who[1] === LADY ? { from: s.t, until: FAR_OFF, desk: 1 } : null;
   s.stage = {
     kind: 'contest', phase: 'call', who, ready: who.map((id) => id === LADY), until: seg.until, points: [0, 0], left: CALL, total: CALL,
     n: 0, count: few ? 2 : 3, time: Math.round((few ? 21_000 : 14_000) * (s.difficulty === 'hard' ? 0.85 : 1)), order: rotate(shuffle, QUESTIONS.map((_, i) => i), s.asked),
@@ -46,7 +47,7 @@ function replace({ s }, k) {
   st.who = st.who.map((w, i) => (i !== k ? w : free ? LADY : null));
   st.ready = st.ready.map((r, i) => (i === k ? free : r));
   st.points = st.points.map((n, i) => (i === k ? 0 : n)); // sie fängt bei null an
-  if (free) s.lady = { from: s.t, until: st.until, desk: k };
+  if (free) s.lady = { from: s.t, until: FAR_OFF, desk: k };
 }
 function sign(ctx) { const st = ctx.s.stage; st.sign = ctx.pick(EMOTES.map((_, i) => i).filter((i) => i !== st.sign)); st.shows = []; }
 function ask(ctx) {
