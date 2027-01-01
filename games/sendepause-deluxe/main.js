@@ -33,6 +33,7 @@ import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
 import * as adbreak from './adbreak.js';
+import { render } from './paper.js';
 import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
 import { lateText, overdue, tasks } from './overtime.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
@@ -283,6 +284,8 @@ function showSheets() {
   $('hud').hidden = phase !== 'running' || which === 'pause';
 }
 
+let shownPaper = null; // das Kreisblatt wird je neuem Ergebnis einmal gebaut
+
 function renderSheets(mine) {
   $('crew').replaceChildren(...view.players.map((p) => {
     const dot = el('i');
@@ -308,10 +311,7 @@ function renderSheets(mine) {
   renderPlan();
   const n = view.newspaper;
   if (n) {
-    $('headline').textContent = n.title;
-    $('finalRating').textContent = `Einschaltquote zum Schluss: ${n.rating} %`;
-    $('moments').replaceChildren(...n.moments.map((m) => el('p', {}, m)));
-    $('praise').textContent = [n.master, n.praise].filter(Boolean).join(' ');
+    if (n !== shownPaper) { shownPaper = n; render($('review'), n); }
     $('again').hidden = !isHost;
     $('wait').hidden = isHost;
   }

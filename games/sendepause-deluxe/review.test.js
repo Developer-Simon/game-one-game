@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { grade, review } from './review.js';
 import { awards } from './awards.js';
+import { path } from './paper.js';
 
 // Ein Protokoll von Hand: solved/open Aufgaben, Pannen, Luft in Anteilen, Verspätung in ms
 const log = (o = {}) => {
@@ -124,4 +125,10 @@ test('Preise: Schnellster Finger ab drei Schnitten, der schnellere gewinnt', () 
 
 test('Preise: die Auswertung füllt awards', () => {
   assert.equal(review({ ...log(), people: people(['a']) }, opts).awards.length, 1);
+});
+
+test('Kurve: leer gibt leeren Pfad, ein Punkt eine flache Linie, sonst von 0 bis 100 %', () => {
+  assert.equal(path([], 600, 160), '');
+  assert.equal(path([50], 600, 160), 'M0 80L600 80');
+  assert.equal(path([0, 100], 600, 160), 'M0 160L600 0');
 });

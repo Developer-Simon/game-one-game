@@ -5,7 +5,21 @@
 .paper { background: #f6f0df; color: #1d1a14; font-family: Georgia, "Times New Roman", serif; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); border-radius: .5rem; width: min(36rem, 100%); }
 .paper h2 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.05; }
 .sheet.paper p { color: #3a352a; }
-.paper #moments p + p { margin-top: .6rem; }
+#over { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+#review > * + * { margin-top: 1rem; }
+#review .grade { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem 1rem; font-family: system-ui, sans-serif; }
+#review .grade strong { font-size: 1.25rem; }
+#review .chart { display: block; width: 100%; height: auto; }
+#review .chart text { pointer-events: none; }
+#review ol { padding-left: 1.4rem; }
+#review ol li + li, #review .area + .area, #review .awards li + li { margin-top: .5rem; }
+#review .moments .label, #review .area .label, #review .awards strong { font-family: system-ui, sans-serif; font-size: .8125rem; }
+#review .areas { display: grid; grid-template-columns: 1fr; gap: .4rem; }
+#review .area { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
+#review .area p { grid-column: 1 / -1; font-size: .875rem; }
+#review .area strong { font-size: 1.125rem; }
+#review .awards { list-style: none; padding: 0; }
+#review .master { font-style: italic; }
 .paper button { font-family: system-ui, sans-serif; }
 
 /* ---------- Anzeige während der Sendung ---------- */
