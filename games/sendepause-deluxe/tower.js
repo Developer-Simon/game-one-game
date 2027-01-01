@@ -43,7 +43,7 @@ export function act(ctx, p, name, i, value) {
   if (name === 'drop' && star && st.tower.length && s.t >= st.dropAt) {
     st.tower.pop();
     Object.assign(st, { lean: 0, dropAt: s.t + 1000 });
-    ctx.score(-3);
+    ctx.slip(); ctx.score(-3);
     ctx.say('Der Turm kippt! Das oberste Stück liegt wieder im Regal.', false, 'silly');
   }
   return true;

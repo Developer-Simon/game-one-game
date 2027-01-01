@@ -70,7 +70,7 @@ export function act(ctx, p, name, i, value) {
       ctx.credit(p.id); ctx.credit(holder.id);
       say(`„${st.right}“. Genau so steht es im Steckbrief!`, true, 'show');
       rest(ctx);
-    } else { score(-3); holder.item = null; say('liest das falsche Schild vor. Der Moderator nickt trotzdem.', false, 'silly', p.name); }
+    } else { ctx.slip(); score(-3); holder.item = null; say('liest das falsche Schild vor. Der Moderator nickt trotzdem.', false, 'silly', p.name); }
     return true;
   }
   return false;

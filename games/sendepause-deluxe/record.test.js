@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crew, priceOf } from './testcrew.js';
+import { crew, priceOf, rng } from './testcrew.js';
+import { createGame } from './rules.js';
 import { PROPS } from './mishaps.js';
+import { DESKS, HOST } from './layout.js';
+import { LADY } from './contest.js';
+import { hurt } from './standin.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 
 const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
@@ -64,4 +68,47 @@ test('Protokoll: Luft und Quote', () => {
 test('Protokoll: die Ansicht enthält kein Protokoll', () => {
   const v = crew(3).view();
   for (const k of ['record', 'tasks', 'samples']) assert.ok(!(k in v), k);
+});
+
+const quiz = (n) => { const g = crew(n, 7, 'normal', false, ['quiz', 'finale']); g.tick(50); g.s.rating = 50; return g; };
+const seated = (g) => g.s.stage.who.forEach((id, k) => { if (id !== LADY) { g.move(id, { ...DESKS[k], yaw: Math.PI }); g.act(id, 'desk'); } });
+
+test('Protokoll: Quiz, beide Kandidaten falsch: verpasst, zwei Fehler', () => {
+  const g = quiz(4); seated(g); go(g, 100);
+  const st = g.s.stage;
+  st.who.forEach((id) => g.act(id, 'answer' + (st.right + 1) % 3));
+  go(g, 100);
+  const [t] = g.record().tasks.filter((x) => x.name.startsWith('Frage'));
+  assert.deepEqual([t.area, t.segment, t.outcome, t.slips], ['stage', 'quiz', 'missed', 2]);
+});
+
+test('Protokoll: Frau Krawuttkes falsche Antwort ist kein Fehler', () => {
+  const g = quiz(1); seated(g); go(g, 100);
+  const st = g.s.stage;
+  g.act(st.who[0], 'answer' + (st.right + 1) % 3);
+  go(g, 4000);
+  assert.equal(st.result, null, 'auch sie antwortet falsch');
+  const [t] = g.record().tasks.filter((x) => x.name.startsWith('Frage'));
+  assert.deepEqual([t.outcome, t.slips], ['missed', 1]);
+});
+
+// Einspringen wie in rules.test.js: ohne Vorlauf, der Moderator geht wegen eines Brands
+const standin = () => {
+  const g = createGame(rng(5), { events: false, rundown: ['intro', 'cooking', 'finale'], act: null, spots: false, acting: false, standins: true });
+  g.join('p0', 'P0'); g.start(); g.s.leaving = null;
+  g.s.players.forEach((p) => g.move(p.id, { x: 5, z: 2.8, yaw: 0 }));
+  go(g, 7000);
+  hurt(g.s, 'fire'); go(g, 100);
+  go(g, 2000); g.move('p0', { ...HOST, z: -5.6, yaw: 0 }); g.act('p0', 'table');
+  return g;
+};
+
+test('Protokoll: falsche Ersatz-Geste ist verpasst, die richtige gelöst', () => {
+  const g = standin();
+  g.act('p0', 'emote', (g.s.standin.emote + 1) % 6); go(g, 100);
+  go(g, 1000);
+  g.act('p0', 'emote', g.s.standin.emote); go(g, 100);
+  const [wrong, right] = g.record().tasks.filter((t) => t.area === 'standin');
+  assert.deepEqual([wrong.outcome, right.outcome], ['missed', 'solved']);
+  assert.deepEqual(right.by, ['p0']);
 });

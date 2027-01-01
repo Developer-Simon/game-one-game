@@ -39,13 +39,13 @@ export function rescue(ctx) {
   } else enter(s, 'back');
   return { who: 'host', x: HOST.x, z: HOST.z, text: 'Verzeihung.' };
 }
-export function act({ s, score, say, credit }, p, name) {
+export function act({ s, score, say, credit, slip }, p, name) {
   if (name !== 'film') return false;
   const st = s.stage;
   if (st.phase === 'wait') { enter(s, 'run', RUN); return true; }
   if (st.phase === 'back') return true;
   if (st.phase === 'over' || (st.phase === 'run' && st.left <= EARLY)) { score(7); credit(p.id); say('Punktgenau zurück im Studio. Das merkt sich keiner, aber es war schön.', true, 'clip'); }
-  else if (st.phase === 'run') { score(-3); say('schneidet die Pointe ab. Sie war ohnehin schwach.', false, 'silly', p.name); }
+  else if (st.phase === 'run') { slip(); score(-3); say('schneidet die Pointe ab. Sie war ohnehin schwach.', false, 'silly', p.name); }
   enter(s, 'back');
   return true;
 }

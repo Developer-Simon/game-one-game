@@ -47,7 +47,7 @@ export function act(ctx, p, name, i) {
   if (name === 'drop' && star && st.air.length > 1 && s.t >= st.dropAt) {
     fly(s, 'drop', st.air.pop(), p);
     st.dropAt = s.t + 1000;
-    ctx.score(-2);
+    ctx.slip(); ctx.score(-2);
     ctx.say('Eine ist runtergefallen und liegt wieder im Regal.', false, 'silly');
     wish(ctx);
   }

@@ -89,7 +89,7 @@ export function emoted(ctx, p, i) {
   if (presenter(ctx.s) !== p.id || st.gap > 0) return;
   const ok = i === st.emote;
   ctx.score(ok ? 3 : -2);
-  if (ok) ctx.credit(p.id);
+  if (ok) ctx.credit(p.id); else { ctx.slip(); ctx.missed(); }
   ctx.say(ok ? 'trifft die Geste. Das wirkt fast wie gelernt.' : 'macht etwas ganz anderes. Zu Hause nicken sie trotzdem.', ok, ok ? 'standin' : 'silly', p.name);
   done(st, ok);
 }

@@ -77,7 +77,7 @@ function add(ctx, p, what) {
   const st = ctx.s.stage;
   if (st.phase !== 'step' || st.alone) return;
   if (what === needs(st)) { ctx.score(4); ctx.credit(p.id); ctx.say(`${nameOf(what)}: steht genau so im Rezept.`, true, 'cook'); return next(st, true); }
-  ctx.score(-3);
+  ctx.slip(); ctx.score(-3);
   ctx.say(isProp(what) ? `wirft ${nameOf(what)} in den Topf. Das stand auf einer anderen Seite.` : 'rührt in die falsche Richtung. Die Suppe wird rückwärts.', false, 'silly', p.name);
 }
 function verdict(ctx) {
