@@ -436,7 +436,7 @@ function renderHud() {
   }
   if (st?.kind === 'clip' && st.phase !== 'back') {
     const control = here === 'control';
-    cards.push({ key: `clip${st.phase}`, bar: st.phase === 'black' ? undefined : bar, kind: st.phase === 'black' ? 'freeze' : '', text: {
+    cards.push({ key: `clip${st.phase}`, bar, clock: 'stage', kind: st.phase === 'black' ? 'freeze' : '', text: {
       wait: control ? 'Film ab! Drück den gelben Knopf links am Pult.' : 'Gleich kommt ein Einspieler. Die Regie muss den Film starten!',
       run: control ? 'Der Film läuft. Schalte zurück ins Studio, sobald er endet!' : 'Ihr seid nicht auf Sendung. Schnell aufräumen!',
       over: control ? 'Jetzt zurück ins Studio! Gelber Knopf!' : 'Der Film ist aus. Die Regie muss zurückschalten!',
@@ -761,8 +761,8 @@ function frame(now) {
     watchSpeed(dt);
     const ahead = now - receivedAt;
     const rest = Math.max(0, (view.pre ? view.pre.left : showTime(view.rundown) - view.t) - ahead), s = Math.ceil(rest / 1000);
-    // Genau nur vor der Sendung, im Countdown der Werbepause und im Finale, sonst grob in Minuten
-    const exact = view.pre || view.ad?.phase === 'count' || segmentAt(view.rundown, view.t).id === 'finale';
+    // Genau nur im Vorlauf samt Countdown und im Finale, sonst grob in Minuten
+    const exact = view.pre || segmentAt(view.rundown, view.t).id === 'finale';
     $('clock').textContent = exact ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `ca. ${Math.max(1, Math.round(rest / 60_000))} min`;
 
     // Laufen: Geschwindigkeit federt weich auf den Zielwert
