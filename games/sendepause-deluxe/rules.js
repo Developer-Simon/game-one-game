@@ -26,7 +26,7 @@ import * as cooking from './cooking.js';
 import * as standin from './standin.js';
 import * as adbreak from './adbreak.js';
 import { createRecord } from './record.js';
-import { cleanProfile, MAX_LEVEL, suggestComplexity, unlocked } from './progress.js';
+import { cleanProfile, MAX_LEVEL, maxRubrics, suggestComplexity, unlocked } from './progress.js';
 import { review } from './review.js';
 import { onMark } from './actor.js';
 import { addPlayer, applyPose, createSocial } from '../../core/players.js';
@@ -52,7 +52,9 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const shuffle = (l) => l.map((x) => [random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   let ages = {}; // Sendungen, seit denen eine Rubrik fehlt
   let plan = PLAN;
-  const draw = (players = 4, level = 'normal', gate, unknown) => (rundown ? buildRundown(rundown, 0, players, level) : drawRundown(random, ages, players, plan, level, gate, unknown));
+  // Gespeichert bleibt der Wunsch, gespielt wird höchstens so lang, wie das Level des Hosts erlaubt
+  const count = (host) => Math.min(plan.count, maxRubrics(host ?? MAX_LEVEL));
+  const draw = (players = 4, level = 'normal', gate, unknown, host) => (rundown ? buildRundown(rundown, 0, players, level) : drawRundown(random, ages, players, { ...plan, count: count(host) }, level, gate, unknown));
   const s = { phase: 'lobby', players: [], round: 0, newspaper: null, difficulty: 'normal', social: [], plan, talks: 0, complexity: MAX_LEVEL, suggestion: null, rundown: draw() };
   // Komplexität: was das Level der Crew freigibt. Ohne Profil ist alles offen (wie bisher)
   const can = (key) => unlocked(key, s.complexity);
@@ -156,7 +158,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const newActs = () => (s.players.length >= 3 ? openActs().filter((a) => !knows('act:' + a)) : []);
   // Rubriken, die für diese Crew neu sind. Der Studiogast nur, wenn es gar keinen bekannten Auftritt gibt
   const unknownRubrics = () => Object.keys(RUBRICS).filter((id) => RUBRICS[id].slot && can(id)
-    && (id === 'guest' ? s.players.length >= 3 && openActs().every((a) => !knows('act:' + a)) : !knows(id)));
+    && (id === 'guest' && openActs().length ? s.players.length >= 3 && openActs().every((a) => !knows('act:' + a)) : !knows(id)));
   // Nach dem Auslosen: was geprobt wird und welche Auftritte der Gast zeigen darf
   const planProbes = () => {
     const rated = s.players.some((p) => p.level), ids = [...new Set(s.rundown.map((g) => g.id))].filter((id) => RUBRICS[id].slot);
@@ -334,7 +336,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     start() {
       if (s.phase === 'running' || !s.players.length) return;
       if (s.phase === 'over') { s.round++; assignPosts(); }
-      s.rundown = draw(s.players.length, s.difficulty, can, unknownRubrics());
+      s.rundown = draw(s.players.length, s.difficulty, can, unknownRubrics(), s.players[0].level);
       ages = aged(ages, s.rundown);
       fresh();
       s.standins = standins && can('standin');
@@ -343,7 +345,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       record = createRecord();
       turnIn = 9000; drift = 0.05; driftIn = 8000; wrongFor = 0; cutBy = null;
       s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, y: 0, low: false, shot: 0 }));
-      tune = tuning(s.players.length, s.difficulty, plan.count);
+      tune = tuning(s.players.length, s.difficulty, count(s.players[0].level));
       nextAt = 13_000; queueOf = lastType = null; applauded = false; onStage = onSeg = visit = null;
       if (s.standins) standin.plan(ctx);
       if (pre && (plan.pre || s.probes.length)) {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createGame } from './rules.js';
 import { CURSES, LEVELS, MISHAPS, PROPS, tuning } from './mishaps.js';
 import { allowed, COUNT, minutes, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
-import { MAX_LEVEL, suggestStufe, unlocked, UNLOCKS } from './progress.js';
+import { MAX_LEVEL, suggestStufe, unlocked, UNLOCKS, maxRubrics } from './progress.js';
 import * as L from './layout.js';
 import { stepBody } from '../../core/movement.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
@@ -327,6 +327,7 @@ function renderSheets(mine) {
     hint.hidden = !st;
     hint.textContent = st ? `Vorgeschlagen: ${LEVELS[st.level].name}, ${st.reason}` : '';
   }
+  renderTabs();
   renderComplexity();
   renderPlan();
   const n = view.newspaper;
@@ -355,6 +356,31 @@ function renderComplexity() {
 for (const box of document.querySelectorAll('.complex')) {
   box.querySelector('.less').onclick = () => chooseComplexity(view.complexity - 1);
   box.querySelector('.more').onclick = () => chooseComplexity(view.complexity + 1);
+}
+
+// ---------- Reiter der Lobby ----------
+// Die Sendung stellt nur der Host ein, Gäste sehen ohne Reiter nur die Crew
+const tabs = [...$('tabs').children];
+let tab = 'paneCrew';
+function renderTabs() {
+  $('tabs').hidden = !isHost;
+  if (!isHost) tab = 'paneCrew';
+  for (const b of tabs) {
+    const on = b.getAttribute('aria-controls') === tab;
+    b.setAttribute('aria-selected', on);
+    b.tabIndex = on ? 0 : -1;
+    $(b.getAttribute('aria-controls')).hidden = !on;
+  }
+}
+const pickTab = (b) => { tab = b.getAttribute('aria-controls'); if (tab !== 'paneShow') openPlan(false); renderTabs(); };
+for (const [i, b] of tabs.entries()) {
+  b.onclick = () => pickTab(b);
+  b.onkeydown = (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.code];
+    if (!step) return;
+    const next = tabs.at((i + step) % tabs.length);
+    pickTab(next); next.focus();
+  };
 }
 
 // ---------- Regieplan ----------
@@ -389,19 +415,30 @@ for (const [id, r] of Object.entries(RUBRICS)) {
   addSwitch('off', id, r.name, (n) => (n < (r.min ?? 1) ? `ab ${r.min} Leuten` : id === 'guest' && n < 3 ? 'Auftritte ab 3 Leuten, bis dahin kommt Frau Krawuttke' : ''));
   if (id === 'guest') for (const [act, name] of Object.entries(guestShow.ACT_NAMES)) addSwitch('acts', act, name, () => '');
 }
-Object.assign($('planCount'), { ...COUNT, step: 1, oninput: () => choosePlan({ ...view.plan, count: $('planCount').valueAsNumber }) });
+const lengths = [...document.querySelectorAll('.length')];
+for (const box of lengths) {
+  const input = box.querySelector('input');
+  Object.assign(input, { ...COUNT, step: 1, oninput: () => choosePlan({ ...view.plan, count: input.valueAsNumber }) });
+}
 $('planAll').onclick = () => choosePlan({ ...PLAN, count: view.plan.count, pre: view.plan.pre });
 $('pre').onchange = () => choosePlan({ ...view.plan, pre: $('pre').checked });
 
 function renderPlan() {
   const { plan } = view, people = view.players.length, can = (key) => unlocked(key, view.complexity);
+  const level = view.players[0]?.level ?? MAX_LEVEL, longest = maxRubrics(level), count = Math.min(plan.count, longest);
   const open = allowed(plan, people, can), names = open.map((id) => RUBRICS[id].name);
-  const time = minutes(plan, people, view.difficulty, can), all = !plan.off.length && !plan.acts.length;
+  const time = minutes({ ...plan, count }, people, view.difficulty, can), all = !plan.off.length && !plan.acts.length;
   const what = all ? 'alles zufällig' : !plan.off.length ? 'Auftritte ausgewählt' : names.length < 3 ? names.join(' und ') : `${names.length} Rubriken zur Wahl`;
-  for (const b of planRows) b.querySelector('span').textContent = `Sendung: ${time} Minuten, ${what}`;
-  $('planLength').textContent = `rund ${time} Minuten, ${plan.count} Rubriken`;
-  $('planCount').value = plan.count;
-  $('planCount').setAttribute('aria-valuetext', $('planLength').textContent);
+  for (const b of planRows) b.querySelector('span').textContent = `Regieplan: ${what}`;
+  const text = `rund ${time} Minuten, ${count} Rubriken`;
+  for (const box of lengths) {
+    box.hidden = false;
+    const input = box.querySelector('input');
+    input.max = longest; input.value = count; input.disabled = !isHost || longest === COUNT.min;
+    input.setAttribute('aria-valuetext', text);
+    box.querySelector('output').textContent = text;
+    box.querySelector('.note').textContent = longest < COUNT.max ? `Länger geht es ab Level ${level + 1}` : '';
+  }
   // Ist keine freigeschaltete Rubrik an, spielt allowed() trotzdem alle: dann zeigen die Schalter alle an (nur Anzeige, der Plan bleibt)
   const unlockedOff = switches.filter((x) => x.list === 'off' && unlocked(x.key, view.complexity));
   const fallback = unlockedOff.length > 0 && unlockedOff.every((x) => plan.off.includes(x.id));
@@ -415,7 +452,7 @@ function renderPlan() {
     hint.textContent = locked ? `ab Level ${UNLOCKS[key]}` : note(people);
     if (list === 'acts') input.closest('li').hidden = plan.off.includes('guest');
   }
-  $('planCount').disabled = $('pre').disabled = !isHost;
+  $('pre').disabled = !isHost;
   $('pre').checked = plan.pre;
   $('planAll').hidden = !isHost;
   $('planAll').disabled = all;

@@ -1778,3 +1778,17 @@ test('zu zweit macht einer nur Regie, der andere Ton und Publikum', () => {
   g.start(); g.s.rating = 0; g.tick(100); g.start();
   assert.deepEqual(posts(g), [['booth', 'crowd'], ['control']]); // in der nächsten Sendung wird getauscht
 });
+
+test('Die Sendung wird nur so lang, wie das Level des Hosts erlaubt', () => {
+  const g = crew(3); g.s.players[0].level = 3; g.s.phase = 'over'; g.setPlan({ count: 9 }); g.start();
+  assert.equal(g.s.plan.count, 9); // der Wunsch bleibt gespeichert
+  assert.equal(slotsOf(g).length, 4);
+});
+
+test('Studiogast ohne freie Auftritte: Wer ihn kennt, probt ihn nicht noch einmal', () => {
+  const g = createGame(rng(9), { pre: true });
+  for (const id of ['a', 'b', 'c']) g.join(id, id, { level: 2, seen: ['basics', 'change', 'cooking', 'guest'] });
+  g.start();
+  assert.ok(g.s.rundown.some((x) => x.id === 'guest'));
+  assert.deepEqual(g.s.probes, []);
+});

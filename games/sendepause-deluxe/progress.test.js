@@ -9,9 +9,11 @@ test('Level: 50, dann 150, dann je 25 mehr', () => {
   assert.deepEqual([0, 49, 50, 199, 200, 375].map((x) => p.levelOf(x).level), [1, 1, 2, 2, 3, 4]);
 });
 
-test('Punkte: je Rubrik, mal Note, mal Stufe', () => {
-  assert.equal(p.earned({ rubrics: 2, grade: '6', level: 'easy' }), 50);
-  assert.equal(p.earned({ rubrics: 2, grade: '1-', level: 'hard' }), 260);
+test('Punkte: je Rubrik, jede weitere zählt weniger, mal Note, mal Stufe', () => {
+  assert.equal(p.earned({ rubrics: 1, grade: '4', level: 'easy' }), 50);
+  assert.equal(p.earned({ rubrics: 2, grade: '6', level: 'easy' }), 35);
+  assert.equal(p.earned({ rubrics: 2, grade: '1-', level: 'hard' }), 184);
+  assert.equal(p.earned({ rubrics: 12, grade: '4', level: 'easy' }), 173);
   assert.equal(p.earned({ rubrics: 0, grade: '5', level: 'easy' }), 0);
 });
 
@@ -21,11 +23,30 @@ test('auch die schlechteste Crew erreicht Level 10', () => {
   assert.equal(p.levelOf(state.points).level, 10);
 });
 
+test('Ohne eine 1 gibt es nie ein ganzes Level auf einmal', () => {
+  const at = (points, grade) => p.gain({ ...p.fresh(), points }, { rubrics: 12, grade, level: 'hard', met: [] }).gain;
+  assert.equal(at(0, '2+').points, 40);
+  assert.equal(at(200, '2').points, 140); // Level 3 → 4 kostet 175
+  assert.equal(at(0, '1-').points, 450);
+  assert.deepEqual(at(0, '1').unlocked.slice(0, 2), ['guest', 'clip']);
+});
+
+test('Länge: je Level eine Rubrik mehr, ab Level 10 alle zwölf', () => {
+  assert.deepEqual([1, 2, 5, 9, 10, 30].map(p.maxRubrics), [2, 3, 6, 10, 12, 12]);
+});
+
+test('Erst Frau Krawuttke, dann Teleshopping, dann Wetter, die Auftritte zuletzt', () => {
+  assert.deepEqual(['guest', 'prop', 'shopping', 'weather', 'act:quiz'].map((k) => p.UNLOCKS[k]), [2, 3, 4, 5, 6]);
+});
+
+test('Der Außenreporter kommt vor dem Jonglieren', () => {
+  assert.ok(p.UNLOCKS.outside < p.UNLOCKS['act:juggle']);
+});
+
 test('gain nennt das Neue und merkt sich, was vorkam', () => {
   const r = p.gain(p.fresh(), { rubrics: 2, grade: '3', level: 'easy', met: ['cooking', 'unsinn'] });
-  assert.equal(r.gain.points, 130);
-  assert.deepEqual([r.gain.before.level, r.gain.after.level], [1, 2]);
-  assert.deepEqual(r.gain.unlocked, ['clip', 'prop']);
+  assert.equal(r.gain.points, 40);
+  assert.deepEqual([r.gain.before.level, r.gain.after.level], [1, 1]);
   assert.deepEqual(r.progress.seen, ['cooking']);
   assert.equal(r.progress.shows, 1);
 });

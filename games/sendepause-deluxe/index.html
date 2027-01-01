@@ -64,21 +64,27 @@
   </section>
 
   <section id="lobby" class="sheet glass" hidden>
-    <h2>Eure Crew</h2>
-    <ul id="crew"></ul>
-    <div class="difficulty"><span class="label">Deine Stimme</span><div id="voices" class="levels" role="group" aria-label="Deine Stimme"></div></div>
-    <div id="lobbyEmotes" role="group" aria-label="Emotes"></div>
-    <div class="row soundRow"><button type="button" class="openBoard">Emote-Rad</button><button type="button" class="openSounds">Sounds laden <small></small></button></div>
-    <div id="invite">
-      <label for="link">Link für die anderen</label>
-      <div class="row"><input id="link" readonly><button id="copy" type="button">Kopieren</button></div>
-      <p class="note">Du hostest, also lass diesen Tab offen.</p>
+    <div id="tabs" class="tabs" role="tablist" aria-label="Lobby" hidden><button type="button" role="tab" id="tabCrew" aria-controls="paneCrew">Lobby</button><button type="button" role="tab" id="tabShow" aria-controls="paneShow">Sendung</button></div>
+    <div id="paneCrew" class="pane" role="tabpanel" aria-labelledby="tabCrew">
+      <h2>Eure Crew</h2>
+      <ul id="crew"></ul>
+      <div class="difficulty"><span class="label">Deine Stimme</span><div id="voices" class="levels" role="group" aria-label="Deine Stimme"></div></div>
+      <div id="lobbyEmotes" role="group" aria-label="Emotes"></div>
+      <div class="row soundRow"><button type="button" class="openBoard">Emote-Rad</button><button type="button" class="openSounds">Sounds laden <small></small></button></div>
+      <div id="invite">
+        <label for="link">Link für die anderen</label>
+        <div class="row"><input id="link" readonly><button id="copy" type="button">Kopieren</button></div>
+        <p class="note">Du hostest, also lass diesen Tab offen.</p>
+      </div>
+      <div class="settings"><label for="lobbyMusic">Musik</label><input id="lobbyMusic" type="range" min="0" max="100"></div>
     </div>
-    <button class="planRow" type="button" aria-expanded="false" aria-controls="plan"><span></span><i aria-hidden="true"></i></button>
-    <div class="settings"><label for="pre">Vorlauf mit Einlass und Absprache</label><input id="pre" type="checkbox" role="switch"></div>
-    <div class="difficulty complex" hidden><span class="label">Komplexität</span><div class="stepper" role="group" aria-label="Komplexität"><button type="button" class="less" aria-label="Komplexität senken">◂</button><output aria-live="polite"></output><button type="button" class="more" aria-label="Komplexität erhöhen">▸</button></div><p class="note suggest"></p></div>
-    <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p><p class="note stufeHint" hidden></p></div>
-    <div class="settings"><label for="lobbyMusic">Musik</label><input id="lobbyMusic" type="range" min="0" max="100"></div>
+    <div id="paneShow" class="pane" role="tabpanel" aria-labelledby="tabShow" hidden>
+      <div class="length" hidden><label>Länge <input type="range"></label><output></output><p class="note"></p></div>
+      <div class="difficulty complex" hidden><span class="label">Komplexität</span><div class="stepper" role="group" aria-label="Komplexität"><button type="button" class="less" aria-label="Komplexität senken">◂</button><output aria-live="polite"></output><button type="button" class="more" aria-label="Komplexität erhöhen">▸</button></div><p class="note suggest"></p></div>
+      <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p><p class="note stufeHint" hidden></p></div>
+      <div class="settings"><label for="pre">Vorlauf mit Einlass und Absprache</label><input id="pre" type="checkbox" role="switch"></div>
+      <button class="planRow" type="button" aria-expanded="false" aria-controls="plan"><span></span><i aria-hidden="true"></i></button>
+    </div>
     <button id="start" class="primary">Auf Sendung gehen</button>
     <p id="hint" class="note"></p>
   </section>
@@ -118,6 +124,7 @@
     <small>Kreisblatt, Fernsehkritik</small>
     <div id="review"></div>
     <div id="xp" hidden></div>
+    <div class="length" hidden><label>Länge <input type="range"></label><output></output><p class="note"></p></div>
     <button class="planRow" type="button" aria-expanded="false" aria-controls="plan"><span></span><i aria-hidden="true"></i></button>
     <div class="difficulty complex" hidden><span class="label">Komplexität</span><div class="stepper" role="group" aria-label="Komplexität"><button type="button" class="less" aria-label="Komplexität senken">◂</button><output aria-live="polite"></output><button type="button" class="more" aria-label="Komplexität erhöhen">▸</button></div><p class="note suggest"></p></div>
     <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p><p class="note stufeHint" hidden></p></div>
@@ -130,7 +137,6 @@
 
   <aside id="plan" class="glass" aria-labelledby="planTitle" inert>
     <header><h2 id="planTitle">Regieplan</h2><button id="planClose" type="button" aria-label="Regieplan schließen">✕</button></header>
-    <div class="length"><label for="planCount">Länge</label><output id="planLength" for="planCount"></output><input id="planCount" type="range"></div>
     <p class="label" id="planLabel">Was laufen darf</p>
     <ul id="planList" aria-labelledby="planLabel"></ul>
     <button id="planAll" type="button">Alles zufällig</button>

@@ -3,21 +3,22 @@ export const KEY = 'sendepause-deluxe-progress', MAX_FILE = 10 * 1024, MAX_LEVEL
 const TYPE = 'sendepause-deluxe-progress', VERSION = 1, SALT = 'krawuttke', GRADES_KEPT = 5;
 
 export const PER_RUBRIC = 50;
+const SHARE = 0.8; // ohne eine 1 gibt eine Sendung höchstens diesen Teil eines Level-Schritts
 export const GRADE_FACTOR = { 1: 2, 2: 1.6, 3: 1.3, 4: 1, 5: 0.7, 6: 0.5 };
 export const STUFE_FACTOR = { easy: 1, normal: 1.15, hard: 1.3 };
 const STUFEN = ['easy', 'normal', 'hard'];
 
 // Ab welchem Level etwas vorkommt. 'act:…' sind die Auftritte des Studiogasts, 'quiz' ist die Rubrik mit den Pulten
 export const UNLOCKS = {
-  basics: 1, cooking: 1, shopping: 1, change: 1, camera: 1, curse: 1, goat: 1, fire: 1, applause: 1,
-  clip: 2, prop: 2,
-  weather: 3, sneeze: 3,
-  guest: 4, 'act:quiz': 4, parcel: 4,
-  'act:tower': 5, fan: 5,
-  quiz: 6, blackout: 6,
-  'act:magic': 7, boss: 7,
-  'act:juggle': 8, spot: 8,
-  outside: 9,
+  basics: 1, cooking: 1, change: 1, camera: 1, curse: 1, goat: 1, fire: 1, applause: 1,
+  guest: 2, clip: 2, // der Studiogast erst nur als Frau Krawuttke, die Auftritte der Crew kommen ab 6
+  sneeze: 3, prop: 3,
+  shopping: 4, parcel: 4,
+  weather: 5, fan: 5,
+  quiz: 6, blackout: 6, 'act:quiz': 6,
+  'act:tower': 7, boss: 7,
+  'act:magic': 8, outside: 8, spot: 8,
+  'act:juggle': 9,
   standin: 10,
 };
 export const NAMES = {
@@ -28,6 +29,9 @@ export const NAMES = {
 export const unlocked = (key, level) => (UNLOCKS[key] ?? 1) <= level;
 export const unlockedBetween = (from, to) => Object.keys(UNLOCKS).filter((k) => UNLOCKS[k] > from && UNLOCKS[k] <= to);
 
+// So viele Rubriken darf die Sendung eines Hosts auf diesem Level haben
+export const maxRubrics = (level) => (level >= MAX_LEVEL ? 12 : level + 1);
+
 // Was das Level nach n kostet: 1→2 kostet 50, 2→3 kostet 150, jedes weitere 25 mehr
 export const cost = (level) => (level === 1 ? 50 : 150 + 25 * (level - 2));
 // { level, into, need }: into Punkte von need bis zum nächsten Level
@@ -36,7 +40,8 @@ export function levelOf(points) {
   while (rest >= cost(level)) rest -= cost(level++);
   return { level, into: rest, need: cost(level) };
 }
-export const earned = ({ rubrics, grade, level }) => Math.round(PER_RUBRIC * rubrics * (GRADE_FACTOR[parseInt(grade, 10)] ?? 0) * (STUFE_FACTOR[level] ?? 1));
+// Jede weitere Rubrik zählt weniger (Wurzel): Zwölf bringen gut dreimal so viel wie eine, nicht zwölfmal
+export const earned = ({ rubrics, grade, level }) => Math.round(PER_RUBRIC * Math.sqrt(rubrics) * (GRADE_FACTOR[parseInt(grade, 10)] ?? 0) * (STUFE_FACTOR[level] ?? 1));
 
 export const fresh = () => ({ version: VERSION, points: 0, seen: [], shows: 0, grades: [] });
 const int = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
@@ -54,7 +59,8 @@ export const cleanProfile = (x) => ({ level: Number.isInteger(x?.level) && x.lev
 
 // result: { rubrics, grade, level, met }. Liefert den neuen Stand und was sich geändert hat
 export function gain(progress, result) {
-  const points = earned(result), seen = known([...progress.seen, ...result.met]);
+  const whole = parseInt(result.grade, 10) === 1, most = Math.round(SHARE * cost(levelOf(progress.points).level));
+  const points = whole ? earned(result) : Math.min(most, earned(result)), seen = known([...progress.seen, ...result.met]);
   const next = { version: VERSION, points: progress.points + points, seen, shows: progress.shows + 1, grades: [...progress.grades, { grade: result.grade, level: result.level }].slice(-GRADES_KEPT) };
   const before = levelOf(progress.points), after = levelOf(next.points);
   return { progress: next, gain: { points, before, after, unlocked: unlockedBetween(before.level, after.level) } };
