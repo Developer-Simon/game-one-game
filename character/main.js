@@ -1,6 +1,7 @@
 // The character editor page: the parts in the panel, the file actions, and the figure in the preview
 import { createEditor } from './state.js';
 import { createPreview } from './preview.js';
+import { ICONS } from './icons.js';
 import { MAX_FILE, backTarget, clearCharacter, fileName, loadCharacter, parseCharacter, saveCharacter, serialize } from '../core/character.js';
 import { FEATURES, lookFor } from '../core/look.js';
 import { PLAYER_COLORS } from '../core/players.js';
@@ -87,6 +88,8 @@ for (const feature of FEATURES) {
     } else {
       label.className = 'chip';
       label.append(input, option.name);
+      const icon = ICONS[feature.id]?.[option.id];
+      if (icon) input.insertAdjacentHTML('afterend', `<svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>`);
     }
     if (feature.id === 'shirt' && option.id === 'crew') {
       label.classList.add('wide');
