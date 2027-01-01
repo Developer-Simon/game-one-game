@@ -113,7 +113,8 @@ const controls = createControls({
 const setMessage = (text) => { $('message').textContent = text; };
 $('name').value = localStorage.getItem('name') ?? '';
 const career = createCareer({ testing });
-$('level').textContent = `Dein Level: ${career.profile().level}`;
+const showLevel = () => { $('level').textContent = `Dein Level: ${career.profile().level}`; };
+showLevel();
 editorLink($('toEditor'), $('name'));
 $('go').textContent = testing ? 'Testraum öffnen' : room ? 'Der Crew beitreten' : 'Raum erstellen';
 $('toSandbox').hidden = testing || !onLocalhost;
@@ -285,6 +286,7 @@ function receive(v, id) {
 function showSheets() {
   const phase = view?.phase;
   const which = !view ? 'home' : phase === 'lobby' ? 'lobby' : phase === 'over' ? 'over' : controls.locked() || debug ? null : 'pause';
+  if (which === 'home') showLevel(); // nach einer Sendung ist das Level ein anderes
   for (const s of $('sheets').querySelectorAll('.sheet')) s.hidden = s.id !== which;
   if (!['lobby', 'over'].includes(which)) openPlan(false);
   $('hud').hidden = phase !== 'running' || which === 'pause';
