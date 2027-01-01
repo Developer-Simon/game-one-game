@@ -33,6 +33,7 @@ import * as standin from './standin.js';
 import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
+import * as rehearsal from './rehearsal.js';
 import * as adbreak from './adbreak.js';
 import { render } from './paper.js';
 import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
@@ -258,7 +259,7 @@ function receive(v, id) {
   if (v.phase === 'running' && before !== 'running') {
     const spots = v.pre ? L.DRESSING_SPAWNS : L.SPAWNS, spawn = spots[v.players.indexOf(mine) % spots.length], look = v.pre ? L.DOORS.dressing : L.HOST;
     Object.assign(me, { x: spawn[0], z: spawn[1], yaw: Math.atan2(spawn[0] - look.x, spawn[1] - look.z), pitch: 0, lobby: false, y: 0, vy: 0, low: false, eye: 1.62, place: null });
-    drawBar(v.rundown);
+    drawBar(shown(v));
     laughs = 0; newsSeen = 0; segmentSeen = null;
     spoken = {}; remarked.clear(); gossip.clear(); turn = {}; punch = null; filmLine = null; lineSeen = ladySeen = null;
     sendMove({ x: me.x, z: me.z, yaw: me.yaw, y: me.y, low: me.low });
@@ -416,6 +417,9 @@ function renderPlan() {
   $('planNote').hidden = isHost;
 }
 
+// Die Leiste zeigt die echte Sendung, auch während eine Probe läuft
+const shown = (v) => v.pre?.rundown ?? v.rundown;
+
 // Die Leiste mit den Rubriken der ausgelosten Sendung
 function drawBar(rundown) {
   $('rundown').replaceChildren(...rundown.map((g) => {
@@ -435,16 +439,17 @@ function renderHud() {
   $('ratingBar').style.background = v.rating < 25 ? '#ff5a72' : v.rating < 45 ? '#ffc23d' : '#6fe39a';
   for (const li of $('trouble').children) li.classList.toggle('bad', v.trouble[li.dataset.key]);
   const part = segmentAt(v.rundown, v.t), now = part.n;
-  $('segment').textContent = v.pre ? 'Vorlauf' : adbreak.onBreak(v) ? 'Werbepause' : part.name;
+  $('segment').textContent = v.pre?.probe ? `Probe: ${rehearsal.titleOf(v.pre.probe)}` : v.pre ? 'Vorlauf' : adbreak.onBreak(v) ? 'Werbepause' : part.name;
   const clock = Object.fromEntries(tasks(v).map((t) => [t.key, t.left])), late = overdue(v).length > 0; // jede Uhr, die gerade läuft
+  const rundown = shown(v);
   [...$('rundown').children].forEach((li, i) => {
-    const { from, until } = v.rundown[i];
+    const { from, until } = rundown[i];
     li.classList.toggle('now', i === now);
     li.classList.toggle('late', i === now && late);
     li.style.flex = until - from; // ein schneller Umbau verkürzt die Sendung
     li.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, (v.t - from) / (until - from)))})`;
   });
-  if (segmentSeen !== now && now >= 0) {
+  if (!v.pre && segmentSeen !== now && now >= 0) {
     if (segmentSeen !== null) { play('jingle'); setMusic(v.mishaps.some((m) => m.type === 'boss') ? null : part.song, 2.03); pauseTalk(2200); turn.since = performance.now(); toast(`Jetzt: ${part.name}`); }
     segmentSeen = now;
   }
@@ -472,6 +477,7 @@ function renderHud() {
       : m.type === 'prop' && mine && mine !== 'extinguisher' ? 'Bring es dem Moderator auf die Bühne!'
       : m.type === 'goat' && m.holder === myId ? 'Du hast die Ziege. Bring sie zur braunen Tür!'
       : texts.all ?? texts[here];
+    if (m.novel) cards.push({ key: 'new' + m.id, text: def.intro }); // eine neue Panne erklärt sich zuerst
     if (text) cards.push({ key: `${m.id}${m.phase}`, clock: m.id, text, kind: `${m.phase === 'warn' ? 'omen' : ''} ${m.type === 'boss' && m.phase === 'on' ? 'freeze' : ''}`, bar: m.type === 'goat' && m.phase === 'on' ? 1 - m.eaten : m.left / m.total });
   }
   if (v.speaker === 'guest' && here === 'control') { const on = cameras.shooting(v, 'guest')[0]; if (on !== undefined) cards.push({ key: 'guest', text: `Der Studiogast redet. Schalte auf Kamera ${on + 1}!` }); }
@@ -496,9 +502,13 @@ function renderHud() {
     }[st.phase] });
   }
   cards.unshift(...adbreak.cards(v, myId, here)); // die Werbepause steht oben
-  if (v.pre) { // vor der Sendung zählt nur die Absprache
+  if (v.pre && !v.pre.probe) { // vor der Sendung zählt nur die Absprache
     const jobs = v.players.find((p) => p.id === myId)?.posts ?? [];
     cards.splice(0, cards.length, ...preshow.cards(v, myId, `Deine Aufgabe: ${jobs.map((o) => POSTS[o][0]).join(' und ')}. ${jobs.map((o) => POSTS[o][1]).join(' ')}`));
+  }
+  if (v.pre?.probe) { // in einer Probe ohne Uhr: die Bühnenkarten bleiben, aber ohne Balken
+    for (const c of cards) delete c.bar;
+    cards.unshift(...rehearsal.cards(v));
   }
   const lateTexts = new Set();
   for (const c of cards) if (c.bar !== undefined && c.clock && clock[c.clock] < 0) { c.text += ` ${lateText(clock[c.clock])}`; lateTexts.add(c.text); }
