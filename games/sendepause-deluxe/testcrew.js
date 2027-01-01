@@ -34,7 +34,7 @@ export const priceOf = (g, right = true) => 'price' + g.s.stage.options.findInde
 // Spielt Sendungen mit n Leuten, die je eine Sache gleichzeitig machen, dafür Laufzeit brauchen und Fehler machen
 const DURATION = { goat: 9, fire: 9, parcel: 10, camera: 6, prop: 11, aim: 6, blackout: 7, fan: 8, sneeze: 3, curse: 3, cut: 3.5, level: 3, mood: 4, dirty: 6, sell: 10, film: 1.5, call: 5, quiz: 10, magic: 11, tower: 7, juggle: 7, haul: 10, weather: 9, desk: 5, contest: 8, mark: 5, cook: 7, stir: 3, hot: 2.5, standin: 5, cue: 2.4, gear: 9.5, ask: 4.5, turn: 1, shoo: 4 };
 // Ein eingespieltes Team erledigt den nächsten Schritt des Auftritts
-const perform = (g, p, act, ok = true) => {
+export const perform = (g, p, act, ok = true) => {
   const st = g.s.stage, home = { x: p.x, z: p.z, yaw: 0 };
   if (st?.kind !== 'guest') return;
   if (act === 'call') { if (st.phase === 'call') { g.move(st.who, { ...L.GUEST_OUT, yaw: 0 }); g.act(st.who, 'chair'); } return; }
@@ -49,7 +49,7 @@ const perform = (g, p, act, ok = true) => {
 };
 
 // Löst die verlangten Effekte aus, so wie es ein eingespieltes Team tut
-const brew = (g, p, needs) => {
+export const brew = (g, p, needs) => {
   for (const e of needs) {
     const i = TOOLS.findIndex((x) => x.effect === e), home = { x: p.x, z: p.z, yaw: 0 };
     if (i < 0) { g.act(p.id, e); continue; }
@@ -58,7 +58,7 @@ const brew = (g, p, needs) => {
 };
 // Der Vorsager zeigt das Zeichen einem Kandidaten, der hinschaut und danach antwortet
 export const look = (p, q) => Math.atan2(p.x - q.x, p.z - q.z);
-const whisper = (g, p, ok) => {
+export const whisper = (g, p, ok) => {
   const st = g.s.stage, c = st?.kind === 'contest' && st.phase === 'ask' && g.s.players.find((q) => st.who.some((w, k) => w === q.id && !st.out[k]));
   if (!c) return;
   if (!ok) return g.act(c.id, 'answer' + (st.right + 1) % 3);
@@ -78,7 +78,7 @@ const haul = (g, p, id) => {
 };
 
 // Straße: Mikro und Kamera nehmen, die richtige Person fragen, das Mikro halten, den Störenfried wegschicken
-const report = (g, p, what, ok) => {
+export const report = (g, p, what, ok) => {
   const st = g.s.stage, to = (id, at) => g.move(id, { x: at.x, z: at.z, yaw: Math.PI });
   if (st?.kind !== 'outside') return;
   if (what === 'gear' && ok) { if (st.op) { to(st.op, L.CAM_RACK); g.act(st.op, 'shoulder'); to(st.op, L.FIELD_HOME); } to(st.rep, L.CASE); g.act(st.rep, 'mic'); to(st.rep, { x: L.PASSERS[0].x, z: 2.5 }); }

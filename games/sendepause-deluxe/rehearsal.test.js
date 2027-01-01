@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
-import { dish, rng } from './testcrew.js';
+import { brew, dish, perform, priceOf, propOf, report, rng, whisper } from './testcrew.js';
 import { needs } from './cooking.js';
+import { ACTS } from './guest.js';
+import { DESKS } from './layout.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 
 const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
@@ -58,4 +60,79 @@ test('ohne Vorlauf wird trotzdem geprobt, danach läuft nur der Countdown', () =
   until(g, () => g.s.pre?.probe);
   skip(g);
   until(g, () => !g.s.pre, 8000);
+});
+
+// Die Crew spielt die Züge, bis die Probe den Schritt schafft. Höchstens zehn Sekunden Spielzeit
+const probe = (g) => g.s.pre?.probe;
+// Gelöst heißt: genau diese Probe geht auf „dark“, nicht nur weg von „try“ (ein Neustart fiele sonst auch durch)
+const leaves = (g, move = () => {}, budget = 10_000) => {
+  const t0 = g.s.t, now = probe(g);
+  assert.equal(now.step, 'try');
+  while (now.step === 'try' && g.s.t - t0 < budget) { move(); g.tick(100); }
+  assert.equal(now.step, 'dark', 'die Probe ist nicht in zehn Sekunden gelöst');
+  until(g, () => !g.s.pre);
+};
+const sitDesks = (g) => g.s.stage.who.forEach((id, k) => {
+  if (id === 'lady' || !g.s.players.some((q) => q.id === id)) return;
+  g.move(id, { ...DESKS[k], yaw: Math.PI }); g.act(id, 'desk');
+});
+
+test('Grundlagen: Kamera, Pegel und Hebel', () => {
+  const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'finale'] });
+  for (let i = 0; i < 4; i++) g.join('p' + i, 'P' + i, { level: 10, seen: [] });
+  g.setComplexity(10); g.start();
+  until(g, () => probe(g)?.step === 'try');
+  assert.equal(probe(g).id, 'basics');
+  const p = g.s.players[0];
+  g.act(p.id, 'cut1'); g.act(p.id, 'quieter'); g.act(p.id, 'quieter'); g.act(p.id, 'lever');
+  leaves(g);
+});
+
+test('Einkauf: Produkt, Hand an den Moderator, richtiger Preis', () => {
+  const g = start('shopping');
+  until(g, () => probe(g)?.step === 'try');
+  const p = g.s.players[0], want = g.s.stage.want;
+  g.act(p.id, propOf(want)); g.act(p.id, 'host'); g.act(p.id, priceOf(g));
+  leaves(g);
+});
+
+test('ein Fehler in der Probe kostet nichts und die Probe läuft weiter', () => {
+  const g = start('shopping');
+  until(g, () => probe(g)?.step === 'try');
+  const p = g.s.players[0], want = g.s.stage.want;
+  g.act(p.id, propOf(want)); g.act(p.id, 'host'); g.act(p.id, priceOf(g, false));
+  for (let i = 0; i < 20; i++) g.tick(100);
+  assert.equal(g.s.rating, 50);
+  assert.equal(probe(g).step, 'try');
+});
+
+test('Wetter: die verlangten Effekte, danach ist die Probe geschafft', () => {
+  const g = start('weather');
+  until(g, () => probe(g)?.step === 'try');
+  const p = g.s.players[0];
+  brew(g, p, g.s.stage.needs);
+  leaves(g);
+});
+
+test('Quiz: beide Kandidaten am Pult, das richtige Zeichen', () => {
+  const g = start('quiz');
+  until(g, () => probe(g)?.step === 'try');
+  const p = g.s.players.find((q) => !g.s.stage.who.includes(q.id));
+  leaves(g, () => { sitDesks(g); whisper(g, p, true); });
+});
+
+test('Außenreporter: Mikro und Kamera, dann die richtige Person fragen', () => {
+  const g = start('outside');
+  until(g, () => probe(g)?.step === 'try');
+  const p = g.s.players[0];
+  report(g, p, 'gear', true);
+  leaves(g, () => report(g, p, 'ask', true));
+});
+
+for (const act of Object.keys(ACTS)) test(`Gast ${act}: Aufruf, Sessel, Auftritt bis zum Schluss`, () => {
+  const g = start('guest', 4, Object.keys(ACTS).filter((a) => a !== act).map((a) => 'act:' + a));
+  until(g, () => probe(g)?.step === 'try');
+  assert.equal(probe(g).act, act);
+  const p = g.s.players.find((q) => q.id !== g.s.stage.who);
+  leaves(g, () => { perform(g, p, 'call'); perform(g, p, act); });
 });
