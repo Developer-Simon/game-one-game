@@ -160,7 +160,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s, random, pick, shuffle, score, say, get tune() { return tune; },
     credit: (id) => { points[id] = (points[id] ?? 0) + 1; record.credit(id); },
     fail: (review, label = segment().name) => { failures.push(review); record.moment(s.t, label, review); },
-    slip: () => record.slip(), missed: () => record.missed(), rescued: (keys) => record.rescued(keys),
+    slip: (area) => record.slip(area), missed: () => record.missed(), rescued: (keys) => record.rescued(keys),
     acting, spawn: (type) => spawn(type), get segment() { return segment(); },
     forced: act, speak: (pool, i) => { s.line = { id: ++counter, pool, i }; }, // Satz des Moderators, bei allen derselbe
   };

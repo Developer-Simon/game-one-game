@@ -7,7 +7,7 @@ const SAMPLE = 2000, LATE = 5000; // Quote alle zwei Sekunden, überzogen ab fü
 export function createRecord() {
   const closed = [], open = new Map(), mishaps = [], byMishap = new Map(), breaks = [], samples = [], moments = [], people = {};
   const air = { clean: 0, total: 0 };
-  let late = 0, brk = null, next = SAMPLE, now = 0, count = null, subs = new Set(), missed = false, credits = [], slips = 0;
+  let late = 0, brk = null, next = SAMPLE, now = 0, count = null, subs = new Set(), missed = false, credits = [], slips = {};
 
   const mishapOf = (m) => {
     if (!byMishap.has(m.id)) {
@@ -31,12 +31,12 @@ export function createRecord() {
         const e = open.get(id).e; e.late = Math.max(e.late, -t.left);
       }
       // Ein Fehler ohne offene Aufgabe steht nur als Eintrag für die Fehlerzahl des Abschnitts
-      if (slips) {
-        const cur = [...open.values()].find((o) => o.e.area === 'stage');
-        if (cur) cur.e.slips += slips;
-        else closed.push({ area: 'stage', segment: seg.id, name: seg.name, from: s.t, dur: 0, late: 0, slips, outcome: 'open', by: [] });
-        slips = 0;
+      for (const area in slips) { // je Bereich der offene Auftritt, sonst ein Eintrag für die Fehlerzahl
+        const cur = [...open.values()].find((o) => o.e.area === area);
+        if (cur) cur.e.slips += slips[area];
+        else closed.push({ area, segment: seg.id, name: seg.name, from: s.t, dur: 0, late: 0, slips: slips[area], outcome: 'open', by: [] });
       }
+      slips = {};
       for (const [id, { key, e }] of open) {
         if (list.some((t) => t.key + '|' + t.name === id)) continue;
         e.outcome = subs.has(key) ? 'sub' : missed ? 'missed' : count > s.players.length ? 'gone' : 'solved';
@@ -69,7 +69,7 @@ export function createRecord() {
     },
     rescued(keys) { for (const k of keys) subs.add(k); },
     missed() { missed = true; },
-    slip() { slips++; },
+    slip(area = 'stage') { slips[area] = (slips[area] ?? 0) + 1; },
     credit(id) { if (!credits.includes(id)) credits.push(id); },
     moment(t, label, review) { moments.push({ t, label, review }); },
     data(s) {

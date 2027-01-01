@@ -6,6 +6,7 @@ import { PROPS } from './mishaps.js';
 import { DESKS, HOST } from './layout.js';
 import { LADY } from './contest.js';
 import { hurt } from './standin.js';
+import { createRecord } from './record.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 
 const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
@@ -111,4 +112,20 @@ test('Protokoll: falsche Ersatz-Geste ist verpasst, die richtige gelöst', () =>
   const [wrong, right] = g.record().tasks.filter((t) => t.area === 'standin');
   assert.deepEqual([wrong.outcome, right.outcome], ['missed', 'solved']);
   assert.deepEqual(right.by, ['p0']);
+});
+
+test('Protokoll: eine falsche Ersatz-Geste zählt beim Ersatz, nicht beim offenen Auftritt', () => {
+  const s = {
+    t: 10_000, rundown: [{ id: 'intro', n: 0, from: 0, until: 60_000, name: 'Begrüßung' }], players: [{ id: 'p0', name: 'P0' }],
+    mishaps: [], ad: null, trouble: {}, rating: 50, change: null,
+    stage: { kind: 'shopping', phase: 'offer', left: 20_000, total: 20_000, n: 1, want: 'duck', text: '', tags: {}, options: [], delivered: false, carrier: null, lockedUntil: 0 },
+    standin: { phase: 'play', who: 'p0', gap: 0, left: 5000, total: 5000, emote: 0, n: 1, log: [], texts: [0] },
+  };
+  const rec = createRecord();
+  rec.watch(s, 50, true);
+  rec.slip('standin'); s.standin.gap = 900;
+  rec.watch(s, 50, true);
+  const { tasks } = rec.data(s);
+  assert.equal(tasks.find((t) => t.area === 'standin').slips, 1);
+  assert.equal(tasks.find((t) => t.area === 'stage').slips, 0);
 });
