@@ -5,6 +5,8 @@ import { MAX_FILE, backTarget, clearCharacter, fileName, loadCharacter, parseCha
 import { FEATURES, lookFor } from '../core/look.js';
 import { PLAYER_COLORS } from '../core/players.js';
 import { emoteButtons } from '../core/lobby.js';
+import { lineOf, loadSounds, play, shout, unlock } from '../core/audio.js';
+import { EMOTES, VOICES } from '../core/gestures/emotes.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXT = {
@@ -179,7 +181,19 @@ addEventListener('drop', (e) => {
 
 // ---------- Start ----------
 $('back').href = backTarget(new URLSearchParams(location.search).get('back'), location.href);
-emoteButtons($('lobbyEmotes'), (index) => preview?.gesture(index));
+// The emotes sound as in the games: a call in the first crew voice, or the figure sound where there is none
+let emotedAt = 0;
+function emote(index) {
+  const now = performance.now();
+  if (now - emotedAt < 600) return; // same pause as in the games
+  emotedAt = now;
+  preview?.gesture(index);
+  const { id } = EMOTES[index], line = lineOf(id, VOICES.length * Math.floor(Math.random() * 2));
+  if (line) shout(line); else play(id);
+}
+loadSounds();
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, unlock); // browsers allow sound only after input
+emoteButtons($('lobbyEmotes'), emote);
 showTab('head');
 sync();
 report();

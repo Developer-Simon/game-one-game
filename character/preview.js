@@ -1,4 +1,4 @@
-// The figure of the editor: one person on a small pedestal, turned by drag or keys, framed left of the panel.
+// The figure of the editor: one person on a rug in the dressing room, turned by drag or keys, framed left of the panel.
 // Needs WebGL: createPreview throws without it. Each change builds a new figure and swaps it in at once.
 import * as THREE from 'three';
 import { createStage } from '../core/stage.js';
@@ -6,6 +6,7 @@ import { dress } from '../core/look.js';
 import { PLAYER_COLORS } from '../core/players.js';
 import { EMOTES } from '../core/gestures/emotes.js';
 import { idle, life, person, pose, release, settle, walk } from '../core/figure.js';
+import { createRoom } from './room.js';
 
 const LIVELY = ['dance', 'help']; // the mouth stands open during these
 const FOCUS = {
@@ -44,13 +45,7 @@ export function createPreview(canvas, { panel = null } = {}) {
   rim.position.set(-2.4, 2, -2.2);
   scene.add(rim);
 
-  const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.66, 0.05, 56), new THREE.MeshStandardMaterial({ color: '#161824', roughness: 0.55, metalness: 0.1 }));
-  pedestal.position.y = -0.025;
-  pedestal.receiveShadow = true;
-  scene.add(pedestal);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.63, 0.006, 8, 64), new THREE.MeshBasicMaterial({ color: tint }));
-  ring.rotation.x = Math.PI / 2;
-  scene.add(ring);
+  scene.add(createRoom(tint));
 
   let figure = null, yaw = 0.3, spin = 0, pending = 0, drag = null, samples = [];
   let gesture = null, tab = 'head', time = 0, last = performance.now();
