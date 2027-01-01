@@ -45,7 +45,9 @@ const catchUp = (g) => {
   s.mishaps = s.mishaps.filter((m) => !(m.left < 0));
   if (s.standin?.left < 0) { s.standin = null; s.leaving = null; }
   const task = stageOf(s)?.task?.(s); // eine überfällige Rubrik ist fertig, der Wartende geht
-  if (task?.left < 0) { s.stage.phase = 'done'; if (s.stage.chef) s.stage.chef.until = s.t; }
+  if (task?.left < 0 && s.stage.kind === 'contest' && s.stage.phase === 'call') s.stage.ready = s.stage.who.map((id, k) => s.stage.ready[k] || !!id); // die Kandidaten kommen ans Pult
+  else if (task?.left < 0 && s.stage.kind === 'contest') s.stage.who.forEach((id) => g.act(id, 'answer' + (s.stage.right + 1) % 3)); // falsch geraten, die nächste Frage kommt
+  else if (task?.left < 0) { s.stage.phase = 'done'; if (s.stage.chef) s.stage.chef.until = s.t; }
   s.cams.forEach((k) => { if (!s.mishaps.some((m) => m.type === 'camera')) k.broken = false; });
 };
 
@@ -396,13 +398,15 @@ test('Einspieler: pünktlich zurück bringt Quote, aber nur einmal', () => {
 });
 
 test('Einspieler: verschlafen, zu früh, Schwarzbild', () => {
-  const a = film(); until(a, 'run'); assert.ok(a.s.rating < 46.5 && !a.s.news[0].good);
+  const a = film(); for (let i = 0; i < 200; i++) a.tick(50); assert.equal(a.s.stage.phase, 'wait', 'der Film startet nie von allein'); assert.ok(a.s.rating >= 49.9 && a.s.stage.left < 0);
+  a.act('p0', 'film'); assert.equal(a.s.stage.phase, 'run');
   const b = film(); b.act('p0', 'film'); b.act('p0', 'film'); assert.ok(b.s.stage.phase === 'back' && b.s.rating === 47);
   const c = film(); c.act('p0', 'film'); until(c, 'over'); c.act('p0', 'film'); assert.equal(c.s.rating, 57);
   const d = film(); d.act('p0', 'film'); until(d, 'black'); const r = d.s.rating;
   for (let i = 0; i < 20; i++) d.tick(50);
-  assert.ok(Math.abs(d.s.rating - r + 3) < 0.01); d.act('p0', 'film'); assert.equal(d.s.stage.phase, 'back');
-  const e = film(); e.act('p0', 'film'); until(e, 'black'); e.s.rating = 0.1; e.tick(50);
+  assert.ok(d.s.rating > r - 1 && d.s.stage.left < 0, 'ohne festen Abzug, nur die Überziehung'); d.act('p0', 'film'); assert.equal(d.s.stage.phase, 'back');
+  const e = film(); e.act('p0', 'film'); until(e, 'black'); e.s.rating = 0.1;
+  for (let i = 0; i < 400 && e.s.phase === 'running'; i++) e.tick(50);
   assert.equal(e.s.phase, 'over'); assert.equal(e.s.stage, null);
 });
 
@@ -488,23 +492,52 @@ test('Quiz: richtig, falsch, niemand, Quizmeister und Gleichstand', () => {
   g.act(st.who[0], 'answer' + st.right); assert.equal(st.phase, 'ask', 'gesperrt');
   g.act(st.who[1], 'answer' + st.right); assert.ok(g.s.rating === 54 && st.phase === 'pause' && st.points.join() === '0,1');
   while (st.phase === 'pause') g.tick(50);
-  g.s.rating = 50; const n = st.n; while (st.n === n && st.phase === 'ask') g.tick(50);
-  assert.ok(g.s.rating < 42 && !g.s.news.find((x) => x.type === 'quiz').good);
-  while (st.phase !== 'done') { g.s.rating = 50; g.tick(50); }
+  // Niemand weiß es: beide daneben, und erst dann ist die Frage zu
+  const n = st.n; g.s.rating = 50; g.act(st.who[0], 'answer' + (st.right + 1) % 3); g.act(st.who[1], 'answer' + (st.right + 1) % 3);
+  assert.ok(g.s.rating < 42 && st.phase === 'pause' && st.n === n && !g.s.news.find((x) => x.type === 'quiz').good);
+  const wrongAll = (h, y) => { if (y.phase === 'ask') y.who.forEach((id) => h.act(id, 'answer' + (y.right + 1) % 3)); };
+  while (st.phase !== 'done') { g.s.rating = 50; wrongAll(g, st); g.tick(50); }
   assert.match(g.s.master, new RegExp('Quizmeister: P\\d mit 1')); assert.ok(!atDesk(g.s, st.who[1]));
   while (g.s.phase === 'running') { g.s.rating = 50; g.tick(50); } assert.equal(g.s.newspaper.master, g.s.master);
-  const [h, x, sit] = contest(); sit(); while (x.phase !== 'done') { h.s.rating = 50; h.tick(50); } assert.match(h.s.master, /Ziege/);
+  const [h, x, sit] = contest(); sit(); while (x.phase !== 'done') { h.s.rating = 50; wrongAll(h, x); h.tick(50); } assert.match(h.s.master, /Ziege/);
 });
 
 test('Quiz: wer fehlt oder geht, wird ersetzt, und nichts bleibt hängen', () => {
-  const [g, st] = contest(); while (st.phase === 'call') g.tick(50);
-  assert.ok(g.s.t >= DESK_CALL && st.who[0] === LADY && st.who[1] === null && st.out[1]);
-  while (st.phase !== 'done') { g.s.rating = 50; g.tick(50); }
+  const [g, st] = contest(); while (st.left > -5000) g.tick(50);
+  assert.ok(st.phase === 'call' && st.who[0] !== LADY, 'wer nicht kommt, bleibt gerufen');
+  g.leave(st.who[0]); g.tick(50); assert.ok(st.who[0] === LADY && st.phase === 'call', 'Frau Krawuttke springt ein, der Zweite muss noch kommen');
+  g.leave(st.who[1]); g.tick(50); assert.ok(st.who[1] === null && st.out[1] && st.phase === 'ask');
+  for (let i = 0; i < 80 && st.phase === 'ask'; i++) { g.s.rating = 50; g.tick(50); }
+  assert.notEqual(st.phase, 'ask', 'sie antwortet nach drei Sekunden');
+  while (st.phase !== 'done') { g.s.rating = 50; catchUp(g); g.tick(50); }
   const [h, x, seat] = contest(); seat(); h.tick(50); h.s.rating = 50; h.leave(x.who[1]); h.tick(50);
   assert.ok(x.who[1] === LADY && h.s.rating > 49);
-  while (h.s.phase === 'running') { h.s.rating = 50; h.tick(50); }
+  while (h.s.phase === 'running') { h.s.rating = 50; catchUp(h); h.tick(50); }
   const [c, y, sit] = contest(3); sit(); c.tick(50); let lady = 0;
-  while (y.phase !== 'done') { c.s.rating = 50; c.tick(50); if (y.phase === 'ask' && y.out[1]) lady++; assert.ok(y.phase !== 'ask' || !y.out[1] || y.left <= y.total / 3, 'sie wartet zwei Drittel der Zeit'); }
+  while (y.phase !== 'done') { c.s.rating = 50; catchUp(c); c.tick(50); if (y.phase === 'ask' && y.out[1]) lady++; assert.ok(y.phase !== 'ask' || !y.out[1] || y.left <= 0, 'sie wartet, bis die Zeit um ist'); }
+});
+
+test('Quiz: ohne Kandidaten, die gehen, bleibt keine Frage offen, und Frau Krawuttke antwortet binnen drei Sekunden', () => {
+  const [g, st, seat] = contest(); seat(); g.tick(50); assert.equal(st.phase, 'ask');
+  g.leave(st.who[0]); g.leave(st.who[1]); g.tick(50);
+  assert.ok(st.who[0] === LADY && st.who[1] === null && st.out[1] && st.left > 0);
+  let ms = 0; while (st.phase === 'ask' && ms < 4000) { g.s.rating = 50; g.tick(50); ms += 50; }
+  assert.notEqual(st.phase, 'ask'); assert.ok(ms <= 3100, `${ms} ms`);
+});
+
+test('Quiz: Frau Krawuttke wartet, bis die Zeit um ist, und antwortet dann nach drei Sekunden', () => {
+  const [g, st, seat] = contest(2), k = st.who.indexOf(LADY); seat(); g.tick(50);
+  assert.equal(st.phase, 'ask');
+  while (st.left > 0) { g.s.rating = 50; g.tick(50); assert.ok(st.phase === 'ask' && !st.out[k], 'sie wartet, bis die Zeit um ist'); }
+  let ms = 0; while (st.phase === 'ask' && !st.out[k] && ms < 5000) { g.s.rating = 50; g.tick(50); ms += 50; }
+  assert.ok(ms >= 2900 && ms <= 3150, `${ms} ms`);
+});
+test('Quiz: ist der Mensch schon raus, zählt Frau Krawuttke ihre drei Sekunden sofort', () => {
+  const [g, st, seat] = contest(2), k = st.who.indexOf(LADY), human = 1 - k; seat(); g.tick(50);
+  g.act(st.who[human], 'answer' + (st.right + 1) % 3);
+  assert.ok(st.out[human] && st.left > 0 && st.phase === 'ask');
+  let ms = 0; while (st.phase === 'ask' && !st.out[k] && ms < 5000) { g.s.rating = 50; g.tick(50); ms += 50; }
+  assert.ok(ms >= 2900 && ms <= 3150 && st.left > 0, `${ms} ms`);
 });
 
 test('Quiz: der Chef hält alles an, Kandidaten sind sicher', () => {
@@ -834,7 +867,7 @@ test('Umbau: zu langsam wartet die Crew, die Zeit läuft über, nichts räumt si
   Object.assign(d.set('kitchen'), { ...L.DEPOT.kitchen, at: 'depot' }); d.g.tick(50);
   assert.equal(d.c.phase, 'done');
   const change = d.g.s.rundown.find((x) => x.id === 'change'); assert.equal(change.until, change.from, 'entfällt ganz');
-  while (d.g.s.stage?.kind === 'clip') { d.g.s.rating = 50; d.g.tick(50); if (d.g.s.stage?.phase === 'black') d.g.act('p0', 'film'); }
+  while (d.g.s.stage?.kind === 'clip') { d.g.s.rating = 50; d.g.tick(50); if (['wait', 'black'].includes(d.g.s.stage?.phase)) d.g.act('p0', 'film'); }
   assert.ok(segmentAt(d.g.s.rundown, d.g.s.t).id === 'guest');
 });
 
@@ -1315,20 +1348,22 @@ test('Außenreporter: falsche Person, Mikro beim Falschen, niemand gefragt', () 
   while (st.phase === 'talk') g.tick(50);
   assert.equal(st.log[0], false, 'Mikro nie hinübergehalten'); assert.notEqual(g.s.line.pool, 'hostStreetReply', 'was man nicht hört, kommentiert er nicht');
   while (st.phase !== 'find') g.tick(50);
-  while (st.phase === 'find') g.tick(50);
-  assert.deepEqual(st.log, [false, false]);
+  for (let i = 0; i < 200; i++) g.tick(50);
+  assert.equal(st.phase, 'find', 'niemand fragt nach, die Suche bleibt offen'); assert.ok(st.left < 0);
+  assert.deepEqual(st.log, [false]);
 });
 test('Außenreporter: Das Stativ schwenkt von selbst auf das Gespräch', () => {
   const g = street(2), st = gearUp(g);
   g.act('p0', 'cut3');
   for (let n = 0; n < 3; n++) { stop(g); run(g, 2.5); assert.ok(framed(g.s), `Platz ${st.asked}`); g.act(st.rep, 'turn'); while (st.phase === 'talk') g.tick(50); assert.equal(st.log[n], true); while (st.phase === 'pause') g.tick(50); }
 });
-test('Außenreporter: Kommt niemand, geht Frau Krawuttke, und es gibt keine Punkte', () => {
+test('Außenreporter: Kommt niemand, bleibt die Crew gerufen, und geht der Reporter, springt Frau Krawuttke ein', () => {
   const g = street(5), { rep } = g.s.stage;
   for (let i = 0; i < 262; i++) { g.tick(100); g.s.rating = 50; }
   const st = g.s.stage;
+  assert.equal(st.rep, rep); assert.equal(st.phase, 'call'); assert.ok(st.left < 0, 'wer nicht kommt, bleibt gerufen');
+  g.leave(rep); g.tick(50);
   assert.equal(st.rep, 'lady'); assert.equal(st.op, null); assert.equal(st.phase, 'find');
-  assert.ok(!onChairOrBound(g, rep));
   while (['find', 'talk', 'pause'].includes(st.phase)) { g.tick(50); g.s.rating = 50; }
   assert.deepEqual(st.log, [false, false, false]);
   while (g.s.stage) { g.tick(50); g.s.rating = 50; }
@@ -1366,7 +1401,7 @@ test('Außenreporter: Der Störenfried kostet, wenn er auf Sendung winkt', () =>
 test('Außenreporter: Kamera 4 gibt es nur in dieser Rubrik, danach fällt sie aus', () => {
   const g = street(3);
   gearUp(g); g.act('p0', 'cut3'); assert.equal(g.s.live, 3);
-  while (g.s.stage) { g.s.rating = 50; g.tick(50); }
+  while (g.s.stage) { g.s.rating = 50; catchUp(g); g.tick(50); }
   assert.equal(g.s.live, 1);
   g.act('p0', 'cut3'); assert.equal(g.s.live, 1);
 });

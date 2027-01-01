@@ -112,6 +112,19 @@ for (const [kind, phase] of [['shopping', 'offer'], ['weather', 'ask']]) {
     assert.ok(st.phase === phase && !st.who);
   });
 }
+test('Überziehen: ein gerufener Kandidat im Quiz, der geht, wird binnen 100 ms von Frau Krawuttke ersetzt', () => {
+  const g = crew(4, 7, 'normal', false, ['quiz', 'finale'], null, false, null, true); g.tick(50);
+  const st = g.s.stage; assert.equal(st.phase, 'call');
+  overtime(g); assert.ok(st.left < 0 && st.phase === 'call');
+  g.leave(st.who[0]); g.tick(50); g.tick(50);
+  assert.ok(st.who[0] === 'lady' && st.ready[0] && st.phase === 'call' && g.s.lady?.desk === 0);
+});
+test('Überziehen: ein gerufener Reporter, der geht, wird binnen 100 ms von Frau Krawuttke ersetzt', () => {
+  const g = called('outside', 4), st = g.s.stage, rep = st.rep;
+  overtime(g); assert.ok(st.left < 0 && st.phase === 'call' && st.rep === rep);
+  g.leave(rep); g.tick(50); g.tick(50);
+  assert.ok(st.rep === 'lady' && st.phase === 'find');
+});
 test('Überziehen: ein gerufener Studiogast, der geht, wird binnen 100 ms von Frau Krawuttke ersetzt', () => {
   const g = crew(4, 7, 'normal', false, ['guest', 'finale'], 'quiz', false, null, true); g.tick(50);
   const st = g.s.stage; assert.equal(st.phase, 'call');

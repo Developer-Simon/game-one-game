@@ -115,23 +115,11 @@ export function tick(ctx, dt, frozen) {
   track(s, st.asked === null ? null : PASSERS[st.asked], reporter(s), dt);
   traffic(ctx, dt);
   st.left -= dt;
-  if (st.phase === 'call') {
-    if (ready(s)) return begin(ctx);
-    if (st.left > 0) return;
-    if (!miked(s)) { ctx.score(-4); ctx.say('steht nicht mit dem Mikro auf der Straße. Frau Krawuttke geht selbst hinaus.', false, 'call', player(s, st.rep).name); standIn(ctx); }
-    return begin(ctx);
-  }
+  if (st.phase === 'call') { if (ready(s)) begin(ctx); return; } // wartet, bis Mikro und Kamera draußen sind
   if (st.phase === 'home') { switched(ctx, false); if (!st.switchBy) st.phase = 'done'; return; }
   switched(ctx, true);
   if (st.phase === 'pause') { if (st.left <= 0) { if (st.n < ROUNDS) find(ctx); else goHome(ctx); } return; }
-  if (st.phase === 'find') {
-    if (st.rep === LADY) return stroll(ctx, dt);
-    if (st.left > 0) return;
-    ctx.score(-4);
-    ctx.say('Niemand wurde befragt. Man hört nur den Wind und einen Hund.', false, 'street');
-    st.log = [...st.log, false]; st.reply = false;
-    return enter(st, 'pause', PAUSE);
-  }
+  if (st.phase === 'find') { if (st.rep === LADY) stroll(ctx, dt); return; } // wartet, bis die Regie jemanden auswählt
   // Im Gespräch: erst die Frage, dann die Antwort. Das Mikro gehört zu dem, der redet
   const speaks = ASK + ANSWER - st.left < ASK ? 'rep' : 'passer', at = PASSERS[st.asked], who = reporter(s);
   if (speaks !== st.turn) { st.turn = speaks; if (speaks === 'passer') ctx.speak('street', answerOf(st)); }
@@ -193,11 +181,20 @@ export function act(ctx, p, name, i, value) {
   }
   return false;
 }
+// Nur aufräumen, ohne Punkte
 export function end(ctx) {
   const { s } = ctx;
-  if (s.live === FIELD) { s.live = 1; ctx.score(-3); ctx.say('Die Außenkamera geht aus. Im Studio merkt es zuerst niemand.', false, 'street'); }
+  if (s.live === FIELD) s.live = 1;
   s.players.forEach((p) => { if (GEAR.includes(p.item)) p.item = null; });
   Object.assign(s.field, CAM_RACK, { by: null });
+}
+
+// Offen, solange die Crew nicht draußen steht (call) oder niemand befragt ist (find)
+export function task(s) {
+  const st = st0(s);
+  if (st?.phase === 'call') return { left: st.left, total: st.total, name: 'die Außenreporter', helper: 'Frau Krawuttke' };
+  if (st?.phase === 'find') return { left: st.left, total: st.total, name: `Interview ${st.n}`, helper: 'Frau Krawuttke' };
+  return null;
 }
 
 // ---------- Texte für die Anzeige ----------

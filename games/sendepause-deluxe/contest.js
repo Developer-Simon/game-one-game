@@ -22,7 +22,7 @@ export const QUESTIONS = [
 ];
 export const LADY = 'lady', CALL = 12_000, SHOWN = 2500, FAR = 9, AHEAD = 0.45;
 export const DESK_NAMES = ['blaue', 'orange'];
-const PAUSE = 2500, LETTERS = ['A', 'B', 'C'];
+const PAUSE = 2500, REACH = 3000, LETTERS = ['A', 'B', 'C'];
 const nameOf = (s, id) => (id === LADY ? 'Frau Krawuttke' : s.players.find((p) => p.id === id)?.name ?? 'Niemand');
 const isOn = (st) => st?.kind === 'contest' && st.phase !== 'done';
 
@@ -41,18 +41,19 @@ export function start(ctx, seg) {
   };
   ctx.say(list.length > 1 ? `und ${list[1].name} treten im Quiz an!` : 'tritt gegen Frau Krawuttke an!', true, 'call', list[0].name);
 }
-// Frau Krawuttke springt ein, aber nur einmal. Danach bleibt ein Pult leer
-function replace({ s }, k) {
-  const st = s.stage, free = !st.who.includes(LADY);
+// Frau Krawuttke springt ein, aber nur einmal. Danach bleibt ein Pult leer, und ein leeres Pult ist für die Frage aus
+function replace(ctx, k) {
+  const { s } = ctx, st = s.stage, free = !st.who.includes(LADY);
   st.who = st.who.map((w, i) => (i !== k ? w : free ? LADY : null));
   st.ready = st.ready.map((r, i) => (i === k ? free : r));
   st.points = st.points.map((n, i) => (i === k ? 0 : n)); // sie fängt bei null an
   if (free) s.lady = { from: s.t, until: FAR_OFF, desk: k };
+  if (st.phase === 'ask' && !free) { st.out = st.out.map((o, i) => o || i === k); if (st.out.every(Boolean)) rest(ctx, null); }
 }
 function sign(ctx) { const st = ctx.s.stage; st.sign = ctx.pick(EMOTES.map((_, i) => i).filter((i) => i !== st.sign)); st.shows = []; }
 function ask(ctx) {
   const st = ctx.s.stage;
-  Object.assign(st, { q: st.order[st.n], n: st.n + 1, phase: 'ask', left: st.time, total: st.time, right: Math.floor(ctx.random() * 3), lit: [null, null], by: [null, null], out: st.who.map((w) => !w), result: null, dares: st.time * ctx.random() / 3 });
+  Object.assign(st, { q: st.order[st.n], n: st.n + 1, phase: 'ask', left: st.time, total: st.time, right: Math.floor(ctx.random() * 3), lit: [null, null], by: [null, null], out: st.who.map((w) => !w), result: null, reach: REACH });
   ctx.s.asked = [...(ctx.s.asked ?? []).filter((i) => i !== st.q), st.q]; // fragt erst alles andere, bevor sie wiederkommt
   sign(ctx);
   ctx.speak('hostContest', st.q);
@@ -80,6 +81,8 @@ function reply(ctx, k, i) {
   ctx.say(`liegt daneben: ${QUESTIONS[st.q].answers[i]}.`, false, 'silly', name);
   if (st.out.every(Boolean)) rest(ctx, null);
 }
+// Frau Krawuttke wartet, bis die Zeit um ist, oder bis beide Menschen raus sind
+const humansOut = (st) => st.who.every((w, j) => w === LADY || st.out[j]);
 function finish(ctx) {
   const { s } = ctx, st = s.stage, [a, b] = st.points, best = a === b ? null : st.who[a > b ? 0 : 1];
   st.phase = 'done';
@@ -115,21 +118,14 @@ export function tick(ctx, dt, frozen) {
   st.who.forEach((id, k) => { if (id && id !== LADY && !s.players.some((p) => p.id === id)) replace(ctx, k); }); // er hat das Spiel verlassen
   if (frozen) { for (const x of st.shows ?? []) x.until += dt; return; }
   st.left -= dt;
-  if (st.phase === 'call') {
-    if (st.left <= 0) {
-      for (const k of [0, 1]) if (!st.ready[k] && st.who[k]) {
-        ctx.score(-4);
-        ctx.say('kommt nicht ans Pult. Frau Krawuttke hat ohnehin gerade Zeit.', false, 'call', nameOf(s, st.who[k]));
-        replace(ctx, k);
-      }
-    } else if (!st.ready.every(Boolean)) return;
-    return ask(ctx);
-  }
+  if (st.phase === 'call') { if (st.who.every((id, k) => !id || st.ready[k])) ask(ctx); return; } // wartet, bis alle am Pult stehen
   if (st.phase === 'pause') { if (st.left <= 0) { if (st.n < st.count) ask(ctx); else finish(ctx); } return; }
   whisper(ctx);
   const k = st.who.indexOf(LADY);
-  if (k >= 0 && !st.out[k] && st.left <= st.dares) { reply(ctx, k, ctx.random() < 0.5 ? st.right : (st.right + 1) % 3); if (st.phase !== 'ask') return; }
-  if (st.left <= 0) rest(ctx, null);
+  if (k >= 0 && !st.out[k]) {
+    if (st.left <= 0 || humansOut(st)) st.reach -= dt;
+    if (st.reach <= 0) reply(ctx, k, ctx.random() < 0.5 ? st.right : (st.right + 1) % 3);
+  }
 }
 export function act(ctx, p, name, i) {
   const st = ctx.s.stage, k = st.who.indexOf(p.id);
@@ -154,11 +150,19 @@ export function emoted(ctx, p, emote) {
   }
   st.shows = [...st.shows.filter((x) => x.id !== p.id), { id: p.id, emote, until: s.t + SHOWN, seen: [] }];
 }
-export function end(ctx) {
-  const st = ctx.s.stage;
+// Nur aufräumen, ohne Punkte
+export function end({ s }) {
+  const st = s.stage;
   if (st.phase === 'done') return;
-  if (st.phase === 'ask') rest(ctx, null);
-  finish(ctx);
+  st.phase = 'done';
+  if (s.lady) s.lady = { ...s.lady, until: s.t };
+}
+// Offen, solange die Kandidaten nicht am Pult stehen und solange eine Frage niemand beantwortet
+export function task({ stage: st }) {
+  if (!isOn(st)) return null;
+  if (st.phase === 'call') return { left: st.left, total: st.total, name: 'die Kandidaten', helper: 'Frau Krawuttke' };
+  if (st.phase === 'ask') return { left: st.left, total: st.total, name: `Frage ${st.n}`, helper: 'Frau Krawuttke' };
+  return null;
 }
 
 // ---------- Texte für die Anzeige ----------
