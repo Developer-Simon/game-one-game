@@ -328,7 +328,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
       if (s.standins) standin.plan(ctx);
       if (pre && (plan.pre || s.probes.length)) {
         preshow.begin(s); s.mood = 0.55; s.pre.queue = [...s.probes];
-        if (!plan.pre) Object.assign(s.pre, { at: CROWD_SEATED, left: 0, said: 4, clap: true }); // ohne Vorlauf: nur Proben, dann der Countdown
+        if (!plan.pre) { // ohne Vorlauf: nur Proben, dann der Countdown. Der Moderator steht schon in der Studio
+          Object.assign(s.pre, { at: CROWD_SEATED, left: 0, said: 4, clap: true });
+          host.arrive(s.host, CROWD_SEATED);
+        }
       }
       s.phase = 'running';
       s.newspaper = null;

@@ -4,7 +4,8 @@ import { createGame } from './rules.js';
 import { brew, dish, perform, priceOf, propOf, report, rng, whisper } from './testcrew.js';
 import { needs } from './cooking.js';
 import { ACTS } from './guest.js';
-import { DESKS } from './layout.js';
+import { CROWD_SEATED, DESKS } from './layout.js';
+import { arrive, freshHost } from './host.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 
 const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
@@ -148,4 +149,55 @@ test('Probe Straße: ein Interview mit falschem Mikro beendet sie nicht, erst ei
   assert.equal(probe(g).step, 'try');
   for (let t = 0; t < 120_000 && probe(g).step === 'try'; t += 100) { report(g, p, 'ask', true); report(g, p, 'turn', true); g.tick(100); }
   assert.equal(probe(g).step, 'dark');
+});
+
+// Ein Gast braucht drei Leute am Tisch, sonst gibt es keine Bühne. Die Probe darf dann nicht offen bleiben
+const custom = (ids, n, seen = []) => {
+  const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', ...ids, 'finale'] });
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 10, seen: ['basics', ...seen] });
+  g.setComplexity(10); g.start();
+  return g;
+};
+const otherActs = (act) => Object.keys(ACTS).filter((a) => a !== act).map((a) => 'act:' + a);
+
+test('Gast-Probe mit drei Leuten: geht der Gerufene, beginnt die Sendung ohne Abstimmung', () => {
+  const g = start('guest', 3, otherActs(Object.keys(ACTS)[0]));
+  until(g, () => probe(g)?.step === 'try');
+  assert.equal(probe(g).id, 'guest');
+  g.leave(g.s.stage.who);
+  until(g, () => !g.s.pre, 120_000);
+});
+
+test('Crew fällt auf zwei, während die Gast-Probe noch wartet: sie wird übersprungen', () => {
+  const g = custom(['cooking', 'guest'], 3, otherActs(Object.keys(ACTS)[0]));
+  until(g, () => probe(g)?.step === 'try');
+  assert.equal(probe(g).id, 'cooking');
+  const st = () => g.s.stage;
+  if (st().phase === 'call') { g.move(st().who, { ...st().spot, yaw: 0 }); g.act(st().who, 'mark'); }
+  const spare = g.s.players.find((q) => q.id !== st().who && q.id !== g.s.stage.who);
+  g.leave(spare.id);
+  until(g, () => st().phase === 'step' && !st().alone, 120_000);
+  solveCooking(g);
+  until(g, () => probe(g)?.step !== 'try', 5000);
+  const seen = [];
+  until(g, () => { if (probe(g)) seen.push(probe(g).id); return !g.s.pre; }, 120_000);
+  assert.ok(!seen.includes('guest'));
+});
+
+test('Abstimmung: Alle verbleibenden Daumen hoch beenden die Probe, auch wenn einer vorher ging', () => {
+  const g = start('shopping', 2);
+  until(g, () => probe(g)?.step === 'try');
+  const [a, b] = g.s.players;
+  g.act(a.id, 'emote', THUMBS);
+  g.leave(b.id);
+  until(g, () => probe(g)?.step === 'dark', 2000);
+});
+
+test('ohne Vorlauf steht der Moderator beim Start schon in der Studio', () => {
+  const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'cooking', 'finale'] });
+  g.join('a', 'A', { level: 10, seen: ['basics'] }); g.setPlan({ count: 2, off: [], acts: [], pre: false }); g.start();
+  const ref = { ...freshHost() };
+  arrive(ref, CROWD_SEATED);
+  assert.deepEqual([g.s.host.x, g.s.host.z], [ref.x, ref.z]);
+  assert.equal(g.s.host.moving, ref.moving);
 });

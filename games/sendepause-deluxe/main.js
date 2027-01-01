@@ -323,7 +323,7 @@ function renderSheets(mine) {
     }));
     const people = view.players.length;
     box.nextElementSibling.textContent = `${LEVELS[view.difficulty].text}. Für ${people} ${people === 1 ? 'Person' : 'Leute'} kommt etwa alle ${Math.round(tuning(people, view.difficulty).every / 1000)} Sekunden eine Panne.`;
-    const st = isHost ? suggestStufe(career.history()) : null, hint = box.parentElement.querySelector('.stufeHint');
+    const st = isHost && !testing ? suggestStufe(career.history()) : null, hint = box.parentElement.querySelector('.stufeHint');
     hint.hidden = !st;
     hint.textContent = st ? `Vorgeschlagen: ${LEVELS[st.level].name}, ${st.reason}` : '';
   }
@@ -378,7 +378,7 @@ addEventListener('keydown', (e) => { if (e.code === 'Escape' && $('plan').classL
 
 const switches = []; // je Zeile: Schalter und welche Liste im Plan er ändert
 const addSwitch = (list, id, name, note) => {
-  const input = el('input', { type: 'checkbox', onchange: () => { const off = view.plan[list]; choosePlan({ ...view.plan, [list]: input.checked ? off.filter((x) => x !== id) : [...off, id] }); } });
+  const input = el('input', { type: 'checkbox', onchange: () => { const off = view.plan[list].filter((x) => x !== id); choosePlan({ ...view.plan, [list]: input.checked ? off : [...off, id] }); } });
   input.setAttribute('role', 'switch');
   const hint = el('small');
   switches.push({ list, id, key: list === 'acts' ? `act:${id}` : id, input, hint, note });
@@ -402,9 +402,14 @@ function renderPlan() {
   $('planLength').textContent = `rund ${time} Minuten, ${plan.count} Rubriken`;
   $('planCount').value = plan.count;
   $('planCount').setAttribute('aria-valuetext', $('planLength').textContent);
-  for (const { list, id, key, input, hint, note } of switches) {
-    const locked = !unlocked(key, view.complexity), on = !locked && !plan[list].includes(id);
-    const openOn = switches.filter((x) => x.list === list && unlocked(x.key, view.complexity) && !plan[list].includes(x.id)).length;
+  // Ist keine freigeschaltete Rubrik an, spielt allowed() trotzdem alle: dann zeigen die Schalter alle an (nur Anzeige, der Plan bleibt)
+  const unlockedOff = switches.filter((x) => x.list === 'off' && unlocked(x.key, view.complexity));
+  const fallback = unlockedOff.length > 0 && unlockedOff.every((x) => plan.off.includes(x.id));
+  const onNow = (x) => unlocked(x.key, view.complexity) && ((fallback && x.list === 'off') || !plan[x.list].includes(x.id));
+  for (const x of switches) {
+    const { list, id, key, input, hint, note } = x;
+    const locked = !unlocked(key, view.complexity), on = onNow(x);
+    const openOn = switches.filter((y) => y.list === list && onNow(y)).length;
     input.checked = on;
     input.disabled = !isHost || locked || (on && openOn === 1); // eine bleibt immer übrig, gezählt werden nur die freigeschalteten
     hint.textContent = locked ? `ab Level ${UNLOCKS[key]}` : note(people);

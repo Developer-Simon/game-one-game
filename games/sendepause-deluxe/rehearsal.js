@@ -36,7 +36,9 @@ function solved(s, probe) {
 const lost = (s, q) => q.id !== 'basics' && (!s.stage || ['done', 'sub', 'back'].includes(s.stage.phase)); // vorbei, ohne dass es geklappt hat
 
 function next(ctx) {
-  const { s } = ctx, q = s.pre.queue.shift();
+  const { s } = ctx;
+  let q = s.pre.queue.shift();
+  while (q?.id === 'guest' && s.players.length < 3) q = s.pre.queue.shift(); // ohne drei Leute gibt es keine Bühne für den Gast
   s.pre.probe = q ? { ...q, step: 'intro', left: INTRO, votes: [], done: {} } : null;
   if (q) open(ctx, s.pre.probe);
 }
@@ -52,6 +54,7 @@ export function tick(ctx, dt) {
   const probe = p.probe;
   s.t += dt;
   if (probe.step === 'dark') { if ((probe.left -= dt) <= 0) next(ctx); return true; }
+  if (s.players.length && s.players.every((q) => probe.votes.includes(q.id))) { leave(ctx); return true; } // wer noch da ist, hat abgestimmt: auch wenn die Abstimmung vor einem Abgang war
   if (probe.step === 'intro' && (probe.left -= dt) <= 0) probe.step = 'try';
   if (probe.id === 'basics') {
     if (probe.step === 'try') {
@@ -63,7 +66,10 @@ export function tick(ctx, dt) {
     stageOf(s)?.tick(ctx, dt, false);
     ctx.hostWalks(dt);
     if (s.stage && stageOf(s)?.task?.(s)) s.stage.left = s.stage.total; // ohne Uhr: Wer auf die Crew wartet, wartet ewig
-    if (lost(s, probe) && !solved(s, probe)) { ctx.closeStage(); open(ctx, probe); }
+    if (lost(s, probe) && !solved(s, probe)) {
+      if (probe.id === 'guest' && s.players.length < 3) { leave(ctx); return true; } // ohne Bühne geht der Gast nicht wieder auf
+      ctx.closeStage(); open(ctx, probe);
+    }
   }
   if (probe.step === 'try' && solved(s, probe)) leave(ctx);
   return true;
