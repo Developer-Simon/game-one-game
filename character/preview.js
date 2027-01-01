@@ -10,7 +10,7 @@ import { idle, life, person, pose, release, settle, walk } from '../core/figure.
 const LIVELY = ['dance', 'help']; // the mouth stands open during these
 const FOCUS = {
   head: { y: 1.6, height: 1.0, width: 0.9 }, // head and hair, centred
-  clothes: { y: 0.95, height: 2.1, width: 1.2 }, // the whole figure
+  clothes: { y: 0.95, height: 2.3, width: 1.2 }, // the whole figure, with a margin above and below
 };
 const TURN_PER_PIXEL = 0.01;
 const KEY_TURN = 0.4; // radians per key press

@@ -46,8 +46,10 @@ function report(extra = '') {
 // One confirmation dialog for replacing and removing; resolves true on the confirm button
 function ask(title, confirm) {
   const dialog = $('confirm');
+  if (dialog.open) return Promise.resolve(false); // a second question while one is open: no answer for it
   $('confirmTitle').textContent = title;
   $('confirmOk').textContent = confirm;
+  dialog.returnValue = ''; // Escape closes with the old value otherwise
   dialog.showModal();
   return new Promise((resolve) => {
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true });
