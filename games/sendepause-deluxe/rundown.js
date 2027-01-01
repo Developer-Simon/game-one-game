@@ -67,8 +67,15 @@ function series(random, ids, age, count) {
   return list;
 }
 // ages: Sendungen seit dem letzten Mal. Zwischen zwei Rubriken wird umgebaut, mal mit und mal ohne Einspieler davor
-export function drawRundown(random, ages = {}, players = 4, plan = PLAN, level = 'normal', can = () => true) {
-  const ids = allowed(plan, players, can), age = (id) => ages[id] ?? 0;
+// unknown: Rubriken, die diese Crew noch nicht kennt. Davon kommen höchstens zwei in die Sendung, welche, entscheidet das Los
+export function drawRundown(random, ages = {}, players = 4, plan = PLAN, level = 'normal', can = () => true, unknown = []) {
+  let ids = allowed(plan, players, can);
+  const open = ids.filter((id) => unknown.includes(id));
+  if (open.length > 2) {
+    const keep = open.map((id) => [random(), id]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((x) => x[1]);
+    ids = ids.filter((id) => !open.includes(id) || keep.includes(id));
+  }
+  const age = (id) => ages[id] ?? 0;
   const list = (plan.count === 2 && pair(random, ids, age)) || series(random, ids, age, plan.count);
   let clips = 0;
   const between = () => { if (ids.length === 1) return []; const clip = clips < MOST_CLIPS && random() < 0.5 && can('clip'); clips += clip; return clip ? ['clip', 'change'] : ['change']; };

@@ -18,7 +18,7 @@ import { HOLD, LASTS, PLACES, running } from './weather.js';
 import { atDesk, CALL as DESK_CALL, FAR, LADY, QUESTIONS as RIDDLES } from './contest.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { needs, SMOKE, TASTE } from './cooking.js';
-import { unlocked } from './progress.js';
+import { unlocked, UNLOCKS } from './progress.js';
 import { CALL as MARK_CALL, front, onMark } from './actor.js';
 import { card as standCard, hurt, presenter, WHY } from './standin.js';
 import { openDoors } from './doors.js';
@@ -1691,4 +1691,54 @@ test('auf jedem Level mit 1 bis 8 Leuten entsteht ein Ablauf ohne Gesperrtes', (
     while (g.s.phase === 'running' && g.s.t < 200_000) { g.tick(250); g.s.mishaps.forEach((m) => seen.add(m.type)); if (g.s.stage?.kind === 'guest' && g.s.stage.act) seen.add('act:' + g.s.stage.act); if (g.s.standin) seen.add('standin'); if (g.s.spot) seen.add('spot'); }
     for (const key of seen) assert.ok(unlocked(key, level), `${key} auf Level ${level}`);
   }
+});
+
+const knowing = (seen, n = 4, opts = {}) => {
+  const g = createGame(rng(5), opts);
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 10, seen });
+  g.setComplexity(10);
+  return g;
+};
+const ALL = Object.keys(UNLOCKS);
+
+test('höchstens zwei unbekannte Rubriken je Sendung', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const g = knowing(['cooking', 'basics'], 4, { pre: true });
+    g.setPlan({ count: 12, off: [], acts: [] }); g.start();
+    const unknown = new Set(g.s.rundown.map((x) => x.id).filter((id) => RUBRICS[id].slot && id !== 'cooking' && id !== 'guest'));
+    assert.ok(unknown.size <= 2, [...unknown].join());
+    assert.ok(g.s.probes.length <= 2);
+  }
+});
+
+test('wer alles kennt, probt nichts', () => {
+  const g = knowing(ALL); g.start();
+  assert.deepEqual(g.s.probes, []);
+  assert.deepEqual(g.s.novel, []);
+});
+
+test('eine neue Panne kommt allein und mit doppelter Zeit', () => {
+  const fresh = knowing(ALL.filter((k) => k !== 'camera'), 4, { events: false }), old = knowing(ALL, 4, { events: false });
+  for (const g of [fresh, old]) { g.start(); g.spawn('camera'); }
+  assert.equal(fresh.s.mishaps[0].total, old.s.mishaps[0].total * 2);
+  assert.equal(fresh.s.mishaps[0].novel, true);
+  assert.ok(MISHAPS.camera.intro);
+});
+
+test('die Auswertung nennt Rubriken und Bekanntes, abgesetzt zählt nur Fertiges', () => {
+  const done = knowing([], 3, { events: false }), off = knowing([], 3, { events: false });
+  done.start(); done.s.t = showTime(done.s.rundown); done.tick(1);
+  assert.equal(done.s.newspaper.xp.rubrics, done.s.rundown.filter((x) => RUBRICS[x.id].slot).length);
+  assert.ok(done.s.newspaper.xp.met.includes('basics'));
+  off.start(); off.s.rating = 0; off.tick(1);
+  assert.equal(off.s.newspaper.xp.rubrics, 0);
+});
+
+test('ein Neuling bei einem Host auf Level 10', () => {
+  const g = createGame(rng(9), { pre: true });
+  g.join('h', 'Simon', { level: 10, seen: ALL }); g.join('n', 'Max', { level: 1, seen: [] });
+  assert.deepEqual(g.s.suggestion, { value: 2, reason: 'weil Max auf Level 1 ist' });
+  g.start();
+  assert.equal(g.s.probes[0].id, 'basics');
+  assert.ok(g.s.probes.length >= 2 && g.s.probes.length <= 3);
 });

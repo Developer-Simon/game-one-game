@@ -51,11 +51,12 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const shuffle = (l) => l.map((x) => [random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   let ages = {}; // Sendungen, seit denen eine Rubrik fehlt
   let plan = PLAN;
-  const draw = (players = 4, level = 'normal', gate) => (rundown ? buildRundown(rundown, 0, players, level) : drawRundown(random, ages, players, plan, level, gate));
+  const draw = (players = 4, level = 'normal', gate, unknown) => (rundown ? buildRundown(rundown, 0, players, level) : drawRundown(random, ages, players, plan, level, gate, unknown));
   const s = { phase: 'lobby', players: [], round: 0, newspaper: null, difficulty: 'normal', social: [], plan, talks: 0, complexity: MAX_LEVEL, suggestion: null, rundown: draw() };
   // Komplexität: was das Level der Crew freigibt. Ohne Profil ist alles offen (wie bisher)
   const can = (key) => unlocked(key, s.complexity);
   let wish = null; // Wunsch des Hosts, nur bis zum Ende der Sendung gültig
+  const met = new Set(); // Rubriken, Auftritte und Pannen, die in dieser Sendung vorkamen
   // Nach jeder Änderung an der Crew: Vorschlag und geltende Komplexität
   const rate = () => {
     const known = s.players.filter((p) => p.level);
@@ -73,7 +74,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     t: 0, rating: 50, news: [], mishaps: [], facing: 1, live: 1, level: 0, mood: 0.8,
     cams: cameras.freshCams(), field: cameras.freshField(), ops: [], host: host.freshHost(), lostFor: 0, moanAt: 0, speaker: 'host', trouble: { picture: false, sound: false, crowd: false },
     coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, laughs: 0, danceAt: 0, stage: null, seat: null, lady: null, line: null, spot: null, spots: 0, spotAt: 0, master: null,
-    standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null, handed: null, acts: null,
+    standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null, handed: null, acts: null, novel: [], probes: [],
     change: null, sets: change.place(s.rundown), curtain: curtain.freshCurtain(), doors: doors.freshDoors(),
   });
   fresh();
@@ -95,13 +96,15 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const cameraOk = (i) => !s.cams[i].broken && !s.cams[i].dirty;
 
   const timeOf = (type) => Math.round(MISHAPS[type].time * (MISHAPS[type].fixed ? 1 : type === 'curse' ? Math.max(0.85, Math.min(1.15, tune.time)) : tune.time));
+  // Eine Panne, die die Crew zum ersten Mal sieht, bekommt doppelte Zeit. Die Vorwarnung bleibt gleich
+  const timeFor = (type) => timeOf(type) * (s.novel.includes(type) ? 2 : 1);
   // Niesen und Fluchen warnen auf leichter Stufe länger, die Zeit zum Lösen bleibt gleich
   const warnOf = (type) => Math.round((MISHAPS[type].warn ?? 0) * (['sneeze', 'curse'].includes(type) ? Math.max(1, tune.task) : 1));
   // Reicht eine Panne in eine Rubrik hinein, die sie nicht verträgt?
   const blocked = (type) => { if (s.standin && standin.WITH_HOST.includes(type)) return true; const until = s.t + warnOf(type) + timeOf(type); return s.rundown.some((g) => g.until > s.t && g.from < until && RUBRICS[g.id].avoid?.includes(type)); };
   // Erst die Pannen, die zum Teil der Sendung passen, danach allgemeine
   const nextType = () => {
-    const now = segment(), ok = (t) => t !== lastType && !find(t) && !blocked(t) && can(t);
+    const now = segment(), ok = (t) => t !== lastType && !find(t) && !blocked(t) && can(t) && !(s.novel.includes(t) && s.mishaps.length);
     if (now.calm) return null;
     if (queueOf !== now.n) { queueOf = now.n; queue = shuffle(now.pool); }
     if (!queue.some(ok)) queue = shuffle(ANYTIME);
@@ -112,7 +115,9 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const spawn = (type) => {
     if (!can(type) || find(type)) return;
     const def = MISHAPS[type];
-    const m = { id: ++counter, type, phase: def.warn ? 'warn' : 'on', left: warnOf(type) || timeOf(type) };
+    met.add(type);
+    const m = { id: ++counter, type, phase: def.warn ? 'warn' : 'on', left: warnOf(type) || timeFor(type) };
+    if (s.novel.includes(type)) { m.novel = true; s.novel = s.novel.filter((x) => x !== type); }
     m.total = m.left;
     if (type === 'goat') Object.assign(m, { x: EXIT.x + 1.5, z: EXIT.z, eaten: 0, holder: null });
     if (type === 'curse') Object.assign(m, { sentence: pick(CURSES), start: 0.42 + random() * 0.38, width: 0.13 });
@@ -136,9 +141,28 @@ export function createGame(random = Math.random, { events = true, rundown = null
     const all = Object.keys(guest.ACTS).filter((a) => can('act:' + a)), on = all.filter((a) => !s.plan.acts.includes(a));
     return on.length ? on : all;
   };
+  // Kennen es alle, die ein Profil haben? Ohne Profil zählt als gekannt, wie bisher
+  const knows = (key) => s.players.every((p) => !p.seen || p.seen.includes(key));
+  const newActs = () => (s.players.length >= 3 ? openActs().filter((a) => !knows('act:' + a)) : []);
+  // Rubriken, die für diese Crew neu sind. Der Studiogast nur, wenn es gar keinen bekannten Auftritt gibt
+  const unknownRubrics = () => Object.keys(RUBRICS).filter((id) => RUBRICS[id].slot && can(id)
+    && (id === 'guest' ? s.players.length >= 3 && openActs().every((a) => !knows('act:' + a)) : !knows(id)));
+  // Nach dem Auslosen: was geprobt wird und welche Auftritte der Gast zeigen darf
+  const planProbes = () => {
+    const rated = s.players.some((p) => p.level), ids = [...new Set(s.rundown.map((g) => g.id))].filter((id) => RUBRICS[id].slot);
+    const open = unknownRubrics(), list = ids.filter((id) => open.includes(id)).map((id) => ({ id })), acts = newActs();
+    let act = null;
+    if (ids.includes('guest') && acts.length && (open.includes('guest') || list.length < 2)) act = pick(acts);
+    if (act) { const i = list.findIndex((x) => x.id === 'guest'); if (i < 0) list.push({ id: 'guest', act }); else list[i].act = act; }
+    s.acts = rated ? [...openActs().filter((a) => !acts.includes(a)), ...(act ? [act] : [])] : null;
+    s.probes = rated && pre ? [...(knows('basics') ? [] : [{ id: 'basics' }]), ...list.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))] : [];
+    s.novel = Object.keys(MISHAPS).filter((t) => can(t) && !knows(t));
+  };
   const end = () => {
     wish = null;
-    s.newspaper = review(record.data(s), { level: s.difficulty, rating: Math.round(s.rating), master: s.master });
+    const played = s.rundown.filter((g) => RUBRICS[g.id].slot && (s.rating > 0 || g.until <= s.t));
+    const xp = { rubrics: played.length, met: [...met, 'basics', ...(s.spots ? ['spot'] : []), ...(s.outs ? ['standin'] : [])] };
+    s.newspaper = { ...review(record.data(s), { level: s.difficulty, rating: Math.round(s.rating), master: s.master }), xp };
     s.players.forEach((p) => { p.item = null; });
     s.mishaps = [];
     s.stage = null;
@@ -172,7 +196,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   // Beim Wechsel der Rubrik räumt der alte Baustein auf und der neue legt los
   const runStage = (dt, frozen) => {
     const now = segment();
-    if (now.n !== onSeg) { if (s.stage) STAGES[onStage].end(ctx); s.stage = null; onSeg = now.n; onStage = now.id === 'cooking' && !acting ? null : now.id; STAGES[onStage]?.start(ctx, now); }
+    if (now.n !== onSeg) { if (now.id !== 'guest') met.add(now.id); if (s.stage) STAGES[onStage].end(ctx); s.stage = null; onSeg = now.n; onStage = now.id === 'cooking' && !acting ? null : now.id; STAGES[onStage]?.start(ctx, now); }
     else if (s.stage) STAGES[onStage].tick(ctx, dt, frozen);
   };
 
@@ -267,11 +291,12 @@ export function createGame(random = Math.random, { events = true, rundown = null
     start() {
       if (s.phase === 'running' || !s.players.length) return;
       if (s.phase === 'over') { s.round++; assignPosts(); }
-      s.rundown = draw(s.players.length, s.difficulty, can);
+      s.rundown = draw(s.players.length, s.difficulty, can, unknownRubrics());
       ages = aged(ages, s.rundown);
       fresh();
       s.standins = standins && can('standin');
-      s.acts = s.players.some((p) => p.level) ? openActs() : null;
+      met.clear();
+      planProbes();
       record = createRecord();
       turnIn = 9000; drift = 0.05; driftIn = 8000; wrongFor = 0; cutBy = null;
       s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0, y: 0, low: false, shot: 0 }));
@@ -306,6 +331,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       change.tick(ctx, dt, frozen); // vor der Rubrik: Ist er fertig, geht es sofort weiter
       curtain.tick(ctx, dt, frozen);
       runStage(dt, frozen);
+      if (s.stage?.kind === 'guest' && s.stage.phase === 'show') { met.add('guest'); met.add('act:' + s.stage.act); }
       if (!frozen) { if (s.standins) standin.tick(ctx, dt); host.tick(ctx, dt); cameras.tick(s, dt); if (!brk) { daily(dt); overtime.tick(ctx, dt); flow.tick(ctx, dt); } }
       else if (flow.holds(s)) moveEnd(s, segment().n, dt); // eingefroren, aber die wartende Rubrik darf nicht ablaufen
       if (!frozen && !brk && spots && can('spot')) spot.tick(ctx, dt, showTime(s.rundown));
@@ -313,7 +339,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         if (frozen && m.type !== 'boss') continue;
         m.left -= dt;
         if (m.phase === 'warn') {
-          if (m.left <= 0) { m.phase = 'on'; m.left = m.total = timeOf(m.type); }
+          if (m.left <= 0) { m.phase = 'on'; m.left = m.total = m.novel ? timeOf(m.type) * 2 : timeOf(m.type); }
           continue;
         }
         step[m.type]?.(m, dt);
@@ -322,7 +348,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       if (events && !find('boss') && !brk) { // wartet, bis der Chef weg ist
         if (!applauded && s.t >= applauseAt && segment().id === 'finale') { applauded = true; spawn('applause'); }
         if (s.t >= nextAt && s.t < applauseAt - 6000) {
-          const type = s.mishaps.length < tune.atOnce ? nextType() : null;
+          const type = s.mishaps.length < tune.atOnce && !s.mishaps.some((m) => m.novel) ? nextType() : null;
           if (type) { spawn(type); lastType = type; }
           nextAt = s.t + (type ? tune.every * (0.85 + random() * 0.3) : 1500);
         }
