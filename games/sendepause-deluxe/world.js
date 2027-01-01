@@ -1147,7 +1147,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       }
       if (v.standin?.phase === 'call' && L.distance(v.host, L.HOST) > 1.3 && !heldBy(v, me.id)) put('table', 'Die Moderation übernehmen', L.HOST.x, 1.2, L.HOST.z, { range: 2.5, wide: true });
       if (st?.phase === 'call' && st.spot && st.who === me.id) put('mark', JOBS[st.kind].key, st.spot.x, 1.1, st.spot.z, { range: 2.5, wide: true });
-      if (dishing && !on('fire')) {
+      if (dishing) { // auch bei Feuer: Einer löscht, die anderen holen weiter Zutaten
         L.SHELF_SPOTS.forEach((p, i) => { if (shelfProps[i].visible) put(`prop${i}`, `${PROPS[i].name} nehmen`, p.x, p.y, p.z, { tight: true }); });
         if (inHand) put('feed', `${inHand.name} ${cook.chef ? 'zum Kochen' : 'dem Koch'} geben`, L.COOK.x, 1.3, L.COOK.z, { range: FEED - 0.1, wide: true });
         else if (cook.chef) put('cool', 'Hitze herunterdrehen', sx + HEAT, 1.05, sz + 0.3, { wide: true });

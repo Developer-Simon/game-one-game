@@ -1129,6 +1129,13 @@ test('Kochen: geht der Koch nach dem letzten Schritt oder beim Probieren, wird e
   go(3000); const news = g.s.news.length, rating = g.s.rating; g.leave(st.who); go(TASTE); assert.ok(st.phase === 'done' && !st.chef && g.s.rating <= rating && g.s.news.length <= news + 1);
 });
 
+test('Kochen: während es brennt, holen die anderen weiter Zutaten und reichen sie an', () => {
+  const { g, st } = kitchen(), helper = g.s.players.find((p) => p.id !== st.who && p.item !== 'extinguisher').id;
+  g.spawn('fire'); while (g.s.mishaps[0].phase !== 'on') g.tick(50);
+  g.act(helper, 'prop', 0);
+  assert.ok(g.s.players.find((p) => p.id === helper).item, 'das Regal ist offen');
+});
+
 test('Kochen: kurz vor Schluss der Rubrik wird der Topf nicht mehr heiß', () => {
   const { g, st, go } = kitchen(); st.log = st.recipe.slice(1).map(() => true); st.calm = 10; go(1000); assert.equal(st.hot, 0);
 });
