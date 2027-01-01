@@ -42,6 +42,7 @@ import { createCards, createToast, floatIcon } from '../../core/hud.js';
 import { createUse, pickMate, pickTarget } from '../../core/interact.js';
 import { createReactions } from '../../core/soundboard/reactions.js';
 import { backup, memes } from '../../core/soundboard/memes.js';
+import { createCareer } from './career.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -111,6 +112,8 @@ const controls = createControls({
 // ---------- Beitreten ----------
 const setMessage = (text) => { $('message').textContent = text; };
 $('name').value = localStorage.getItem('name') ?? '';
+const career = createCareer({ testing });
+$('level').textContent = `Dein Level: ${career.profile().level}`;
 editorLink($('toEditor'), $('name'));
 $('go').textContent = testing ? 'Testraum öffnen' : room ? 'Der Crew beitreten' : 'Raum erstellen';
 $('toSandbox').hidden = testing || !onLocalhost;
@@ -123,7 +126,7 @@ $('startForm').onsubmit = (ev) => {
   unlock();
   setMessage('Verbinde …');
   const look = loadCharacter();
-  if (guest) guest.join(name, look);
+  if (guest) guest.join(name, look, career.profile());
   else if (room && !testing) joinGame(name, look);
   else hostGame(name, look);
 };
@@ -141,7 +144,7 @@ function hostGame(name, look) {
   isHost = true;
   if (testing) return testRoom(name);
   const game = createGame(Math.random, { pre: true });
-  game.join('host', name);
+  game.join('host', name, career.profile());
   const session = hostSession({
     game,
     looks,
@@ -221,7 +224,7 @@ function joinGame(name, look) {
   const session = joinSession({
     looks,
     open: (h) => joinRoom(ROOM_PREFIX, room, h),
-    onReady: (s) => { guest = s; s.join(name, look); },
+    onReady: (s) => { guest = s; s.join(name, look, career.profile()); },
     onView: (v, id) => { setMessage(''); receive(v, id); },
     onFull: () => { setMessage('Die Sendung läuft schon oder die Crew ist voll. Versuch es nach der Runde noch mal.'); $('go').disabled = false; },
     onLeave: () => { guest = view = null; me.lobby = true; hush(); hushMemes(); soundboard.cancel(); setMusic(null); document.exitPointerLock?.(); $('go').disabled = false; setMessage('Der Host ist weg. Die Sendung ist vorbei.'); showSheets(); },
@@ -271,6 +274,7 @@ function receive(v, id) {
     play(v.rating > 0 ? 'finale' : 'cancelled');
     if (v.rating > 0) setTimeout(() => play('shout'), 4300);
     setMusic(LOBBY, 6);
+    if (mine && v.newspaper?.xp) { const profile = career.record(v.newspaper); if (profile) setTimeout(() => sendAct('profile', profile)); }
   }
   if (v.phase === 'lobby') { listen(0, 0, 0, 'studio'); setMusic(LOBBY); }
   if (v.phase !== before || v.phase !== 'running') { renderSheets(mine); showSheets(); }
@@ -314,6 +318,7 @@ function renderSheets(mine) {
   const n = view.newspaper;
   if (n) {
     if (JSON.stringify(n) !== shownPaper) { shownPaper = JSON.stringify(n); render($('review'), n); } // Gäste bekommen bei jeder Ansicht ein neues Objekt
+    career.renderXp($('xp'));
     $('again').hidden = !isHost;
     $('toLobby').hidden = !isHost;
     $('wait').hidden = isHost;

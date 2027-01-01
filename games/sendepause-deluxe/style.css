@@ -20,6 +20,12 @@
 #review .awards { list-style: none; padding: 0; }
 #review .master { font-style: italic; }
 .paper button { font-family: system-ui, sans-serif; }
+#xp { font-family: system-ui, sans-serif; }
+#xp p + p { margin-top: .3rem; }
+#xp strong { font-size: 1.25rem; }
+#xp .bar { background: #ddd3ba; }
+#xp .bar i { background: #1d1a14; transition: transform 1.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { #xp .bar i { transition: none; } }
 .paper #toLobby { width: 100%; background: #ddd3ba; color: #1d1a14; }
 
 /* ---------- Anzeige während der Sendung ---------- */

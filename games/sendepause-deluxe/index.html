@@ -51,6 +51,7 @@
   <section id="home" class="sheet glass">
     <h1>Sendepause <em>Deluxe</em></h1>
     <p>Ihr seid die Crew eines miesen Lokalsenders. Haltet die Live-Sendung am Leben und redet dabei miteinander.</p>
+    <p id="level" class="note"></p>
     <form id="startForm">
       <label for="name">Dein Name</label>
       <input id="name" maxlength="20" required autocomplete="nickname">
@@ -115,6 +116,7 @@
   <section id="over" class="sheet paper" hidden>
     <small>Kreisblatt, Fernsehkritik</small>
     <div id="review"></div>
+    <div id="xp" hidden></div>
     <button class="planRow" type="button" aria-expanded="false" aria-controls="plan"><span></span><i aria-hidden="true"></i></button>
     <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p></div>
     <button id="again" class="primary">Noch eine Sendung</button>
