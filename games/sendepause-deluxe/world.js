@@ -21,6 +21,7 @@ import { held, isOpen } from './doors.js';
 import { callOf } from './juggle.js';
 import { clock } from './rules.js';
 import { canCall, onBreak } from './adbreak.js';
+import { drawAdCard } from './adcard.js';
 import { board as guestBoard, onChair } from './guest.js';
 import { board as weatherBoard, isTool, POUR, running as blowing, TOOLS } from './weather.js';
 import { board as quizBoard, deskOf } from './contest.js';
@@ -548,13 +549,8 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
   mesh(rbox(0.36, 0.07, 0.3, 0.03), dark, L.AD.x, 1.0, L.AD.z, scene);
   const adButton = mesh(rbox(0.28, 0.08, 0.22, 0.03), glow('#ff2a3a', 0.5), L.AD.x, 1.05, L.AD.z, scene);
   sign('WERBUNG', '#ff2a3a', L.AD.x, 1.26, L.AD.z - 0.18, 0, 0.42);
-  const adBoard = board(640, 360, (c, W, HH) => {
-    c.fillStyle = '#ff2a3a'; c.fillRect(0, 0, W, HH);
-    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = font(120, 900); c.fillText('WERBUNG', W / 2, HH / 2 - 50);
-    c.font = font(48, 600); c.fillText('Gleich geht es weiter', W / 2, HH / 2 + 60);
-  });
-  adBoard.update(1);
+  const adBoard = board(640, 360, drawAdCard);
+  adBoard.update('calm', 0, true);
 
   const particle = board(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   particle.update(1);
@@ -629,7 +625,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     onCreate(a) { grounded(a); a.userData.hold = makeHand(a, 0.17, 1.02, 0.44); },
   });
 
-  let time = 0, frame = 0, crowdCheer = 0, lastMood = 1, lastNews = 0, hostTurn = 0, shake = 0, power = 1, lastDt = 0, lastChef = null;
+  let time = 0, frame = 0, crowdCheer = 0, lastMood = 1, lastNews = 0, hostTurn = 0, shake = 0, power = 1, lastDt = 0, lastChef = null, adTime = 0, adWas = false;
   const pressed = {};
   const dummy = new THREE.Object3D();
 
@@ -772,6 +768,10 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     });
     const steers = v?.ops?.find((o) => !o.hand);
     stick.rotation.set(damp(stick.rotation.x, -(steers?.zoom ?? 0) * 0.4, 14, dt), 0, damp(stick.rotation.z, -(steers?.turn ?? 0) * 0.4, 14, dt));
+    // Werbekarte: die Zeit läuft mit der Pause. Neu gezeichnet wird höchstens 20-mal pro Sekunde, und nur während sie zu sehen ist
+    if (onAd && !adWas) adTime = 0;
+    adWas = onAd;
+    if (onAd) { adTime += dt; adBoard.update(reduced.matches ? 'calm' : Math.floor(adTime * 20), adTime, reduced.matches); }
     const film = onAd ? adBoard.tex : offAir(stageNow) ? (stageNow.phase === 'black' ? black.tex : cinema.target.texture) : null; clipPanel.visible = !!film; if (film && clipScreen.map !== film) { clipScreen.map = film; clipScreen.needsUpdate = true; }
     const liveCam = v?.live ?? 1, out = running && stageNow?.kind === 'outside', map = film ?? (liveCam === FIELD ? street.target.texture : feeds[liveCam].material.map);
     const shown = out ? street.target.texture : standby.tex;
