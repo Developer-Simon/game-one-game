@@ -14,6 +14,19 @@ test('pack and apply give the same state, other keys stay out', () => {
   assert.equal(target.getItem('volume'), '40');
 });
 
+test('the file holds real JSON, not strings inside strings', () => {
+  const text = pack(memory(full));
+  const { data } = JSON.parse(text);
+  assert.equal(data.character.type, 'game-one-character');
+  assert.equal(data['sendepause-deluxe-progress'].opaque, 1);
+  assert.ok(!text.includes('\\'));
+});
+
+test('older files with strings still load', () => {
+  const text = JSON.stringify({ type: 'game-one-game-spielstand', version: 1, data: full });
+  assert.deepEqual(unpack(text).data, full);
+});
+
 test('broken, foreign and empty files are refused', () => {
   assert.equal(unpack('').error, 'json');
   assert.equal(unpack(full.character).error, 'type');
