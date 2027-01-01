@@ -81,7 +81,7 @@ export const MISHAPS = {
     review: 'Der Senderchef sprach live und ungefragt über Parkplätze.',
   },
   camera: {
-    lasts: true, label: 'die Kamera', helper: 'der Praktikant',
+    lasts: true, label: 'die Kamera', helper: 'Frau Krawuttke',
     warn: 0, time: 24_000,
     hints: { studio: 'Eine Kamera ist ausgefallen. Ihr rotes Licht blinkt. Rüttel daran!', control: 'Ein Monitor zeigt nur Rauschen. Sag dem Studio, welche Kamera es ist!' },
     good: 'Einmal kräftig rütteln, läuft wieder. Fernsehtechnik.',
@@ -89,7 +89,7 @@ export const MISHAPS = {
     review: 'Ein Drittel der Sendung bestand aus Schneegestöber.',
   },
   blackout: {
-    lasts: true, label: 'das Licht', helper: 'der Hausmeister',
+    lasts: true, label: 'das Licht', helper: 'Frau Krawuttke',
     warn: 1500, time: 26_000,
     omen: { all: 'Das Licht flackert …' },
     hints: { studio: 'Stromausfall! Je eine Sicherung hängt im Regieraum und in der Tonkabine. Beide gleichzeitig!', control: 'Stromausfall! Leg die Sicherung an der Wand um, gleichzeitig mit der in der Tonkabine.', booth: 'Stromausfall! Leg die Sicherung an der Wand um, gleichzeitig mit der im Regieraum.' },
@@ -98,7 +98,7 @@ export const MISHAPS = {
     review: 'Das Studio blieb minutenlang dunkel, was dem Bühnenbild guttat.',
   },
   prop: {
-    lasts: true, label: 'die Requisite', helper: 'der Moderator',
+    lasts: true, label: 'die Requisite', helper: 'Frau Krawuttke',
     warn: 0, time: 36_000,
     hints: { control: 'Der Moderator braucht eine Requisite. Welche, steht auf der Tafel links oben. Sag es dem Studio!', studio: 'Der Moderator braucht etwas aus dem Regal zwischen den Türen. Was, weiß nur die Regie.' },
     good: 'Genau das brauchte er. Niemand weiß, wofür.',
@@ -106,7 +106,7 @@ export const MISHAPS = {
     review: 'Eine Pointe scheiterte am fehlenden Requisit. Oder an der Pointe.',
   },
   fan: {
-    lasts: true, label: 'der Superfan', helper: 'der Sicherheitsdienst',
+    lasts: true, label: 'der Superfan', helper: 'Frau Krawuttke',
     warn: 2500, time: 34_000,
     omen: { studio: 'Vor der Tür kreischt jemand den Namen des Moderators …' },
     hints: { studio: 'Ein Superfan will zum Moderator! Schneidet ihm den Weg ab oder zieht ihn weg.', control: 'Ein Superfan klebt gleich am Moderator! Das Studio muss ihn wegziehen.' },

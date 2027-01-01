@@ -4,8 +4,8 @@ import { MISHAPS } from './mishaps.js';
 import * as standin from './standin.js';
 import * as change from './change.js';
 
-const FREE = 5000, RAMP = 15_000, MAX = 0.7; // fünf Sekunden frei, dann 0,4 je 15 s, höchstens 0,7 pro Sekunde
-export const drain = (ms) => Math.min(MAX, Math.max(0, ms - FREE) * 0.4 / RAMP);
+const FREE = 5000, RAMP = 30_000, MIN = 0.1, MAX = 0.7; // fünf Sekunden frei, dann in 30 s von 0,1 auf 0,7 pro Sekunde
+export const drain = (ms) => (ms <= FREE ? 0 : Math.min(MAX, MIN + (MAX - MIN) * (ms - FREE) / RAMP));
 
 // Alles, worauf die Crew gerade wartet: Moderator, Rubrik, Umbau, laufende Pannen
 export function tasks(s) {

@@ -125,6 +125,6 @@ export function card(v, id, here) {
 // Offen, solange der Tisch leer ist oder eine Geste auf die Antwort wartet
 export function task({ standin: st }) {
   if (st?.phase === 'call') return { left: st.left, total: st.total, name: 'der Moderatortisch', helper: 'Frau Krawuttke' };
-  if (st?.phase === 'play' && !(st.gap > 0)) return { left: st.left, total: st.total, name: 'die Geste am Tisch', helper: 'die Regie' };
+  if (st?.phase === 'play' && !(st.gap > 0)) return { left: st.left, total: st.total, name: 'die Geste am Tisch', helper: 'Frau Krawuttke' };
   return null;
 }
