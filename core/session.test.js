@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hostSession } from './session.js';
+import { hostSession, joinSession } from './session.js';
+import { createLooks } from './looks.js';
+import { cleanLook } from './look.js';
 
 // Fake net: records every send and how often stale guests were dropped
 const fakeNet = () => {
@@ -22,10 +24,18 @@ const fakeGame = (players = []) => {
   return game;
 };
 
-const setup = ({ game = fakeGame(), onView = () => {} } = {}) => {
+const setup = ({ game = fakeGame(), onView = () => {}, looks = createLooks(), look = null } = {}) => {
   const net = fakeNet();
-  const session = hostSession({ game, open: (h) => { net.handlers = h; return net; }, onView });
-  return { game, net, session };
+  const session = hostSession({ game, open: (h) => { net.handlers = h; return net; }, onView, looks, look });
+  return { game, net, session, looks };
+};
+
+// joinSession sends one argument: the message
+const joinSetup = ({ looks = createLooks() } = {}) => {
+  const net = fakeNet();
+  net.send = (msg) => net.sent.push({ msg });
+  const session = joinSession({ open: (h) => { net.handlers = h; return net; }, onView: () => {}, looks });
+  return { net, session, looks };
 };
 
 test('a guest who joins receives a view with its own id', () => {
@@ -77,4 +87,71 @@ test('a move updates the game without publishing', () => {
   assert.deepEqual(game.calls, [['move', 'g1', { t: 'move', x: 1, z: 2 }]]);
   assert.equal(published, 0);
   assert.equal(net.sent.length, 0);
+});
+
+test('a look goes out once, before the view', () => {
+  const game = fakeGame([{ id: 'host' }, { id: 'g1' }]);
+  const { net } = setup({ game, look: cleanLook({ style: 'bun' }) });
+  net.handlers.onMessage('g2', { t: 'join', name: 'Anna', look: { style: 'mohawk', evil: 1 } });
+  const to = (id) => net.sent.filter((s) => s.id === id).map((s) => s.msg);
+  assert.deepEqual(to('g2').map((m) => m.t), ['looks', 'view']);
+  assert.deepEqual(Object.keys(to('g2')[0].looks).sort(), ['g2', 'host']);
+  assert.deepEqual(to('g1').map((m) => m.t), ['looks', 'view']);
+  assert.deepEqual(to('g1')[0].looks, { g2: cleanLook({ style: 'mohawk' }) });
+  net.handlers.onMessage('g2', { t: 'act', what: 'emote', value: 0 });
+  assert.equal(net.sent.filter((s) => s.msg.t === 'looks').length, 2);
+});
+
+test('a guest without a look (or an old version) causes no looks message', () => {
+  const { net } = setup({ game: fakeGame([{ id: 'host' }, { id: 'g1' }]) });
+  net.handlers.onMessage('g2', { t: 'join', name: 'Anna' });
+  assert.equal(net.sent.some((s) => s.msg.t === 'looks'), false);
+  assert.ok(net.sent.some((s) => s.id === 'g2' && s.msg.t === 'view'));
+});
+
+test('a refused or repeated join changes no look', () => {
+  const game = fakeGame([{ id: 'host' }]);
+  const { net, looks } = setup({ game });
+  net.handlers.onMessage('g2', { t: 'join', name: 'Bert', look: { style: 'mohawk' } });
+  const after = looks.all();
+  assert.deepEqual(after.g2, cleanLook({ style: 'mohawk' }));
+
+  game.join = () => false; // the id is taken now
+  net.sent.length = 0;
+  net.handlers.onMessage('g2', { t: 'join', name: 'Bert', look: { style: 'bun' } });
+  assert.deepEqual(looks.all(), after);
+  assert.ok(net.sent.some((s) => s.id === 'g2' && s.msg.t === 'full'));
+  assert.equal(net.sent.some((s) => s.msg.t === 'looks'), false);
+});
+
+test('a guest who leaves is forgotten', () => {
+  const { net, looks } = setup();
+  net.handlers.onMessage('g2', { t: 'join', name: 'Anna', look: { style: 'bun' } });
+  assert.ok('g2' in looks.all());
+  net.handlers.onLeave('g2');
+  assert.equal('g2' in looks.all(), false);
+});
+
+test('a guest takes over looks and forgets players who are gone', () => {
+  const { net, looks } = joinSetup();
+  net.handlers.onMessage({ t: 'looks', looks: { host: cleanLook({ style: 'bun' }), g1: cleanLook({ style: 'mohawk' }) } });
+  assert.deepEqual(Object.keys(looks.all()).sort(), ['g1', 'host']);
+  net.handlers.onMessage({ t: 'view', v: { players: [{ id: 'host' }] }, id: 'g2' });
+  assert.deepEqual(Object.keys(looks.all()), ['host']);
+});
+
+test('losing the host clears all looks', () => {
+  const { net, looks } = joinSetup();
+  net.handlers.onMessage({ t: 'looks', looks: { host: cleanLook({ style: 'bun' }) } });
+  net.handlers.onLeave();
+  assert.deepEqual(looks.all(), {});
+});
+
+test('join sends the own look only if there is one', () => {
+  const { net, session } = joinSetup();
+  session.join('A', cleanLook({ style: 'bun' }));
+  assert.deepEqual(net.sent[0].msg, { t: 'join', name: 'A', look: cleanLook({ style: 'bun' }) });
+  session.join('A', null);
+  assert.deepEqual(net.sent[1].msg, { t: 'join', name: 'A' });
+  assert.equal('look' in net.sent[1].msg, false);
 });
