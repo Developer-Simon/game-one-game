@@ -473,31 +473,44 @@ export function createWorld(canvas) {
   add(new THREE.CylinderGeometry(0.06, 0.05, 0.11, 16), mat('#ffffff'), L.COFFEE.x, 0.92, L.COFFEE.z - 0.22);
   const coffeeLamp = mesh(new THREE.SphereGeometry(0.03, 10, 8), glow('#3ecf5a', 1.6), L.COFFEE.x + 0.13, 1.25, L.COFFEE.z - 0.17, scene);
   sign('KAFFEE', '#ffffff', L.COFFEE.x, 1.62, L.COFFEE.z + 0.2, Math.PI, 0.7);
-  const cue = board(512, 320, (c, W, HH, want) => {
-    c.fillStyle = want ? '#ffd23f' : '#141824'; c.fillRect(0, 0, W, HH);
-    c.fillStyle = want ? '#1b1608' : '#8d96b3'; c.textAlign = 'center'; c.font = font(34, 700);
-    c.fillText(want ? 'Er braucht:' : 'Alles nach Plan', W / 2, want ? 80 : 172);
-    if (want) { c.font = font(78, 900); c.fillText(want, W / 2, 190, W - 40); c.font = font(28, 600); c.fillText('Regal zwischen den Türen', W / 2, 262); }
-  });
-  mesh(rbox(1.5, 0.98, 0.08), dark, -8.15, 3.05, -6.9, scene);
-  mesh(new THREE.PlaneGeometry(1.38, 0.86), new THREE.MeshBasicMaterial({ map: cue.tex, color: '#cfcfcf' }), -8.15, 3.05, -6.85, scene);
-  // Teleshopping: Tafel und Preisknöpfe an der rechten Wand der Regie, Filmknopf links am Pult
-  const shopBoard = board(1024, 512, (c, W, HH, text, title, options, lines) => {
-    c.fillStyle = text ? '#ffd23f' : '#141824'; c.fillRect(0, 0, W, HH);
-    c.textAlign = 'center'; c.fillStyle = text ? '#1b1608' : '#8d96b3'; c.font = font(44, 700);
-    c.fillText(title, W / 2, text ? 74 : HH / 2);
-    if (!text) return;
-    if (lines) { // Steckbrief oder Reihenfolge
-      const size = lines.length > 4 ? 44 : lines.length > 1 ? 58 : 96, gap = (HH - 130) / lines.length;
-      c.font = font(size, 700); c.textAlign = lines.length > 1 ? 'left' : 'center';
-      lines.forEach((l, i) => c.fillText(l, lines.length > 1 ? 50 : W / 2, 110 + gap * (i + 0.5) + size * 0.3, W - 90));
+  // Eine Regie-Tafel an der rechten Wand: oben ein roter Streifen für die Requisite, darunter die Sendung (Teleshopping, Rezept, Steckbrief ...)
+  const BAND = 136;
+  const drawSegment = (c, W, h, seg) => {
+    c.fillStyle = '#ffd23f'; c.fillRect(0, 0, W, h);
+    c.fillStyle = '#1b1608'; c.textAlign = 'center';
+    if (seg.lines) { // Steckbrief, Rezept, Wetterkarte, Reihenfolge
+      c.font = font(44, 700); c.fillText(seg.title, W / 2, 56, W - 60);
+      const y0 = 92, y1 = h - 14, n = seg.lines.length, gap = (y1 - y0) / n;
+      const size = Math.min(n > 4 ? 44 : n > 1 ? 58 : 96, gap * 0.8);
+      c.font = font(size, 700); c.textAlign = n > 1 ? 'left' : 'center';
+      seg.lines.forEach((l, i) => c.fillText(l, n > 1 ? 50 : W / 2, y0 + gap * (i + 0.5) + size * 0.3, W - 90));
       return;
     }
-    c.font = font(62, 800);
-    const rows = [''];
-    for (const word of text.split(' ')) { const next = `${rows.at(-1)} ${word}`.trim(); if (c.measureText(next).width > W - 90) rows.push(word); else rows[rows.length - 1] = next; }
-    rows.forEach((r, i) => c.fillText(r, W / 2, 170 + i * 74));
-    options.forEach((o, i) => { const x = W / 6 * (2 * i + 1); c.fillStyle = '#1b1608'; c.beginPath(); c.roundRect(x - 150, HH - 116, 300, 90, 24); c.fill(); c.fillStyle = '#fff'; c.font = font(50, 800); c.fillText(o, x, HH - 54); });
+    // Teleshopping: Angebot als Text, darunter die Preis-Kästchen
+    c.font = font(34, 700); c.fillText(seg.title, W / 2, 50, W - 60);
+    const boxTop = h - 96;
+    let size = 64, rows;
+    for (size = 64; ; size -= 4) { // kleiner werden, bis der Text über den Kästchen Platz hat
+      c.font = font(size, 800);
+      rows = [''];
+      for (const word of seg.text.split(' ')) { const next = `${rows.at(-1)} ${word}`.trim(); if (c.measureText(next).width > W - 90) rows.push(word); else rows[rows.length - 1] = next; }
+      if (96 + size + (rows.length - 1) * size * 1.15 < boxTop - 14 || size <= 30) break;
+    }
+    c.font = font(size, 800);
+    rows.forEach((r, i) => c.fillText(r, W / 2, 96 + size + i * size * 1.15));
+    seg.options.forEach((o, i) => { const x = W / 6 * (2 * i + 1); c.fillStyle = '#1b1608'; c.beginPath(); c.roundRect(x - 150, boxTop, 300, 84, 24); c.fill(); c.fillStyle = '#fff'; c.font = font(46, 800); c.fillText(o, x, boxTop + 57, 270); });
+  };
+  const shopBoard = board(1024, 512, (c, W, HH, seg, want) => {
+    const top = want ? BAND : 0;
+    if (want) {
+      c.fillStyle = '#ff3d5a'; c.fillRect(0, 0, W, BAND);
+      c.fillStyle = '#fff'; c.textAlign = 'center';
+      c.font = font(52, 800); c.fillText(`Er braucht: ${want}`, W / 2, 62, W - 60);
+      c.font = font(30, 600); c.fillText('Regal zwischen den Türen', W / 2, 112);
+    }
+    if (seg) { c.save(); c.translate(0, top); drawSegment(c, W, HH - top, seg); c.restore(); return; }
+    c.fillStyle = '#141824'; c.fillRect(0, top, W, HH - top);
+    if (!want) { c.fillStyle = '#8d96b3'; c.textAlign = 'center'; c.font = font(64, 700); c.fillText('Alles nach Plan', W / 2, HH / 2 + 22); }
   });
   mesh(rbox(0.08, 0.9, 1.7), dark, -3.13, 1.95, -4.4, scene);
   panel(1.6, 0.8, new THREE.MeshBasicMaterial({ map: shopBoard.tex, color: '#cfcfcf' }), -3.18, 1.95, -4.4, -Math.PI / 2);
@@ -838,8 +851,6 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     });
     const selling = stageNow?.kind === 'shopping' && stageNow.phase === 'offer';
     const plan = cookBoard(stageNow) ?? guestBoard(stageNow) ?? weatherBoard(stageNow) ?? quizBoard(stageNow);
-    if (plan) shopBoard.update(plan.title + plan.lines.join(), 'x', plan.title, [], plan.lines);
-    else shopBoard.update(selling ? `${stageNow.n}${stageNow.text}` : '', selling ? `„${stageNow.text}“` : '', selling ? `Angebot ${stageNow.n} von ${stageNow.count}` : 'Teleshopping', stageNow?.options ?? []);
     const signs = stageNow?.kind === 'guest' && stageNow.phase === 'show' && stageNow.step === 'ask' ? stageNow.signs : null;
     signHooks.forEach(({ g, face }, i) => { g.visible = !!signs && !v.players.some((p) => p.item === `sign:${signs[i]}`); if (g.visible) face.material = signFace(signs[i]); });
     priceButtons.forEach((b) => b.material.color.set('#ffd23f').multiplyScalar(selling && stageNow.delivered && v.t >= stageNow.lockedUntil ? 1.8 : 0.25));
@@ -877,7 +888,8 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     myHand(own === 'cam' ? null : own); // durch die eigene Kamera schaut man hindurch
     myHand.group.position.lerp(v1.set(offered ? 0.07 : 0.19, offered ? -0.1 : -0.185, offered ? -0.62 : -0.43), 1 - Math.exp(-14 * dt));
     const want = PROPS.find((p) => p.id === find('prop')?.want)?.name;
-    cue.update(want ?? '', want);
+    const seg = plan ? { title: plan.title, lines: plan.lines } : selling ? { title: `Angebot ${stageNow.n} von ${stageNow.count}`, text: stageNow.text, options: stageNow.options ?? [] } : null;
+    shopBoard.update(`${want ?? ''}|${JSON.stringify(seg)}`, seg, want ?? '');
 
     // Strom
     const blackout = find('blackout'), dark = blackout?.phase === 'on';

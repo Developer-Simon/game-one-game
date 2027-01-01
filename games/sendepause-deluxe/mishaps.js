@@ -106,7 +106,7 @@ export const MISHAPS = {
   prop: {
     lasts: true, label: 'die Requisite', helper: 'Frau Krawuttke',
     warn: 0, time: 36_000,
-    hints: { control: 'Der Moderator braucht eine Requisite. Welche, steht auf der Tafel links oben. Sag es dem Studio!', studio: 'Der Moderator braucht etwas aus dem Regal zwischen den Türen. Was, weiß nur die Regie.' },
+    hints: { control: 'Der Moderator braucht eine Requisite. Welche, steht auf der Tafel an der rechten Wand der Regie. Sag es dem Studio!', studio: 'Der Moderator braucht etwas aus dem Regal zwischen den Türen. Was, weiß nur die Regie.' },
     good: 'Genau das brauchte er. Niemand weiß, wofür.',
     bad: 'Der Moderator hat die Pointe ohne Requisite erzählt. Stille.',
     review: 'Eine Pointe scheiterte am fehlenden Requisit. Oder an der Pointe.',
