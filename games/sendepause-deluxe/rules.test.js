@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { LEVER, roars } from './layout.js';
 import { createGame } from './rules.js';
 import { worth } from './rating.js';
 import { crew, look, priceOf, propOf, rng } from './testcrew.js';
@@ -1759,4 +1760,13 @@ test('ein neuer Fall kommt auch bei direktem Aufruf allein', () => {
   g.start(); g.spawn('curse'); g.spawn('camera');
   assert.equal(g.s.mishaps.length, 1);
   assert.equal(g.s.mishaps[0].type, 'curse');
+});
+
+test('der Hebel im Vorlauf bringt einen Jubel, keinen endlosen', () => {
+  const g = createGame(rng(1), { pre: true }); g.join('a', 'A'); g.start();
+  g.move('a', { x: LEVER.x, z: LEVER.z, yaw: 0 }); g.act('a', 'lever');
+  let before = 0.5, cheers = 0;
+  for (let i = 0; i < 100; i++) { g.tick(100); cheers += roars(before, g.s.mood); before = g.s.mood; }
+  assert.equal(g.s.mood, 1);
+  assert.equal(cheers, 1);
 });

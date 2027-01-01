@@ -614,7 +614,7 @@ const every = (name, ms, now, fn) => { if (now >= (nextSound[name] ?? 0)) { next
 const STUDIO = (p) => ({ ...p, room: 'studio' });
 const AUDIENCE = { x: 5, z: 5.5, room: 'studio' };
 // Das Publikum jubelt immer nur einmal zur gleichen Zeit, auch wenn es zwei Gründe hat
-let cheeredAt = -Infinity;
+let cheeredAt = -Infinity, moodHeard = 0;
 function cheer() { const now = performance.now(); if (now - cheeredAt < 4500) return; cheeredAt = now; play('cheer', AUDIENCE, 1.3); }
 const rolled = {}; // wo eine Kulisse beim letzten Bild stand
 let filmPhase = null; // damit Start und Schwarzbild nur einmal klingen
@@ -674,7 +674,8 @@ function ambience(now) {
   else if (view.mood < 0.5 && !looks) every('yawn', 3500, now, () => play('yawn', AUDIENCE, 1.2)); // gleich schlafen sie ein
   // Getuschelt wird, wenn etwas passiert, das der Saal mitbekommt
   for (const m of view.mishaps) if (m.phase === 'on' && !['boss', 'camera', 'applause'].includes(m.type) && !gossip.has(m.id)) { gossip.add(m.id); if (!looks) play('murmur', AUDIENCE, 1.4); }
-  if (view.mood > 0.97) cheer();
+  if (L.roars(moodHeard, view.mood)) cheer();
+  moodHeard = view.mood;
   if (view.pre) {
     if (view.pre.at < L.CROWD_SEATED) every('crowdin', 5200, now, () => play('crowdin', AUDIENCE, 0.9)); // überlappt, damit keine Lücke entsteht
     else every('seats', 2600, now, () => play('murmur', AUDIENCE, 1.4));
