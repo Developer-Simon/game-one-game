@@ -264,6 +264,11 @@
     "Ich sehe drei Kameras, und keine davon sieht mich.",
     "Ich winke jetzt. Man sieht es nur nicht."
   ],
+  "hostBoss": [
+    "Guten Abend, Chef! Wir haben gerade von Ihnen gesprochen. Nur Gutes.",
+    "Chef! Was für eine Überraschung. Hier läuft alles nach Plan.",
+    "Oh, der Chef. Bitte alle so tun, als ob wir arbeiten."
+  ],
   "hostChef": [
     "Heute kocht unser Mann aus der Kantine. Er ist freiwillig hier. Fast.",
     "Applaus für den Koch! Er hat sogar schon mal ein Rezept gesehen."
