@@ -31,9 +31,10 @@ export function createRecord() {
         const e = open.get(id).e; e.late = Math.max(e.late, -t.left);
       }
       // Ein Fehler ohne offene Aufgabe steht nur als Eintrag für die Fehlerzahl des Abschnitts
-      for (const area in slips) { // je Bereich der offene Auftritt, sonst ein Eintrag für die Fehlerzahl
-        const cur = [...open.values()].find((o) => o.e.area === area);
+      for (const area in slips) { // je Bereich der offene Auftritt, sonst der letzte geschlossene des Abschnitts, sonst ein Eintrag für die Fehlerzahl
+        const cur = [...open.values()].find((o) => o.e.area === area), last = [...closed].reverse().find((e) => e.area === area && e.segment === seg.id);
         if (cur) cur.e.slips += slips[area];
+        else if (last) last.slips += slips[area];
         else closed.push({ area, segment: seg.id, name: seg.name, from: s.t, dur: 0, late: 0, slips: slips[area], outcome: 'open', by: [] });
       }
       slips = {};

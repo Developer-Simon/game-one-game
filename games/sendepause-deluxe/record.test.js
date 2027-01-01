@@ -87,8 +87,8 @@ test('Protokoll: Frau Krawuttkes falsche Antwort ist kein Fehler', () => {
   const g = quiz(1); seated(g); go(g, 100);
   const st = g.s.stage;
   g.act(st.who[0], 'answer' + (st.right + 1) % 3);
-  go(g, 4000);
-  assert.equal(st.result, null, 'auch sie antwortet falsch');
+  for (let i = 0; i < 200 && st.phase === 'ask'; i++) go(g, 50); // Frau Krawuttke antwortet nach drei Sekunden
+  assert.ok(st.out[1] && st.phase === 'pause' && st.result === null, 'sie antwortet und liegt daneben');
   const [t] = g.record().tasks.filter((x) => x.name.startsWith('Frage'));
   assert.deepEqual([t.outcome, t.slips], ['missed', 1]);
 });
@@ -128,4 +128,12 @@ test('Protokoll: eine falsche Ersatz-Geste zählt beim Ersatz, nicht beim offene
   const { tasks } = rec.data(s);
   assert.equal(tasks.find((t) => t.area === 'standin').slips, 1);
   assert.equal(tasks.find((t) => t.area === 'stage').slips, 0);
+});
+
+test('Protokoll: ein später Fehler landet beim Auftritt, der schon geschlossen ist', () => {
+  const g = crew(2, 7, 'normal', false, ['clip', 'finale']); g.tick(50); g.s.rating = 50;
+  g.act('p0', 'film'); go(g, 50);
+  g.act('p0', 'film'); go(g, 100);
+  const clips = g.record().tasks.filter((t) => t.segment === 'clip');
+  assert.deepEqual(clips.map((t) => [t.outcome, t.slips]), [['solved', 1]]);
 });
