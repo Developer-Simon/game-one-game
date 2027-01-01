@@ -101,7 +101,7 @@ Im Quiz sagt der Rest der Crew mit den Emotes vor. Welches gerade stimmt, weiß 
 Über „Sendung“ in der Lobby stellt der Host ein, wie lang sie wird (2 bis 12 Rubriken) und was vorkommen darf. Ohne Auswahl ist alles zufällig.
 
 Vor der Sendung läuft ein Vorlauf: Die Crew beginnt in der Garderobe und geht durch den Flur ins Studio. Das Publikum kommt herein, der Moderator spricht alles ab und übt das Klatschen. Wer den Daumen hebt, ist bereit. Sind alle bereit, startet der Countdown früher. Der Host kann den Vorlauf in der Lobby abschalten.
-Bleiben Aufgaben offen, nachdem die Zeit abgelaufen ist, kostet das Quote, und zwar umso mehr, je länger sie liegen. Dann kann die Crew am roten Knopf des Regiepults eine Notfall-Werbepause ausrufen (E halten, zwischen den Kamera-Knöpfen 2 und 3): Die Uhren stehen still, bis alle mit dem Daumen hoch bereit sind, danach geht es weiter.
+Bleiben Aufgaben offen, nachdem die Zeit abgelaufen ist, kostet das Quote, und zwar umso mehr, je länger sie liegen. Dann kann die Crew am mittleren Knopf rechts an der Wand eine Notfall-Werbepause ausrufen (E halten; kurz drücken schaltet dort den Film): Die Uhren stehen still, bis alle mit dem Daumen hoch bereit sind, danach geht es weiter.
 
 Den Schwierigkeitsgrad stellt der Host in der Lobby ein. Wie oft Pannen kommen, hängt zusätzlich von der Spielerzahl ab (`tuning` in `mishaps.js`).
 

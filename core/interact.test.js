@@ -92,3 +92,57 @@ test('a held press completes after its time and is dropped when the view moves a
   assert.deepEqual(calls.start.at(-1), quick);
   assert.deepEqual(calls.done.at(-1), quick);
 });
+
+test('a hold target with tap: releasing early calls onDone once with the tap id and no hold', () => {
+  const calls = { done: [], end: 0 };
+  const use = createUse({
+    onStart: () => {},
+    onDone: (t) => calls.done.push(t),
+    onEnd: () => { calls.end++; },
+  });
+
+  const mid = { id: 'adbreak', label: 'Film ab · halten: Werbepause', hold: 0.8, tap: 'film' };
+  use.press(mid, 1000);
+  assert.equal(use.tick({ id: 'adbreak' }, 1300), 0.375);
+  use.release();
+  assert.deepEqual(calls.done, [{ id: 'film', label: 'Film ab · halten: Werbepause' }]);
+  assert.equal(calls.end, 1);
+  use.release();
+  assert.equal(calls.done.length, 1);
+});
+
+test('a hold target with tap: a full hold calls onDone once with the hold id, no extra call on release', () => {
+  const calls = { done: [] };
+  const use = createUse({ onDone: (t) => calls.done.push(t) });
+
+  const mid = { id: 'adbreak', hold: 0.8, tap: 'film' };
+  use.press(mid, 1000);
+  assert.equal(use.tick({ id: 'adbreak' }, 2000), 1);
+  assert.deepEqual(calls.done, [mid]);
+  use.release();
+  assert.equal(calls.done.length, 1);
+});
+
+test('a hold target without tap: early release calls nothing', () => {
+  const calls = { done: [] };
+  const use = createUse({ onDone: (t) => calls.done.push(t) });
+
+  use.press({ id: 'adbreak', hold: 0.8 }, 1000);
+  use.release();
+  assert.equal(calls.done.length, 0);
+});
+
+test('a hold with tap that is cancelled by looking away is not a tap', () => {
+  const calls = { done: [], end: 0 };
+  const use = createUse({
+    onDone: (t) => calls.done.push(t),
+    onEnd: () => { calls.end++; },
+  });
+
+  use.press({ id: 'adbreak', hold: 0.8, tap: 'film' }, 1000);
+  assert.equal(use.tick({ id: 'price1' }, 1100), 0);
+  assert.equal(calls.done.length, 0);
+  assert.equal(calls.end, 1);
+  use.release();
+  assert.equal(calls.done.length, 0);
+});

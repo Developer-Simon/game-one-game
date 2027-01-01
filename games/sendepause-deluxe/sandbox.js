@@ -51,7 +51,7 @@ export function launch(game, scene) {
   if (scene?.id === 'standin') s.leaving = { why: 'mood', at: 0 };
   if (scene?.mishap) game.spawn(scene.mishap);
   if (id === 'outside') { game.tick(1); Object.assign(s.stage, { rep: scene.rep, op: scene.op, who: [scene.rep, scene.op] }); }
-  if (scene?.id === 'adbreak') { game.tick(1); Object.assign(s.stage, { left: -6000 }); } // überzogen, der Knopf am Pult geht sofort
+  if (scene?.id === 'adbreak') { game.tick(1); Object.assign(s.stage, { left: -6000 }); } // überzogen, der Knopf an der Wand geht sofort
   return scene?.at ? SPOTS[scene.at] : null;
 }
 

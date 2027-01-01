@@ -77,7 +77,7 @@ export function cards(v, id, here) {
   const ad = v.ad;
   if (!ad) {
     const long = overdue(v).some((t) => -t.left >= 10_000);
-    return here === 'control' && canCall(v) && long ? [{ key: 'adCall', text: 'Ihr hängt fest? Der rote Knopf am Pult ruft die Notfall-Werbepause aus.' }] : [];
+    return here === 'control' && canCall(v) && long ? [{ key: 'adCall', text: 'Ihr hängt fest? Der mittlere Knopf rechts an der Wand ruft die Notfall-Werbepause aus, wenn du ihn hältst.' }] : [];
   }
   if (ad.phase === 'announce') return [{ key: 'adAnnounce', text: 'Der Moderator kündigt die Werbepause an.', bar: ad.left / ad.total }];
   if (ad.phase === 'count') return [{ key: 'adCount', text: 'Gleich sind wir wieder auf Sendung!', bar: ad.left / ad.total }];

@@ -438,10 +438,10 @@ function renderHud() {
   if (st?.kind === 'clip' && st.phase !== 'back') {
     const control = here === 'control';
     cards.push({ key: `clip${st.phase}`, bar, clock: 'stage', kind: st.phase === 'black' ? 'freeze' : '', text: {
-      wait: control ? 'Film ab! Drück den gelben Knopf links am Pult.' : 'Gleich kommt ein Einspieler. Die Regie muss den Film starten!',
+      wait: control ? 'Film ab! Drück den mittleren Knopf rechts an der Wand.' : 'Gleich kommt ein Einspieler. Die Regie muss den Film starten!',
       run: control ? 'Der Film läuft. Schalte zurück ins Studio, sobald er endet!' : 'Ihr seid nicht auf Sendung. Schnell aufräumen!',
-      over: control ? 'Jetzt zurück ins Studio! Gelber Knopf!' : 'Der Film ist aus. Die Regie muss zurückschalten!',
-      black: control ? 'Schwarzbild! Gelber Knopf links am Pult!' : 'Schwarzbild! Die Regie muss zurückschalten!',
+      over: control ? 'Jetzt zurück ins Studio! Mittlerer Knopf an der Wand!' : 'Der Film ist aus. Die Regie muss zurückschalten!',
+      black: control ? 'Schwarzbild! Mittlerer Knopf an der Wand!' : 'Schwarzbild! Die Regie muss zurückschalten!',
     }[st.phase] });
   }
   cards.unshift(...adbreak.cards(v, myId, here)); // die Werbepause steht oben
@@ -524,7 +524,7 @@ const use = createUse({
   onStart(t) {
     $('prompt').classList.add('down');
     if (t.mate) return;
-    sound(t.id);
+    sound(t.tap ?? t.id); // mit tap klingt der Knopf wie die Tat, die er bei kurzem Drücken auslöst
     me.holding = !!t.hold;
   },
   onDone(t) {
@@ -825,7 +825,7 @@ function frame(now) {
     $('prompt').classList.toggle('shown', !!target);
     $('crosshair').classList.toggle('on', !!target);
     $('pushKey').hidden = $('pushLabel').hidden = !target?.mate;
-    if (target) $('promptText').textContent = target.hold ? `${target.label} (halten)` : target.label;
+    if (target) $('promptText').textContent = target.hold && !target.tap ? `${target.label} (halten)` : target.label;
   }
 }
 world.resize();

@@ -455,7 +455,7 @@ test('Karten: am Pult, wenn etwas zehn Sekunden überzogen ist', () => {
   assert.deepEqual(texts(g.s, 'p0', 'control'), [], 'neun Sekunden: noch nicht');
   g.s.stage.left = -11_000;
   assert.deepEqual(texts(g.s, 'p0', 'studio'), [], 'nicht am Pult');
-  assert.deepEqual(texts(g.s, 'p0', 'control'), ['Ihr hängt fest? Der rote Knopf am Pult ruft die Notfall-Werbepause aus.']);
+  assert.deepEqual(texts(g.s, 'p0', 'control'), ['Ihr hängt fest? Der mittlere Knopf rechts an der Wand ruft die Notfall-Werbepause aus, wenn du ihn hältst.']);
 });
 
 test('Karten: Ansage, Pause, Countdown', () => {

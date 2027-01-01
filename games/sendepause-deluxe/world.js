@@ -501,24 +501,31 @@ export function createWorld(canvas) {
     rows.forEach((r, i) => c.fillText(r, W / 2, 96 + size + i * size * 1.15));
     seg.options.forEach((o, i) => { const x = W / 6 * (2 * i + 1); c.fillStyle = '#1b1608'; c.beginPath(); c.roundRect(x - 150, boxTop, 300, 84, 24); c.fill(); c.fillStyle = '#fff'; c.font = font(46, 800); c.fillText(o, x, boxTop + 57, 270); });
   };
-  const shopBoard = board(1024, 512, (c, W, HH, seg, want) => {
-    const top = want ? BAND : 0;
+  // Unten zwei Streifen, was der mittlere Knopf gerade kann: Film und Notfall-Werbung (rot, wenn die Crew überzogen ist)
+  const FOOT = 60;
+  const shopBoard = board(1024, 512, (c, W, HH, seg, want, film, ad) => {
+    const top = want ? BAND : 0, foot = (film ? FOOT : 0) + (ad ? FOOT : 0);
     if (want) {
       c.fillStyle = '#ff3d5a'; c.fillRect(0, 0, W, BAND);
       c.fillStyle = '#fff'; c.textAlign = 'center';
       c.font = font(52, 800); c.fillText(`Er braucht: ${want}`, W / 2, 62, W - 60);
       c.font = font(30, 600); c.fillText('Regal zwischen den Türen', W / 2, 112);
     }
-    if (seg) { c.save(); c.translate(0, top); drawSegment(c, W, HH - top, seg); c.restore(); return; }
-    c.fillStyle = '#141824'; c.fillRect(0, top, W, HH - top);
-    if (!want) { c.fillStyle = '#8d96b3'; c.textAlign = 'center'; c.font = font(64, 700); c.fillText('Alles nach Plan', W / 2, HH / 2 + 22); }
+    if (seg) { c.save(); c.translate(0, top); drawSegment(c, W, HH - top - foot, seg); c.restore(); }
+    else { c.fillStyle = '#141824'; c.fillRect(0, top, W, HH - top - foot); }
+    if (!want && !seg && !film && !ad) { c.fillStyle = '#8d96b3'; c.textAlign = 'center'; c.font = font(64, 700); c.fillText('Alles nach Plan', W / 2, HH / 2 + 22); }
+    let y = HH - foot;
+    for (const [text, bg, fg] of [[film, '#ffd23f', '#1b1608'], [ad, '#ff3d5a', '#fff']]) {
+      if (!text) continue;
+      c.fillStyle = bg; c.fillRect(0, y, W, FOOT);
+      c.fillStyle = fg; c.textAlign = 'center'; c.font = font(34, 800); c.fillText(text, W / 2, y + 42, W - 60);
+      y += FOOT;
+    }
   });
   mesh(rbox(0.08, 0.9, 1.7), dark, -3.13, 1.95, -4.4, scene);
   panel(1.6, 0.8, new THREE.MeshBasicMaterial({ map: shopBoard.tex, color: '#cfcfcf' }), -3.18, 1.95, -4.4, -Math.PI / 2);
   const priceButtons = L.PRICES.map(({ x, z }) => { mesh(rbox(0.06, 0.24, 0.34, 0.02), dark, x + 0.03, 1.3, z, scene); return mesh(rbox(0.08, 0.16, 0.26, 0.03), glow('#7b80a0', 0.5), x - 0.02, 1.3, z, scene); });
-  mesh(rbox(0.36, 0.07, 0.3, 0.03), dark, L.FILM.x, 1.0, L.FILM.z, scene);
-  const filmButton = mesh(rbox(0.28, 0.08, 0.22, 0.03), glow('#ffd23f', 0.5), L.FILM.x, 1.05, L.FILM.z, scene);
-  sign('FILM', '#ffd23f', L.FILM.x, 1.26, L.FILM.z - 0.18, 0, 0.42);
+  const midButton = priceButtons[1]; // der mittlere Knopf: Film, Preis und Notfall-Werbung
   const soldProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(L.SET_SPOT.x - 0.35, 1.02, L.SET_SPOT.z + 0.15); p.visible = false; scene.add(p); return p; }); // verkauft wird auf dem Stand
 const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, -0.1, 0.1); p.visible = false; host.userData.wrists[1].add(p); return p; }); // die freie Hand des Moderators, nach einer richtigen Requisite
   // Bühne des Studiogasts: Tischchen mit Hut oder Turm, jonglierte Requisiten fliegen vor ihm
@@ -545,10 +552,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
   black.update(1);
   const clipScreen = new THREE.MeshBasicMaterial({ map: cinema.target.texture }), clipPanel = panel(4.2, 2.36, clipScreen, 5, 2.98, -6.87);
   clipPanel.visible = false;
-  // Notfall-Werbepause: roter Knopf am Regiepult, und auf den Monitoren ein Standbild
-  mesh(rbox(0.36, 0.07, 0.3, 0.03), dark, L.AD.x, 1.0, L.AD.z, scene);
-  const adButton = mesh(rbox(0.28, 0.08, 0.22, 0.03), glow('#ff2a3a', 0.5), L.AD.x, 1.05, L.AD.z, scene);
-  sign('WERBUNG', '#ff2a3a', L.AD.x, 1.26, L.AD.z - 0.18, 0, 0.42);
+  // Notfall-Werbepause: der mittlere Knopf an der Wand, und auf den Monitoren ein Standbild
   const adBoard = board(640, 360, drawAdCard);
   adBoard.update('calm', 0, true);
 
@@ -853,10 +857,11 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     const plan = cookBoard(stageNow) ?? guestBoard(stageNow) ?? weatherBoard(stageNow) ?? quizBoard(stageNow);
     const signs = stageNow?.kind === 'guest' && stageNow.phase === 'show' && stageNow.step === 'ask' ? stageNow.signs : null;
     signHooks.forEach(({ g, face }, i) => { g.visible = !!signs && !v.players.some((p) => p.item === `sign:${signs[i]}`); if (g.visible) face.material = signFace(signs[i]); });
-    priceButtons.forEach((b) => b.material.color.set('#ffd23f').multiplyScalar(selling && stageNow.delivered && v.t >= stageNow.lockedUntil ? 1.8 : 0.25));
-    filmButton.material.color.set('#ffd23f').multiplyScalar(stageNow?.kind === 'clip' && stageNow.phase !== 'back' ? (Math.sin(time * 9) > 0 || stageNow.phase === 'run' ? 2 : 0.6) : 0.25);
-    const adReady = !!v && canCall(v); // der rote Knopf blinkt, solange die Crew überzogen ist
-    adButton.material.color.set('#ff2a3a').multiplyScalar(adReady ? (Math.sin(time * 9) > 0 ? 2 : 0.6) : 0.25);
+    const priceReady = selling && stageNow.delivered && v.t >= stageNow.lockedUntil, clipReady = stageNow?.kind === 'clip' && stageNow.phase !== 'back';
+    priceButtons.forEach((b, i) => { if (i !== 1) b.material.color.set('#ffd23f').multiplyScalar(priceReady ? 1.8 : 0.25); });
+    const adReady = !!v && canCall(v); // der mittlere Knopf blinkt rot, solange die Crew überzogen ist
+    if (adReady) midButton.material.color.set('#ff2a3a').multiplyScalar(Math.sin(time * 9) > 0 ? 2 : 0.6);
+    else midButton.material.color.set('#ffd23f').multiplyScalar(clipReady ? (Math.sin(time * 9) > 0 || stageNow.phase === 'run' ? 2 : 0.6) : priceReady ? 1.8 : 0.25);
     soldProps.forEach((p, i) => { p.visible = selling && stageNow.delivered && PROPS[i].id === stageNow.want; });
     handProps.forEach((p, i) => { p.visible = v?.handed?.item === PROPS[i].id; });
     const held = (v?.players ?? []).map((p) => p.item);
@@ -889,7 +894,9 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     myHand.group.position.lerp(v1.set(offered ? 0.07 : 0.19, offered ? -0.1 : -0.185, offered ? -0.62 : -0.43), 1 - Math.exp(-14 * dt));
     const want = PROPS.find((p) => p.id === find('prop')?.want)?.name;
     const seg = plan ? { title: plan.title, lines: plan.lines } : selling ? { title: `Angebot ${stageNow.n} von ${stageNow.count}`, text: stageNow.text, options: stageNow.options ?? [] } : null;
-    shopBoard.update(`${want ?? ''}|${JSON.stringify(seg)}`, seg, want ?? '');
+    const filmHint = clipReady ? (stageNow.phase === 'wait' ? 'Film ab: mittlerer Knopf' : 'Zurück ins Studio: mittlerer Knopf') : '';
+    const adHint = adReady ? 'Notfall-Werbung: mittleren Knopf halten' : '';
+    shopBoard.update(`${want ?? ''}|${JSON.stringify(seg)}|${filmHint}|${adHint}`, seg, want ?? '', filmHint, adHint);
 
     // Strom
     const blackout = find('blackout'), dark = blackout?.phase === 'on';
@@ -1227,9 +1234,14 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
         L.SHELF_SPOTS.forEach((p, i) => { if (shelfProps[i].visible) put(`prop${i}`, `${PROPS[i].name} nehmen`, p.x, p.y, p.z, { tight: true }); });
         if (PROPS.some((p) => p.id === player?.item)) put('host', `${PROPS.find((p) => p.id === player.item).name} überreichen`, front(v).x, 1.4, front(v).z, { range: 2.7 });
       }
-      if (selling && v.stage.delivered && v.t >= v.stage.lockedUntil) L.PRICES.forEach((p, i) => put(`price${i}`, `${v.stage.options[i]} einblenden`, p.x, 1.3, p.z, { tight: true }));
-      if (v.stage?.kind === 'clip' && v.stage.phase !== 'back') put('film', v.stage.phase === 'wait' ? 'Film ab' : 'Zurück ins Studio schalten', L.FILM.x, 1.05, L.FILM.z);
-      if (canCall(v)) put('adbreak', 'Notfall-Werbepause ausrufen', L.AD.x, 1.05, L.AD.z, { hold: 0.8 }); // nur wenn die Crew überzogen ist
+      const priceOpen = selling && v.stage.delivered && v.t >= v.stage.lockedUntil, clipOpen = v.stage?.kind === 'clip' && v.stage.phase !== 'back', adOpen = canCall(v); // die Notfall-Werbung nur, wenn die Crew überzogen ist
+      if (priceOpen) L.PRICES.forEach((p, i) => { if (i !== 1) put(`price${i}`, `${v.stage.options[i]} einblenden`, p.x, 1.3, p.z, { tight: true }); });
+      // Der mittlere Knopf: kurz drücken macht Film oder Preis, halten ruft die Notfall-Werbung (nur wenn beides geht, mit tap)
+      const mid = L.PRICES[1], tapLabel = clipOpen ? (v.stage.phase === 'wait' ? 'Film ab' : 'Zurück ins Studio schalten') : priceOpen ? `${v.stage.options[1]} einblenden` : null;
+      const tapId = clipOpen ? 'film' : priceOpen ? 'price1' : null;
+      if (tapId && adOpen) put('adbreak', `${tapLabel} · halten: Werbepause`, mid.x, 1.3, mid.z, { hold: 0.8, tap: tapId });
+      else if (tapId) put(tapId, tapLabel, mid.x, 1.3, mid.z, { tight: tapId === 'price1' });
+      else if (adOpen) put('adbreak', 'Notfall-Werbepause ausrufen', mid.x, 1.3, mid.z, { hold: 0.8 });
       if (on('blackout')) L.FUSES.forEach((f, i) => put(`fuse${i}`, 'Sicherung umlegen', f.x, 1.4, f.z));
       const runner = on('fan');
       if (runner) put('fan', !(runner.holders ?? []).length ? 'Superfan fangen' : runner.holders.includes(player?.id) ? 'Superfan führen (E erneuern)' : runner.cling ? 'Superfan wegziehen' : 'Superfan mitfassen', fan.position.x, 1.1, fan.position.z, { range: 2.2, wide: true });

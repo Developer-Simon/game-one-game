@@ -69,7 +69,7 @@ test('alle Bedienstellen und Startplätze sind zu Fuß erreichbar', () => {
   assert.ok(spots.every(([x, z]) => x > -9 && x < 18.2 && z > -7 && z < 7 && (x < 13.2 || z < -0.5)), 'niemand kommt durch die Wand');
   assert.ok(!spots.some(([x, z]) => L.isHall(x, z) || L.isStreet(x, z)), 'die braune Tür ist zu');
   const targets = [...L.CAMS, ...L.CUT_BUTTONS, L.QUIETER, L.LOUDER, L.BEEP, L.MANUAL, L.LEVER, L.EXTINGUISHER, L.STOVE,
-    L.GOAT_SPOT, L.EXIT, L.COFFEE, L.LAUGH, L.SHELF, ...L.FUSES, ...L.PARCEL_SPOTS, ...L.SPAWNS.map(([x, z]) => ({ x, z })), ...L.PRICES, L.FILM, L.AD, L.SEAT, ...L.SIGNS, L.GUEST_OUT, L.GUEST, L.SET_SPOT, ...Object.values(L.DEPOT), L.SUN, L.THUNDER, L.WIND, ...L.TOOL_SPOTS];
+    L.GOAT_SPOT, L.EXIT, L.COFFEE, L.LAUGH, L.SHELF, ...L.FUSES, ...L.PARCEL_SPOTS, ...L.SPAWNS.map(([x, z]) => ({ x, z })), ...L.PRICES, L.SEAT, ...L.SIGNS, L.GUEST_OUT, L.GUEST, L.SET_SPOT, ...Object.values(L.DEPOT), L.SUN, L.THUNDER, L.WIND, ...L.TOOL_SPOTS];
   for (const t of targets) assert.ok(spots.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 1.4), JSON.stringify(t));
 });
 
