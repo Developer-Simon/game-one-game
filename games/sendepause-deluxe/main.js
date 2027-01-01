@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createGame } from './rules.js';
 import { CURSES, LEVELS, MISHAPS, PROPS, tuning } from './mishaps.js';
 import { allowed, COUNT, minutes, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
+import { MAX_LEVEL, suggestStufe, unlocked, UNLOCKS, maxRubrics } from './progress.js';
 import * as L from './layout.js';
 import { stepBody } from '../../core/movement.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
@@ -19,7 +20,7 @@ import * as doors from './doors.js';
 import { wishIndex } from './juggle.js';
 import * as weather from './weather.js';
 import * as contest from './contest.js';
-import { card as spotCard, CAUGHT } from './spot.js';
+import { card as spotCard } from './spot.js';
 import { loadAll, onProgress } from './loading.js';
 import { CLIP } from './music.js';
 import { aimMouth, beat, bleep, getMemeVolume, getMusic, getVolume, hush, hushMemes, playMeme, setMemeVolume, lineOf, listen, loadSounds, LOBBY, play, rewind, say, setMusic, setMusicVolume, setRush, setVolume, shout, unlock } from './sounds.js';
@@ -32,6 +33,7 @@ import * as standin from './standin.js';
 import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
+import * as rehearsal from './rehearsal.js';
 import * as adbreak from './adbreak.js';
 import { render } from './paper.js';
 import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
@@ -42,6 +44,7 @@ import { createCards, createToast, floatIcon } from '../../core/hud.js';
 import { createUse, pickMate, pickTarget } from '../../core/interact.js';
 import { createReactions } from '../../core/soundboard/reactions.js';
 import { backup, memes } from '../../core/soundboard/memes.js';
+import { createCareer } from './career.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -85,7 +88,7 @@ try { world = createWorld($('view'), { looks }); } catch (e) {
 }
 const room = location.hash.slice(1);
 let isHost = false, guest = null, view = null, receivedAt = 0, myId = null;
-let chooseLevel = () => {}, choosePlan = () => {}, sendAct = () => {}, sendMove = () => {};
+let chooseLevel = () => {}, choosePlan = () => {}, chooseComplexity = () => {}, afterShow = () => {}, sendAct = () => {}, sendMove = () => {};
 const soundboard = createSoundboard({
   send: (id) => (id.startsWith('emote:') ? emote(Number(id.slice(6))) : sendAct('board', id)),
   preview: async (id) => { unlock(); const buffer = memes.get(id) ?? await backup(id, view?.players.find((p) => p.id === myId)?.voice ?? (Number(localStorage.getItem('voice')) || 0)); if (buffer) playMeme('preview', buffer, null); },
@@ -111,6 +114,9 @@ const controls = createControls({
 // ---------- Beitreten ----------
 const setMessage = (text) => { $('message').textContent = text; };
 $('name').value = localStorage.getItem('name') ?? '';
+const career = createCareer({ testing });
+const showLevel = () => { $('level').textContent = `Dein Level: ${career.profile().level}`; };
+showLevel();
 editorLink($('toEditor'), $('name'));
 $('go').textContent = testing ? 'Testraum öffnen' : room ? 'Der Crew beitreten' : 'Raum erstellen';
 $('toSandbox').hidden = testing || !onLocalhost;
@@ -123,7 +129,7 @@ $('startForm').onsubmit = (ev) => {
   unlock();
   setMessage('Verbinde …');
   const look = loadCharacter();
-  if (guest) guest.join(name, look);
+  if (guest) guest.join(name, look, career.profile());
   else if (room && !testing) joinGame(name, look);
   else hostGame(name, look);
 };
@@ -141,7 +147,7 @@ function hostGame(name, look) {
   isHost = true;
   if (testing) return testRoom(name);
   const game = createGame(Math.random, { pre: true });
-  game.join('host', name);
+  game.join('host', name, career.profile());
   const session = hostSession({
     game,
     looks,
@@ -155,6 +161,11 @@ function hostGame(name, look) {
   sendMove = session.move;
   game.setDifficulty(localStorage.getItem('difficulty'));
   chooseLevel = (level) => { game.setDifficulty(level); localStorage.setItem('difficulty', level); session.publish(); };
+  // Die Stufe nach den letzten beiden Sendungen, nur im Spiel und nicht in localStorage
+  const pickStufe = () => { const st = suggestStufe(career.history()); if (st) game.setDifficulty(st.level); };
+  pickStufe();
+  afterShow = () => { pickStufe(); session.publish(); };
+  chooseComplexity = (n) => { game.setComplexity(n); session.publish(); };
   $('start').onclick = $('again').onclick = () => { game.start(); session.publish(); controls.lock(); };
   $('toLobby').onclick = () => { game.toLobby(); session.publish(); };
   try { game.setPlan(JSON.parse(localStorage.getItem('plan'))); } catch { /* unlesbar, dann eben alles zufällig */ }
@@ -221,7 +232,7 @@ function joinGame(name, look) {
   const session = joinSession({
     looks,
     open: (h) => joinRoom(ROOM_PREFIX, room, h),
-    onReady: (s) => { guest = s; s.join(name, look); },
+    onReady: (s) => { guest = s; s.join(name, look, career.profile()); },
     onView: (v, id) => { setMessage(''); receive(v, id); },
     onFull: () => { setMessage('Die Sendung läuft schon oder die Crew ist voll. Versuch es nach der Runde noch mal.'); $('go').disabled = false; },
     onLeave: () => { guest = view = null; me.lobby = true; hush(); hushMemes(); soundboard.cancel(); setMusic(null); document.exitPointerLock?.(); $('go').disabled = false; setMessage('Der Host ist weg. Die Sendung ist vorbei.'); showSheets(); },
@@ -248,7 +259,7 @@ function receive(v, id) {
   if (v.phase === 'running' && before !== 'running') {
     const spots = v.pre ? L.DRESSING_SPAWNS : L.SPAWNS, spawn = spots[v.players.indexOf(mine) % spots.length], look = v.pre ? L.DOORS.dressing : L.HOST;
     Object.assign(me, { x: spawn[0], z: spawn[1], yaw: Math.atan2(spawn[0] - look.x, spawn[1] - look.z), pitch: 0, lobby: false, y: 0, vy: 0, low: false, eye: 1.62, place: null });
-    drawBar(v.rundown);
+    drawBar(shown(v));
     laughs = 0; newsSeen = 0; segmentSeen = null;
     spoken = {}; remarked.clear(); gossip.clear(); turn = {}; punch = null; filmLine = null; lineSeen = ladySeen = null;
     sendMove({ x: me.x, z: me.z, yaw: me.yaw, y: me.y, low: me.low });
@@ -271,6 +282,8 @@ function receive(v, id) {
     play(v.rating > 0 ? 'finale' : 'cancelled');
     if (v.rating > 0) setTimeout(() => play('shout'), 4300);
     setMusic(LOBBY, 6);
+    if (mine && v.newspaper?.xp) { const profile = career.record(v.newspaper); if (profile) setTimeout(() => sendAct('profile', profile)); }
+    if (isHost) setTimeout(afterShow); // nach dem Speichern der Sendung
   }
   if (v.phase === 'lobby') { listen(0, 0, 0, 'studio'); setMusic(LOBBY); }
   if (v.phase !== before || v.phase !== 'running') { renderSheets(mine); showSheets(); }
@@ -281,6 +294,7 @@ function receive(v, id) {
 function showSheets() {
   const phase = view?.phase;
   const which = !view ? 'home' : phase === 'lobby' ? 'lobby' : phase === 'over' ? 'over' : controls.locked() || debug ? null : 'pause';
+  if (which === 'home') showLevel(); // nach einer Sendung ist das Level ein anderes
   for (const s of $('sheets').querySelectorAll('.sheet')) s.hidden = s.id !== which;
   if (!['lobby', 'over'].includes(which)) openPlan(false);
   $('hud').hidden = phase !== 'running' || which === 'pause';
@@ -292,7 +306,7 @@ function renderSheets(mine) {
   $('crew').replaceChildren(...view.players.map((p) => {
     const dot = el('i');
     dot.style.background = p.color;
-    return el('li', {}, dot, el('span', {}, p.name + (p.id === myId ? ' (du)' : '')), el('span', {}, p.posts.map((o) => POSTS[o][0]).join(' und ')));
+    return el('li', {}, dot, el('span', {}, p.name + (p.level ? ` · Level ${p.level}` : '') + (p.id === myId ? ' (du)' : '')), el('span', {}, p.posts.map((o) => POSTS[o][0]).join(' und ')));
   }));
   $('invite').hidden = $('start').hidden = !isHost;
   $('hint').textContent = !isHost ? 'Warte, bis der Host startet.' : view.players.length < 2 ? 'Gedacht ab 2 Leuten. Allein kannst du dich schon mal umsehen.' : '';
@@ -309,15 +323,64 @@ function renderSheets(mine) {
     }));
     const people = view.players.length;
     box.nextElementSibling.textContent = `${LEVELS[view.difficulty].text}. Für ${people} ${people === 1 ? 'Person' : 'Leute'} kommt etwa alle ${Math.round(tuning(people, view.difficulty).every / 1000)} Sekunden eine Panne.`;
+    const st = isHost && !testing ? suggestStufe(career.history()) : null, hint = box.parentElement.querySelector('.stufeHint');
+    hint.hidden = !st;
+    hint.textContent = st ? `Vorgeschlagen: ${LEVELS[st.level].name}, ${st.reason}` : '';
   }
+  renderTabs();
+  renderComplexity();
   renderPlan();
   const n = view.newspaper;
   if (n) {
-    if (JSON.stringify(n) !== shownPaper) { shownPaper = JSON.stringify(n); render($('review'), n); } // Gäste bekommen bei jeder Ansicht ein neues Objekt
+    if (JSON.stringify(n) !== shownPaper) { shownPaper = JSON.stringify(n); render($('review'), n, $('xp')); } // Gäste bekommen bei jeder Ansicht ein neues Objekt
+    career.renderXp($('xp'));
     $('again').hidden = !isHost;
     $('toLobby').hidden = !isHost;
     $('wait').hidden = isHost;
   }
+}
+
+// ---------- Komplexität ----------
+// Lobby und Kreisblatt haben je eine Zeile. Ohne Vorschlag (Testraum) ist sie ausgeblendet
+function renderComplexity() {
+  const sug = view.suggestion, cap = Math.min(view.players[0]?.level ?? MAX_LEVEL, MAX_LEVEL);
+  for (const box of document.querySelectorAll('.complex')) {
+    box.hidden = !sug;
+    if (!sug) continue;
+    box.querySelector('output').textContent = `Level ${view.complexity}`;
+    box.querySelector('.less').disabled = !isHost || view.complexity <= 1;
+    box.querySelector('.more').disabled = !isHost || view.complexity >= cap;
+    box.querySelector('.suggest').textContent = `Vorschlag: ${sug.value}, ${sug.reason}`;
+  }
+}
+for (const box of document.querySelectorAll('.complex')) {
+  box.querySelector('.less').onclick = () => chooseComplexity(view.complexity - 1);
+  box.querySelector('.more').onclick = () => chooseComplexity(view.complexity + 1);
+}
+
+// ---------- Reiter der Lobby ----------
+// Die Sendung stellt nur der Host ein, Gäste sehen ohne Reiter nur die Crew
+const tabs = [...$('tabs').children];
+let tab = 'paneCrew';
+function renderTabs() {
+  $('tabs').hidden = !isHost;
+  if (!isHost) tab = 'paneCrew';
+  for (const b of tabs) {
+    const on = b.getAttribute('aria-controls') === tab;
+    b.setAttribute('aria-selected', on);
+    b.tabIndex = on ? 0 : -1;
+    $(b.getAttribute('aria-controls')).hidden = !on;
+  }
+}
+const pickTab = (b) => { tab = b.getAttribute('aria-controls'); if (tab !== 'paneShow') openPlan(false); renderTabs(); };
+for (const [i, b] of tabs.entries()) {
+  b.onclick = () => pickTab(b);
+  b.onkeydown = (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.code];
+    if (!step) return;
+    const next = tabs.at((i + step) % tabs.length);
+    pickTab(next); next.focus();
+  };
 }
 
 // ---------- Regieplan ----------
@@ -341,10 +404,10 @@ addEventListener('keydown', (e) => { if (e.code === 'Escape' && $('plan').classL
 
 const switches = []; // je Zeile: Schalter und welche Liste im Plan er ändert
 const addSwitch = (list, id, name, note) => {
-  const input = el('input', { type: 'checkbox', onchange: () => { const off = view.plan[list]; choosePlan({ ...view.plan, [list]: input.checked ? off.filter((x) => x !== id) : [...off, id] }); } });
+  const input = el('input', { type: 'checkbox', onchange: () => { const off = view.plan[list].filter((x) => x !== id); choosePlan({ ...view.plan, [list]: input.checked ? off : [...off, id] }); } });
   input.setAttribute('role', 'switch');
   const hint = el('small');
-  switches.push({ list, id, input, hint, note });
+  switches.push({ list, id, key: list === 'acts' ? `act:${id}` : id, input, hint, note });
   $('planList').append(el('li', { className: list === 'acts' ? 'sub' : '' }, el('label', {}, el('span', {}, name, hint), input)));
 };
 for (const [id, r] of Object.entries(RUBRICS)) {
@@ -352,31 +415,52 @@ for (const [id, r] of Object.entries(RUBRICS)) {
   addSwitch('off', id, r.name, (n) => (n < (r.min ?? 1) ? `ab ${r.min} Leuten` : id === 'guest' && n < 3 ? 'Auftritte ab 3 Leuten, bis dahin kommt Frau Krawuttke' : ''));
   if (id === 'guest') for (const [act, name] of Object.entries(guestShow.ACT_NAMES)) addSwitch('acts', act, name, () => '');
 }
-Object.assign($('planCount'), { ...COUNT, step: 1, oninput: () => choosePlan({ ...view.plan, count: $('planCount').valueAsNumber }) });
+const lengths = [...document.querySelectorAll('.length')];
+for (const box of lengths) {
+  const input = box.querySelector('input');
+  Object.assign(input, { ...COUNT, step: 1, oninput: () => choosePlan({ ...view.plan, count: input.valueAsNumber }) });
+}
 $('planAll').onclick = () => choosePlan({ ...PLAN, count: view.plan.count, pre: view.plan.pre });
 $('pre').onchange = () => choosePlan({ ...view.plan, pre: $('pre').checked });
 
 function renderPlan() {
-  const { plan } = view, people = view.players.length, open = allowed(plan, people), names = open.map((id) => RUBRICS[id].name);
-  const time = minutes(plan, people, view.difficulty), all = !plan.off.length && !plan.acts.length;
+  const { plan } = view, people = view.players.length, can = (key) => unlocked(key, view.complexity);
+  const level = view.players[0]?.level ?? MAX_LEVEL, longest = maxRubrics(level), count = Math.min(plan.count, longest);
+  const open = allowed(plan, people, can), names = open.map((id) => RUBRICS[id].name);
+  const time = minutes({ ...plan, count }, people, view.difficulty, can), all = !plan.off.length && !plan.acts.length;
   const what = all ? 'alles zufällig' : !plan.off.length ? 'Auftritte ausgewählt' : names.length < 3 ? names.join(' und ') : `${names.length} Rubriken zur Wahl`;
-  for (const b of planRows) b.querySelector('span').textContent = `Sendung: ${time} Minuten, ${what}`;
-  $('planLength').textContent = `rund ${time} Minuten, ${plan.count} Rubriken`;
-  $('planCount').value = plan.count;
-  $('planCount').setAttribute('aria-valuetext', $('planLength').textContent);
-  for (const { list, id, input, hint, note } of switches) {
-    const mates = switches.filter((x) => x.list === list).length, on = !plan[list].includes(id);
+  for (const b of planRows) b.querySelector('span').textContent = `Regieplan: ${what}`;
+  const text = `rund ${time} Minuten, ${count} Rubriken`;
+  for (const box of lengths) {
+    box.hidden = false;
+    const input = box.querySelector('input');
+    input.max = longest; input.value = count; input.disabled = !isHost || longest === COUNT.min;
+    input.setAttribute('aria-valuetext', text);
+    box.querySelector('output').textContent = text;
+    box.querySelector('.note').textContent = longest < COUNT.max ? `Länger geht es ab Level ${level + 1}` : '';
+  }
+  // Ist keine freigeschaltete Rubrik an, spielt allowed() trotzdem alle: dann zeigen die Schalter alle an (nur Anzeige, der Plan bleibt)
+  const unlockedOff = switches.filter((x) => x.list === 'off' && unlocked(x.key, view.complexity));
+  const fallback = unlockedOff.length > 0 && unlockedOff.every((x) => plan.off.includes(x.id));
+  const onNow = (x) => unlocked(x.key, view.complexity) && ((fallback && x.list === 'off') || !plan[x.list].includes(x.id));
+  for (const x of switches) {
+    const { list, id, key, input, hint, note } = x;
+    const locked = !unlocked(key, view.complexity), on = onNow(x);
+    const openOn = switches.filter((y) => y.list === list && onNow(y)).length;
     input.checked = on;
-    input.disabled = !isHost || (on && plan[list].length === mates - 1); // eine bleibt immer übrig
-    hint.textContent = note(people);
+    input.disabled = !isHost || locked || (on && openOn === 1); // eine bleibt immer übrig, gezählt werden nur die freigeschalteten
+    hint.textContent = locked ? `ab Level ${UNLOCKS[key]}` : note(people);
     if (list === 'acts') input.closest('li').hidden = plan.off.includes('guest');
   }
-  $('planCount').disabled = $('pre').disabled = !isHost;
+  $('pre').disabled = !isHost;
   $('pre').checked = plan.pre;
   $('planAll').hidden = !isHost;
   $('planAll').disabled = all;
   $('planNote').hidden = isHost;
 }
+
+// Die Leiste zeigt die echte Sendung, auch während eine Probe läuft
+const shown = (v) => v.pre?.rundown ?? v.rundown;
 
 // Die Leiste mit den Rubriken der ausgelosten Sendung
 function drawBar(rundown) {
@@ -397,16 +481,17 @@ function renderHud() {
   $('ratingBar').style.background = v.rating < 25 ? '#ff5a72' : v.rating < 45 ? '#ffc23d' : '#6fe39a';
   for (const li of $('trouble').children) li.classList.toggle('bad', v.trouble[li.dataset.key]);
   const part = segmentAt(v.rundown, v.t), now = part.n;
-  $('segment').textContent = v.pre ? 'Vorlauf' : adbreak.onBreak(v) ? 'Werbepause' : part.name;
+  $('segment').textContent = v.pre?.probe ? `Probe: ${rehearsal.titleOf(v.pre.probe)}` : v.pre ? 'Vorlauf' : adbreak.onBreak(v) ? 'Werbepause' : part.name;
   const clock = Object.fromEntries(tasks(v).map((t) => [t.key, t.left])), late = overdue(v).length > 0; // jede Uhr, die gerade läuft
+  const rundown = shown(v);
   [...$('rundown').children].forEach((li, i) => {
-    const { from, until } = v.rundown[i];
+    const { from, until } = rundown[i];
     li.classList.toggle('now', i === now);
     li.classList.toggle('late', i === now && late);
     li.style.flex = until - from; // ein schneller Umbau verkürzt die Sendung
     li.querySelector('i').style.transform = `scaleX(${Math.max(0, Math.min(1, (v.t - from) / (until - from)))})`;
   });
-  if (segmentSeen !== now && now >= 0) {
+  if (!v.pre && segmentSeen !== now && now >= 0) {
     if (segmentSeen !== null) { play('jingle'); setMusic(v.mishaps.some((m) => m.type === 'boss') ? null : part.song, 2.03); pauseTalk(2200); turn.since = performance.now(); toast(`Jetzt: ${part.name}`); }
     segmentSeen = now;
   }
@@ -434,6 +519,7 @@ function renderHud() {
       : m.type === 'prop' && mine && mine !== 'extinguisher' ? 'Bring es dem Moderator auf die Bühne!'
       : m.type === 'goat' && m.holder === myId ? 'Du hast die Ziege. Bring sie zur braunen Tür!'
       : texts.all ?? texts[here];
+    if (m.novel) cards.push({ key: 'new' + m.id, text: def.intro }); // eine neue Panne erklärt sich zuerst
     if (text) cards.push({ key: `${m.id}${m.phase}`, clock: m.id, text, kind: `${m.phase === 'warn' ? 'omen' : ''} ${m.type === 'boss' && m.phase === 'on' ? 'freeze' : ''}`, bar: m.type === 'goat' && m.phase === 'on' ? 1 - m.eaten : m.left / m.total });
   }
   if (v.speaker === 'guest' && here === 'control') { const on = cameras.shooting(v, 'guest')[0]; if (on !== undefined) cards.push({ key: 'guest', text: `Der Studiogast redet. Schalte auf Kamera ${on + 1}!` }); }
@@ -441,7 +527,7 @@ function renderHud() {
   // Jede Karte hängt an ihrer Uhr: Ist die Uhr abgelaufen, steht die Überziehung auf der Karte
   for (const [c, clock] of [[standin.card(v, myId, here), 'standin'], [outside.card(v, myId, here), 'stage'], [cameras.card(v, myId, here), null], [curtain.card(v, myId, here), null], [change.card(v, myId, here), 'change'], [actorCard(v, myId), 'stage'], [cooking.card(v, myId, here), 'stage'], [shopping.card(v, myId, here), 'stage'], [weather.card(v, myId, here), 'stage'], [contest.card(v, myId, here), 'stage'], [spotCard(v, myId), null], [guestShow.card(v, myId, here), 'stage']]) if (c) cards.unshift({ ...c, clock });
   const shot = v.players.find((p) => p.id === myId)?.shot ?? 0;
-  $('edge').style.opacity = v.spot?.who === myId ? 1 : Math.min(1, shot / CAUGHT);
+  $('edge').style.opacity = v.spot?.who === myId ? 1 : Math.min(1, shot / LEVELS[v.difficulty].caught);
   // Im Testraum hört man auch, was Regie und Ton sagen würden
   if (testing) for (const [room, title] of [['control', 'Regie'], ['booth', 'Ton']]) {
     const mate = v.players.findLast((p) => p.id !== myId && ![st?.who, st?.rep, st?.op, v.standin?.who].flat().includes(p.id));
@@ -458,9 +544,13 @@ function renderHud() {
     }[st.phase] });
   }
   cards.unshift(...adbreak.cards(v, myId, here)); // die Werbepause steht oben
-  if (v.pre) { // vor der Sendung zählt nur die Absprache
+  if (v.pre && !v.pre.probe) { // vor der Sendung zählt nur die Absprache
     const jobs = v.players.find((p) => p.id === myId)?.posts ?? [];
     cards.splice(0, cards.length, ...preshow.cards(v, myId, `Deine Aufgabe: ${jobs.map((o) => POSTS[o][0]).join(' und ')}. ${jobs.map((o) => POSTS[o][1]).join(' ')}`));
+  }
+  if (v.pre?.probe) { // in einer Probe ohne Uhr: die Bühnenkarten bleiben, aber ohne Balken
+    for (const c of cards) delete c.bar;
+    cards.unshift(...rehearsal.cards(v));
   }
   const lateTexts = new Set();
   for (const c of cards) if (c.bar !== undefined && c.clock && clock[c.clock] < 0) { c.text += ` ${lateText(clock[c.clock])}`; lateTexts.add(c.text); }
@@ -561,7 +651,7 @@ const every = (name, ms, now, fn) => { if (now >= (nextSound[name] ?? 0)) { next
 const STUDIO = (p) => ({ ...p, room: 'studio' });
 const AUDIENCE = { x: 5, z: 5.5, room: 'studio' };
 // Das Publikum jubelt immer nur einmal zur gleichen Zeit, auch wenn es zwei Gründe hat
-let cheeredAt = -Infinity;
+let cheeredAt = -Infinity, moodHeard = 0;
 function cheer() { const now = performance.now(); if (now - cheeredAt < 4500) return; cheeredAt = now; play('cheer', AUDIENCE, 1.3); }
 const rolled = {}; // wo eine Kulisse beim letzten Bild stand
 let filmPhase = null; // damit Start und Schwarzbild nur einmal klingen
@@ -621,7 +711,8 @@ function ambience(now) {
   else if (view.mood < 0.5 && !looks) every('yawn', 3500, now, () => play('yawn', AUDIENCE, 1.2)); // gleich schlafen sie ein
   // Getuschelt wird, wenn etwas passiert, das der Saal mitbekommt
   for (const m of view.mishaps) if (m.phase === 'on' && !['boss', 'camera', 'applause'].includes(m.type) && !gossip.has(m.id)) { gossip.add(m.id); if (!looks) play('murmur', AUDIENCE, 1.4); }
-  if (view.mood > 0.97) cheer();
+  if (L.roars(moodHeard, view.mood)) cheer();
+  moodHeard = view.mood;
   if (view.pre) {
     if (view.pre.at < L.CROWD_SEATED) every('crowdin', 5200, now, () => play('crowdin', AUDIENCE, 0.9)); // überlappt, damit keine Lücke entsteht
     else every('seats', 2600, now, () => play('murmur', AUDIENCE, 1.4));
@@ -666,7 +757,7 @@ function talk(now, find, silent) {
     return void (line ? say(line, STUDIO(view.host), 1) : play('phrase', STUDIO(view.host), 1));
   }
   // Wer draußen dreht, hat das Studio im Ohr und hört es nicht durch die Wand
-  const curse = find('curse'), guest = view.speaker === 'guest' && !curse && !punch && !dark, at = view.stage?.kind === 'outside' && L.roomOf(me.x, me.z) === 'street' ? null : STUDIO(guest ? L.GUEST : view.host), loud = 0.85 + view.level * 0.65;
+  const curse = find('curse'), guest = view.speaker === 'guest' && !view.pre && !curse && !punch && !dark, at = view.stage?.kind === 'outside' && L.roomOf(me.x, me.z) === 'street' ? null : STUDIO(guest ? L.GUEST : view.host), loud = 0.85 + view.level * 0.65;
   if (silent || find('sneeze') || adbreak.onBreak(view)) return hush(); // in der Werbepause redet der Moderator nicht
   if (offAir(view.stage)) { // Jetzt spricht der Film, überall gleich laut
     if (filmLine === null) { hush(); filmLine = 0; }

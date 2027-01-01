@@ -6,6 +6,8 @@ import { ACT_NAMES } from './guest.js';
 import { place } from './change.js';
 import { FIELD } from './cameras.js';
 import * as preshow from './preshow.js';
+import { arrive } from './host.js';
+import { titleOf } from './rehearsal.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { GRIP } from './fan.js';
 
@@ -22,6 +24,8 @@ export const SCENES = [
   { id: 'pre', name: 'Vorlauf', group: 'Rubriken', rubric: 'intro' }, show('cooking'), show('shopping'), show('weather'), show('quiz'), show('clip'), { id: 'change', name: 'Umbau', group: 'Rubriken', rubric: 'change' },
   { id: 'adbreak', name: 'Notfall-Werbepause', group: 'Rubriken', rubric: 'shopping' },
   ...Object.entries(ACT_NAMES).map(([act, name]) => ({ id: act + 'Act', name, group: 'Studiogast', rubric: 'guest', act })),
+  ...[{ id: 'basics' }, { id: 'change' }, { id: 'cooking' }, { id: 'shopping' }, { id: 'weather' }, { id: 'quiz' }, { id: 'outside' }, ...Object.keys(ACT_NAMES).map((act) => ({ id: 'guest', act }))]
+    .map((probe) => ({ id: 'probe:' + (probe.act ? 'act:' + probe.act : probe.id), name: titleOf(probe), group: 'Proben', rubric: 'intro', probe })),
   { id: 'reporter', name: 'als Reporter', group: 'Außenreporter', rubric: 'outside', rep: ME, op: 'Mia' },
   { id: 'camera4', name: 'an Kamera 4', group: 'Außenreporter', rubric: 'outside', rep: 'Mia', op: ME },
   { id: 'control', name: 'in der Regie', group: 'Außenreporter', rubric: 'outside', rep: 'Mia', op: 'Tom', at: 'control' },
@@ -46,6 +50,7 @@ export function launch(game, scene) {
   s.pre = null;
   mates.forEach((p, i) => { const at = HOMES[i] ?? SPOTS.aside; game.move(p.id, { ...at, x: at.x + Math.max(0, i - 2) * 0.8 }); });
   if (scene?.id === 'pre') preshow.begin(s);
+  if (scene?.probe) { preshow.begin(s); Object.assign(s.pre, { at: L.CROWD_SEATED, said: 4, clap: true, queue: [scene.probe] }); arrive(s.host, L.CROWD_SEATED); s.t = 0; } // der Vorlauf wird übersprungen, also steht er schon da
   const seg = s.rundown.find((g) => g.id === id);
   s.t = s.pre ? 0 : id === 'intro' ? 6100 : seg.from; // davor redet der Moderator nur
   if (scene?.id === 'standin') s.leaving = { why: 'mood', at: 0 };
@@ -90,6 +95,11 @@ export function help(game, me) {
   if (s.ad) { // in der Pause zeigen die Kollegen nach drei Sekunden Daumen hoch, wer noch nicht bereit ist
     if (breakAt?.ad !== s.ad) breakAt = { ad: s.ad, t: s.t };
     if (s.t - breakAt.t >= AD_WAIT) s.players.filter((p) => p.id !== me && !s.ad.ready.includes(p.id)).forEach((p) => game.act(p.id, 'emote', THUMBS));
+  }
+  const probe = s.pre?.probe;
+  if (probe) { // in der Probe stimmen sie nur mit, wenn man selbst den Daumen hebt, und bleiben, wo man sie hingestellt hat
+    if (probe.votes.includes(me)) s.players.filter((p) => !probe.votes.includes(p.id)).forEach((p) => game.act(p.id, 'emote', THUMBS));
+    return;
   }
   if (s.pre) { // nach dem Einlass stehen sie auf ihren Plätzen und sind bereit
     if (s.pre.at > 6000) s.players.filter((p) => p.id !== me).forEach((p, i) => { if (s.pre.ready.includes(p.id)) return; const at = HOMES[i] ?? SPOTS.aside; game.move(p.id, { ...at, x: at.x + Math.max(0, i - 2) * 0.8 }); game.act(p.id, 'emote', 1); });

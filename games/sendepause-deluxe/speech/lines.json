@@ -385,5 +385,55 @@
     "Es geht gleich weiter. Das sage ich seit einer Weile.",
     "Wir haben Zeit. Sie hoffentlich auch.",
     "Während wir warten: Ich habe heute neue Socken an."
+  ],
+  "hostProbe": [
+    "So, noch sind wir nicht drauf. Kamera zu mir, Pegel ins Grüne, einer zieht den roten Hebel.",
+    "Kochprobe. Die Regie hat das Rezept, ihr die Zutaten. Der Koch hat wie immer nichts.",
+    "Verkauf, na schön. Was wir loswerden, weiß nur die Regie. Der Preis klebt wenigstens dran.",
+    "Das Wetter macht ihr selbst. Was dort los ist, weiß die Regie. Ich weiß wie immer nichts.",
+    "Quiz. Zwei ans Pult, der Rest hält heimlich Schilder hoch. Welches stimmt, weiß die Regie.",
+    "Außendreh. Einer nimmt das Mikro, einer die Kamera, und die Regie sagt, wen ihr fragt.",
+    "Kreuzverhör. Ich frage. Die Regie weiß die Antwort, ihr haltet das Schild. So die Theorie.",
+    "Zaubern. Der Gast lenkt ab, ihr schmuggelt. Geduckt, Leute. Ich sehe euch jetzt schon.",
+    "Der Turm. Die Regie kennt die Reihenfolge, ihr bringt die Stücke. Ich geh mal zur Seite.",
+    "Jonglieren. Werft ihm zu, was das Publikum sehen will. Zu ihm, nicht an ihn.",
+    "Umbau. Alte Kulisse ins Lager, neue auf die Bühne. Erst der Vorhang, dann anpacken. Zu zweit geht es schneller."
+  ],
+  "hostProbeOops": [
+    "Nein. Nein, nein. Gut, dass wir proben.",
+    "Genau so bitte nicht, wenn wir drauf sind.",
+    "Interessant. Falsch, aber interessant.",
+    "Ich habe nichts gesehen. Leider doch.",
+    "Wer hat euch das beigebracht? Sagt nicht: ich.",
+    "Noch mal. Wir haben ja Zeit. Angeblich."
+  ],
+  "hostProbeDone": [
+    "Na bitte. Und es hat nur ewig gedauert.",
+    "Fantastisch. Ich bin zu Tränen gerührt. Fast.",
+    "Geht doch. Wer hätte das gedacht? Ich nicht.",
+    "Perfekt. Merkt euch das, das kommt nie wieder.",
+    "Bravo. Gage gibt es dafür keine, aber bravo.",
+    "Sauber. Dem Chef sage ich, das war ich."
+  ],
+  "hostProbeHint": [
+    "Regie? Ich gucke in eine Kamera, und es ist die falsche.",
+    "Ton! Der Pegel ist nicht im Grünen. Man hört es.",
+    "Irgendwer zieht jetzt bitte den roten Hebel. Irgendwer.",
+    "Wer gerufen wurde, geht bitte an seinen Platz. Heute noch.",
+    "Der Koch wartet. Regie, was sagt das Rezept?",
+    "Das Produkt steht noch im Regal. Da verkauft es sich schlecht.",
+    "Die Ware ist da. Jetzt noch ein Preis, und wir sind reich.",
+    "Das Wetter lässt auf sich warten. Regie, was braucht der Ort?",
+    "Zwei ans Pult, bitte. Die beißen nicht.",
+    "Die zwei am Pult wissen nichts. Sagt ihnen vor. Leise.",
+    "Mikro und Kamera liegen noch drinnen. Draußen wären sie nützlicher.",
+    "Fragt endlich jemanden. Die Regie weiß, wen.",
+    "Unser Gast steht noch. Der Sessel ist nicht zur Deko da.",
+    "Das Schild, bitte. Unser Gast weiß nicht, wer er ist.",
+    "Wo bleibt die Zutat für den Zauber? Holt sie und ab unter den Tisch.",
+    "Der Turm ist noch sehr flach. Regie, was kommt als Nächstes?",
+    "Er jongliert mit Luft. Werft ihm was zu.",
+    "Der Vorhang ist noch zu. Am Seil neben dem Tor ziehen, bitte.",
+    "Die Kulisse steht noch. Anpacken und schieben, von allein rollt hier nichts."
   ]
 }

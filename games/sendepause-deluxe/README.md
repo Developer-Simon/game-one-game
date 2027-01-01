@@ -49,6 +49,9 @@ Kein Build-Schritt.
 | `standin.js` | Einspringen: Der Moderator geht hinaus, jemand übernimmt, die Regie souffliert |
 | `doors.js` | Türen von Studio und Garderobe |
 | `preshow.js` | Vorlauf vor der Sendung: Einlass, Absprache, Klatschprobe, Countdown |
+| `rehearsal.js` | Proben im Vorlauf: ein Schritt einer neuen Rubrik ohne Uhr, Quote und Pannen, reine Regeln |
+| `progress.js` | Erfahrung, Punkte, Level, Freischaltungen und der gesicherte Stand, reine Regeln |
+| `career.js` | Erfahrung im Browser: Stand lesen und schreiben, Gewinn aufs Kreisblatt, Sicherungsdatei |
 | `sandbox.js` | Testraum: Szenen einzeln starten, Zeit anhalten, Kollegen helfen draußen mit |
 | `outside.js` | Außenreporter: Mikro, Kamera 4, Interviews, Bus und Störenfried, reine Regeln |
 | `street.js` | Die Straße vor der Tür in 3D |
@@ -109,6 +112,8 @@ Vor der Sendung läuft ein Vorlauf: Die Crew beginnt in der Garderobe und geht d
 Bleiben Aufgaben offen, nachdem die Zeit abgelaufen ist, kostet das Quote, und zwar umso mehr, je länger sie liegen. Dann kann die Crew am mittleren Knopf rechts an der Wand eine Notfall-Werbepause ausrufen (E halten; kurz drücken schaltet dort den Film): Die Uhren stehen still, bis alle mit dem Daumen hoch bereit sind, danach geht es weiter.
 
 Den Schwierigkeitsgrad stellt der Host in der Lobby ein. Wie oft Pannen kommen, hängt zusätzlich von der Spielerzahl ab (`tuning` in `mishaps.js`).
+
+Erfahrung: Jede gespielte Rubrik bringt Punkte, abhängig von Note und Stufe (Praktikum, Vorabend, Primetime). Abgesetzte Sendungen zählen nur die fertigen Rubriken, wer vorher geht, bekommt nichts. Damit steigt das Level und schaltet neue Rubriken und Pannen frei. Der Host wählt in der Lobby die Komplexität, vorgeschlagen wird das niedrigste Level der Crew plus eins. Neue Rubriken lernt die Crew im Vorlauf: Eine Probe läuft ohne Uhr, Quote und Pannen, Fehler kosten nichts. Höchstens zwei Rubrikproben pro Sendung, dazu beim ersten Mal die Grundlagen und der Umbau, und alle Daumen hoch überspringt sie. Eine neue Panne kommt allein, mit einem erklärenden Satz und doppelter Zeit. Der Spielstand liegt im Browser. Die Sicherung auf der Startseite lädt eine Datei mit der ganzen Spielekiste, also Name, Figur und Fortschritt aller Spiele, und stellt sie von dort wieder her. Die Figur im Editor hat eine eigene Datei ohne Erfahrung.
 
 Die Quote startet bei 50 Prozent: Gelungenes hebt sie, Pannen und liegengebliebene Aufgaben senken sie, und ohne Störung zieht sie zur Mitte zurück. Fällt sie auf null, ist die Sendung abgesetzt. Danach liegt ein Kreisblatt mit Gesamtnote (1+ bis 6), Quotenverlauf, Höhepunkten, Noten für Rubriken, Pannen, Bild und Ton und Pünktlichkeit sowie einem Preis für jede Person. Der Host kommt über „Zurück in die Lobby“ wieder zurück, damit Spätankömmlinge für die nächste Sendung beitreten können.
 

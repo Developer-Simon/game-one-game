@@ -22,7 +22,7 @@ export function playBuffer(c, o, t, b, gain = 1) {
 // ---------- Mixer ----------
 let ctx, master, reverb, music, musicTone, duck, recordings = {};
 const saved = (key, or) => Number(localStorage.getItem(key) ?? or);
-let volume = saved('volume', 60), musicVolume = saved('music', 35);
+let volume = saved('volume', 60), musicVolume = saved('music', 25);
 const ear = { x: 0, z: 0, yaw: 0, room: 'studio' };
 
 export const audio = () => ctx;

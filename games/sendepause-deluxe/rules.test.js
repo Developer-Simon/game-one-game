@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { LEVER, roars } from './layout.js';
 import { createGame } from './rules.js';
 import { worth } from './rating.js';
 import { crew, look, priceOf, propOf, rng } from './testcrew.js';
@@ -8,7 +9,7 @@ import { aged, allowed, cleanPlan, drawRundown, minutes, RUBRICS, segmentAt, sho
 import { CLIPS } from './clip.js';
 import * as L from './layout.js';
 import { CALL, onChair } from './guest.js';
-import { CAUGHT, inShot, TIME, WARN } from './spot.js';
+import { inShot, TIME, WARN } from './spot.js';
 import { behind, FOV, framed, freshCams, onScreen, opOf, poseFor, sees, shooting, shows, STICK_SPEED } from './cameras.js';
 import { QUESTIONS } from './quiz.js';
 import { heldBy, place } from './change.js';
@@ -18,6 +19,7 @@ import { HOLD, LASTS, PLACES, running } from './weather.js';
 import { atDesk, CALL as DESK_CALL, FAR, LADY, QUESTIONS as RIDDLES } from './contest.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { needs, SMOKE, TASTE } from './cooking.js';
+import { unlocked, UNLOCKS } from './progress.js';
 import { CALL as MARK_CALL, front, onMark } from './actor.js';
 import { card as standCard, hurt, presenter, WHY } from './standin.js';
 import { openDoors } from './doors.js';
@@ -777,11 +779,17 @@ test('Im Bild: Kamera sieht den Tisch, aber keine Arbeitswege', () => {
   g.move('p0', { x: -4, z: -3, yaw: 0 }); g.s.cams[1].broken = false; g.s.live = 2; assert.ok(!inShot(g.s, p), 'nicht durch die Wand');
 });
 
+test('Im Bild: Hinweis nach einer halben Sekunde, Ansprache nach zwei, im Praktikum später', () => {
+  assert.equal(WARN, 500);
+  assert.deepEqual(['easy', 'normal', 'hard'].map((x) => LEVELS[x].caught), [3500, 2000, 2000]);
+  const g = onAir(); g.move('p0', IN); pass(g, 1900); assert.ok(!g.s.spot); pass(g, 200); assert.equal(g.s.spot?.who, 'p0');
+});
+
 test('Im Bild: Warnung, Aufruf, Emote auf der Bühne', () => {
   const g = onAir(), p = g.s.players[0];
   g.move('p0', IN); pass(g, WARN); assert.ok(p.shot >= WARN && !g.s.spot);
   g.move('p0', { ...IN, low: true }); pass(g, 1000); assert.ok(p.shot < 100, 'geduckt unsichtbar');
-  g.move('p0', IN); pass(g, CAUGHT + 100); assert.ok(g.s.spot.who === 'p0' && g.s.spot.total === Math.round(TIME * LEVELS.normal.time));
+  g.move('p0', IN); pass(g, LEVELS.normal.caught + 100); assert.ok(g.s.spot.who === 'p0' && g.s.spot.total === Math.round(TIME * LEVELS.normal.time));
   const r = g.s.rating, want = g.s.spot.emote;
   g.act('p0', 'emote', (want + 1) % EMOTES.length); g.act('p1', 'emote', want); assert.ok(g.s.spot);
   g.move('p0', { x: 5, z: 2, yaw: 0 }); g.act('p0', 'emote', want); assert.ok(g.s.spot, 'nur vor dem Tisch');
@@ -1655,4 +1663,138 @@ test('Studiogast: Im Stromausfall ruht das Gespräch und der Redebeitrag beginnt
   assert.equal(g.s.speaker, 'host', 'er setzt neu an');
   go(8000);
   assert.equal(g.s.speaker, 'guest');
+});
+
+const rated = (levels, opts = {}) => {
+  const g = createGame(rng(3), opts);
+  levels.forEach((level, i) => g.join('p' + i, 'P' + i, { level, seen: [] }));
+  return g;
+};
+
+test('Komplexität: Vorschlag, Wahl des Hosts und Grenzen', () => {
+  const g = rated([7, 3]);
+  assert.equal(g.s.complexity, 4);
+  g.setComplexity(9); assert.equal(g.s.complexity, 7); // höchstens das Level des Hosts
+  g.setComplexity(2); assert.equal(g.s.complexity, 2);
+  g.setComplexity('x'); assert.equal(g.s.complexity, 2);
+  g.act('p1', 'profile', { level: 6, seen: [] });
+  assert.equal(g.s.players[1].level, 6);
+});
+
+test('ohne Profil ist alles offen, Unsinn aus dem Netz ist Level 1', () => {
+  const g = createGame(rng(1)); g.join('a', 'A');
+  assert.equal(g.s.complexity, 11);
+  assert.equal(g.s.suggestion, null);
+  g.join('b', 'B', null);
+  assert.equal(g.s.players[1].level, 1);
+});
+
+test('auf jedem Level mit 1 bis 8 Leuten entsteht ein Ablauf ohne Gesperrtes', () => {
+  for (let level = 1; level <= 11; level++) for (let n = 1; n <= 8; n++) {
+    const g = rated(Array(n).fill(level));
+    g.setComplexity(level); g.setPlan({ count: 12, off: [], acts: [] }); g.start();
+    for (const seg of g.s.rundown) assert.ok(['intro', 'finale'].includes(seg.id) || unlocked(seg.id, level), `${seg.id} auf Level ${level}`);
+    const seen = new Set();
+    while (g.s.phase === 'running' && g.s.t < 200_000) { g.tick(250); g.s.mishaps.forEach((m) => seen.add(m.type)); if (g.s.stage?.kind === 'guest' && g.s.stage.act) seen.add('act:' + g.s.stage.act); if (g.s.standin) seen.add('standin'); if (g.s.spot) seen.add('spot'); }
+    for (const key of seen) assert.ok(unlocked(key, level), `${key} auf Level ${level}`);
+  }
+});
+
+const knowing = (seen, n = 4, opts = {}) => {
+  const g = createGame(rng(5), opts);
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 11, seen });
+  g.setComplexity(11);
+  return g;
+};
+const ALL = Object.keys(UNLOCKS);
+
+test('höchstens zwei unbekannte Rubriken je Sendung', () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const g = knowing(['cooking', 'basics', 'change'], 4, { pre: true });
+    g.setPlan({ count: 12, off: [], acts: [] }); g.start();
+    const unknown = new Set(g.s.rundown.map((x) => x.id).filter((id) => RUBRICS[id].slot && id !== 'cooking' && id !== 'guest'));
+    assert.ok(unknown.size <= 2, [...unknown].join());
+    assert.ok(g.s.probes.length <= 2);
+  }
+});
+
+test('wer alles kennt, probt nichts', () => {
+  const g = knowing(ALL); g.start();
+  assert.deepEqual(g.s.probes, []);
+  assert.deepEqual(g.s.novel, []);
+});
+
+test('eine neue Panne kommt allein und mit doppelter Zeit', () => {
+  const fresh = knowing(ALL.filter((k) => k !== 'camera'), 4, { events: false }), old = knowing(ALL, 4, { events: false });
+  for (const g of [fresh, old]) { g.start(); g.spawn('camera'); }
+  assert.equal(fresh.s.mishaps[0].total, old.s.mishaps[0].total * 2);
+  assert.equal(fresh.s.mishaps[0].novel, true);
+  assert.ok(MISHAPS.camera.intro);
+});
+
+test('die Auswertung nennt Rubriken und Bekanntes, abgesetzt zählt nur Fertiges', () => {
+  const done = knowing([], 3, { events: false }), off = knowing([], 3, { events: false });
+  done.start(); done.s.t = showTime(done.s.rundown); done.tick(1);
+  assert.equal(done.s.newspaper.xp.rubrics, done.s.rundown.filter((x) => RUBRICS[x.id].slot).length);
+  assert.ok(done.s.newspaper.xp.met.includes('basics'));
+  off.start(); off.s.rating = 0; off.tick(1);
+  assert.equal(off.s.newspaper.xp.rubrics, 0);
+});
+
+test('ein Neuling bei einem Host auf Level 10', () => {
+  const g = createGame(rng(9), { pre: true });
+  g.join('h', 'Simon', { level: 11, seen: ALL }); g.join('n', 'Max', { level: 1, seen: [] });
+  assert.deepEqual(g.s.suggestion, { value: 2, reason: 'weil Max auf Level 1 ist' });
+  g.start();
+  assert.deepEqual(g.s.probes.slice(0, 2).map((q) => q.id), ['basics', 'change']);
+  assert.ok(g.s.probes.length >= 3 && g.s.probes.length <= 4);
+});
+
+test('Komplexität bleibt während der Sendung, danach gilt der neue Vorschlag', () => {
+  const g = rated([7, 3]);
+  g.start();
+  g.leave('p1');
+  assert.equal(g.s.complexity, 4, 'mitten in der Sendung bleibt sie');
+  g.s.rating = 0; g.tick(250);
+  assert.equal(g.s.phase, 'over');
+  assert.equal(g.s.suggestion.value, 7);
+  assert.equal(g.s.complexity, 7);
+});
+
+test('ein neuer Fall kommt auch bei direktem Aufruf allein', () => {
+  const g = knowing(ALL.filter((k) => k !== 'camera'), 4, { events: false });
+  g.start(); g.spawn('curse'); g.spawn('camera');
+  assert.equal(g.s.mishaps.length, 1);
+  assert.equal(g.s.mishaps[0].type, 'curse');
+});
+
+test('der Hebel im Vorlauf bringt einen Jubel, keinen endlosen', () => {
+  const g = createGame(rng(1), { pre: true }); g.join('a', 'A'); g.start();
+  g.move('a', { x: LEVER.x, z: LEVER.z, yaw: 0 }); g.act('a', 'lever');
+  let before = 0.5, cheers = 0;
+  for (let i = 0; i < 100; i++) { g.tick(100); cheers += roars(before, g.s.mood); before = g.s.mood; }
+  assert.equal(g.s.mood, 1);
+  assert.equal(cheers, 1);
+});
+
+test('zu zweit macht einer nur Regie, der andere Ton und Publikum', () => {
+  const posts = (g) => g.s.players.map((p) => p.posts);
+  const g = crew(2);
+  assert.deepEqual(posts(g), [['control'], ['booth', 'crowd']]);
+  g.start(); g.s.rating = 0; g.tick(100); g.start();
+  assert.deepEqual(posts(g), [['booth', 'crowd'], ['control']]); // in der nächsten Sendung wird getauscht
+});
+
+test('Die Sendung wird nur so lang, wie das Level des Hosts erlaubt', () => {
+  const g = crew(3); g.s.players[0].level = 3; g.s.phase = 'over'; g.setPlan({ count: 9 }); g.start();
+  assert.equal(g.s.plan.count, 9); // der Wunsch bleibt gespeichert
+  assert.equal(slotsOf(g).length, 4);
+});
+
+test('Studiogast ohne freie Auftritte: Wer ihn kennt, probt ihn nicht noch einmal', () => {
+  const g = createGame(rng(9), { pre: true });
+  for (const id of ['a', 'b', 'c']) g.join(id, id, { level: 2, seen: ['basics', 'change', 'cooking', 'guest'] });
+  g.start();
+  assert.ok(g.s.rundown.some((x) => x.id === 'guest'));
+  assert.deepEqual(g.s.probes, []);
 });

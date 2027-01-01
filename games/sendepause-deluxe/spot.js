@@ -6,7 +6,7 @@ import { EMOTES } from '../../core/gestures/emotes.js';
 import { offAir } from './clip.js';
 import { RUBRICS } from './rundown.js';
 
-export const WARN = 2000, CAUGHT = 4000, TIME = 12_000;
+export const WARN = 500, TIME = 12_000; // wann der Moderator es merkt, hängt an der Stufe (LEVELS.caught)
 const PAUSE = 40_000, CLOSING = 25_000;
 const BUSY = ['fire', 'goat', 'fan', 'blackout', 'applause', 'boss']; // dann läuft jeder, wie er muss
 
@@ -37,10 +37,10 @@ export function tick(ctx, dt, ends) {
   const open = !s.standin && s.spots < s.rundown.filter((g) => RUBRICS[g.id].slot).length && s.t >= s.spotAt && s.t < ends - CLOSING && !offAir(s.stage) && !s.mishaps.some((m) => m.phase === 'on' && BUSY.includes(m.type));
   for (const p of s.players) {
     if (!open) p.shot = 0;
-    else if (!p.low && !working(s, p) && inShot(s, p)) p.shot = p.y > 0.05 ? CAUGHT : (p.shot ?? 0) + dt; // ein Sprung fällt sofort auf
+    else if (!p.low && !working(s, p) && inShot(s, p)) p.shot = p.y > 0.05 ? ctx.tune.caught : (p.shot ?? 0) + dt; // ein Sprung fällt sofort auf
     else p.shot = Math.max(0, (p.shot ?? 0) - 2 * dt);
   }
-  const p = s.players.find((q) => q.shot >= CAUGHT);
+  const p = s.players.find((q) => q.shot >= ctx.tune.caught);
   if (!p) return;
   s.players.forEach((q) => { q.shot = 0; });
   s.spots++;

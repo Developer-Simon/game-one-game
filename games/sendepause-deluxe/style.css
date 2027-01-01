@@ -6,20 +6,51 @@
 .paper h2 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.05; }
 .sheet.paper p { color: #3a352a; }
 #review > * + * { margin-top: 1rem; }
-#review .grade { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem 1rem; font-family: system-ui, sans-serif; }
-#review .grade strong { font-size: 1.25rem; }
+#review .grade { display: flex; align-items: center; gap: 1rem; font-family: system-ui, sans-serif; }
+#review .grade .stamp { flex: none; display: grid; place-items: center; width: 4.6rem; height: 4.6rem; border: .22rem solid #b3163f; border-radius: 50%; color: #b3163f; font: 700 2.1rem/1 Georgia, serif; letter-spacing: -.03em; transform: rotate(-6deg); animation: stamp .3s var(--settle) .2s both; }
+#review .grade b { display: block; font-size: 1.125rem; color: #1d1a14; }
+#review .grade span { font-size: .875rem; }
+/* Das Blatt baut sich von oben auf, mit kurzem Abstand. Wer weniger Bewegung will, bekommt nur das Einblenden */
+#review > * { animation: rise .32s var(--settle) both; }
+#review > :nth-child(2) { animation-delay: .05s; }
+#review > :nth-child(3) { animation-delay: .1s; }
+#review > :nth-child(4) { animation-delay: .15s; }
+#review > :nth-child(5) { animation-delay: .2s; }
+#review > :nth-child(n+6) { animation-delay: .25s; }
+@keyframes rise { from { opacity: 0; transform: translateY(.6rem); } }
+@keyframes stamp { from { opacity: 0; transform: rotate(-6deg) scale(1.25); } }
+@keyframes fade { from { opacity: 0; } }
 #review .chart { display: block; width: 100%; height: auto; }
 #review .chart text { pointer-events: none; }
 #review ol { padding-left: 1.4rem; }
-#review ol li + li, #review .area + .area, #review .awards li + li { margin-top: .5rem; }
+#review ol li + li, #review .awards li + li { margin-top: .5rem; }
 #review .moments .label, #review .area .label, #review .awards strong { font-family: system-ui, sans-serif; font-size: .8125rem; }
-#review .areas { display: grid; grid-template-columns: 1fr; gap: .4rem; }
-#review .area { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
-#review .area p { grid-column: 1 / -1; font-size: .875rem; }
-#review .area strong { font-size: 1.125rem; }
+#review .areas { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+#review .area { display: grid; grid-template-columns: 1fr auto; align-content: start; align-items: baseline; padding: .6rem .7rem; border-radius: .7rem; background: #ece4cd; }
+#review .area + .area { margin-top: 0; }
+#review .area p { grid-column: 1 / -1; font-size: .8125rem; line-height: 1.35; }
+#review .area strong { font-size: 1.375rem; letter-spacing: -.02em; }
 #review .awards { list-style: none; padding: 0; }
 #review .master { font-style: italic; }
 .paper button { font-family: system-ui, sans-serif; }
+#xp { font-family: system-ui, sans-serif; padding: 1rem; border-radius: 1rem; background: #1d1a14; color: #f6f0df; }
+.sheet.paper #xp p { color: inherit; }
+#xp .head { display: flex; justify-content: space-between; align-items: baseline; font-size: .875rem; font-weight: 600; letter-spacing: .01em; }
+#xp .points { font-size: 2rem; line-height: 1; letter-spacing: -.03em; color: #ffc861; font-variant-numeric: tabular-nums; }
+#xp .rank { display: flex; justify-content: space-between; align-items: baseline; margin: .5rem 0 .35rem; }
+#xp .rank b { display: inline-block; font-size: 1.25rem; transform-origin: 0 100%; }
+#xp .rank span { font-size: .8125rem; opacity: .75; font-variant-numeric: tabular-nums; }
+#xp .bar { height: .6rem; border-radius: .3rem; background: rgba(246, 240, 223, .18); }
+#xp .bar i { background: #ffc861; }
+#xp .news { margin-top: .9rem; font-size: .8125rem; font-weight: 600; opacity: .75; }
+#xp .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .35rem 0 0; padding: 0; list-style: none; }
+#xp .chips li { padding: .3rem .7rem; border-radius: 1rem; background: #ffc861; color: #1d1a14; font-size: .875rem; font-weight: 700; animation: chip .25s var(--settle) both; }
+@keyframes chip { from { opacity: 0; transform: scale(.9); } }
+#xp .backup { margin-top: .9rem; width: 100%; background: rgba(246, 240, 223, .14); color: #f6f0df; }
+/* Die Knöpfe bleiben unten stehen, das Blatt läuft darunter durch */
+.endbar { position: sticky; bottom: -1.25rem; display: grid; gap: .5rem; margin-inline: -2rem; margin-bottom: -2rem; padding: .9rem 2rem 1.2rem; background: rgba(246, 240, 223, .82); backdrop-filter: blur(14px) saturate(180%); border-radius: 0 0 .5rem .5rem; box-shadow: 0 -.6rem 1rem -.8rem rgba(40, 15, 0, .35); }
+@media (prefers-reduced-motion: reduce) { #review > *, #review .grade .stamp, #xp .chips li { animation-name: fade; } }
+@media (prefers-reduced-transparency: reduce) { .endbar { background: #f6f0df; backdrop-filter: none; } }
 .paper #toLobby { width: 100%; background: #ddd3ba; color: #1d1a14; }
 
 /* ---------- Anzeige während der Sendung ---------- */
@@ -54,6 +85,13 @@
 .paper .levels { background: #ddd3ba; }
 .paper .levels button { color: #1d1a14; }
 .paper .levels button[aria-pressed=true] { background: #1d1a14; color: #fff; }
+
+/* ---------- Komplexität: ◂ Level N ▸ ---------- */
+.stepper { display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: center; gap: .25rem; margin: .4rem 0; padding: .25rem; border-radius: 1rem; background: rgba(0, 0, 0, .32); text-align: center; }
+.stepper output { font-weight: 600; }
+.stepper button { padding: .6rem .3rem; border-radius: .8rem; background: transparent; font-size: .9375rem; }
+.paper .stepper { background: #ddd3ba; color: #1d1a14; }
+.paper .stepper button { color: #1d1a14; }
 
 h1 em { display: block; font-style: normal; font-size: .5em; letter-spacing: 0; color: #ffc861; }
 
@@ -91,9 +129,17 @@ h1 em { display: block; font-style: normal; font-size: .5em; letter-spacing: 0; 
 #plan > * + * { margin-top: 1rem; }
 #plan header { display: flex; align-items: center; justify-content: space-between; }
 #planClose { width: 2.2rem; height: 2.2rem; padding: 0; border-radius: 50%; }
-.length { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: .5rem 1rem; }
-.length output { justify-self: end; font-weight: 600; font-variant-numeric: tabular-nums; }
-.length input { grid-column: 1 / -1; height: 1.6rem; margin: 0; }
+.length label { display: block; font-weight: 600; }
+.length input { display: block; width: 100%; height: 1.6rem; margin: .4rem 0; }
+.length input:disabled { opacity: .5; }
+.length output { font-size: .875rem; font-variant-numeric: tabular-nums; }
+
+/* ---------- Reiter der Lobby: ein Schieber wie bei den Stufen, der Druck antwortet sofort ---------- */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .25rem; padding: .25rem; border-radius: 1rem; background: rgba(0, 0, 0, .32); }
+.tabs button { padding: .6rem; border-radius: .8rem; background: transparent; font-size: .9375rem; font-weight: 600; letter-spacing: .005em; }
+.tabs button[aria-selected=true] { background: rgba(255, 255, 255, .92); color: #15161d; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.tabs button:active { transform: scale(.97); }
+.pane > * + * { margin-top: 1rem; }
 #planList label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .1rem 1rem; min-height: 2.6rem; font-size: 1rem; color: #fff; cursor: pointer; }
 #planList small { display: block; font-size: .8125rem; font-weight: 500; color: var(--soft); }
 #planList .sub label { min-height: 2.3rem; padding-left: 1.25rem; font-size: .9375rem; font-weight: 500; color: var(--soft); }

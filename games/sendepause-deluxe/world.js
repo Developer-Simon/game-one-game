@@ -698,10 +698,9 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     }
     // Der Koch aus der Kantine kommt zum Herd und geht danach wieder
     const cooking = stageNow?.kind === 'cooking' ? stageNow : null;
-    if (cooking?.chef) lastChef = cooking.chef;
     const helpChef = helper?.who === 'chef' ? hWay : null; // der Koch hilft nach der Rettung am Herd
+    lastChef = L.chefOf(lastChef, v);
     const at = helpChef ?? (running && lastChef ? L.guestAt(lastChef, v.t, L.CHEF_PATH) : null);
-    if (!at) lastChef = running ? lastChef : null;
     if (at) {
       if (!chef.visible) chef.position.set(at.x, 0, at.z);
       moveModel(chef, at.x, at.z, dt, at.seated ? 0 : null);

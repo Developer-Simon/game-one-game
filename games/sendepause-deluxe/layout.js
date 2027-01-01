@@ -137,3 +137,10 @@ export const hitsSolid = (at, more = []) => { const [x1, z1, x2, z2] = setBox(at
 export function collide(p, radius = 0.3, sets = [], open = []) {
   return pushOut(p, radius, [...sets, ...SOLIDS], open.map((id) => DOORS[id].box));
 }
+
+// Welchen Kantinenkoch zeigt das Bild noch? Nach dem Kochen geht er zur Tür (seine until-Zeit).
+// Im Vorlauf nicht: Die Probe baut die Bühne einfach ab, er hätte nie eine until-Zeit und bliebe stehen
+export const chefOf = (last, v) => (v?.stage?.kind === 'cooking' && v.stage.chef) || (v?.phase === 'running' && !v.pre ? last : null);
+
+// Jubelt der Saal jetzt? Nur in dem Moment, in dem die Stimmung oben ankommt: Im Vorlauf sinkt sie nicht, sonst hörte er nie auf
+export const roars = (before, mood) => mood > 0.97 && before <= 0.97;
