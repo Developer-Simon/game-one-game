@@ -46,7 +46,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const shuffle = (l) => l.map((x) => [random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   let ages = {}; // Sendungen, seit denen eine Rubrik fehlt
   let plan = PLAN;
-  const draw = (players = 4) => (rundown ? buildRundown(rundown, 0, players) : drawRundown(random, ages, players, plan));
+  const draw = (players = 4, level = 'normal') => (rundown ? buildRundown(rundown, 0, players, level) : drawRundown(random, ages, players, plan, level));
   const s = { phase: 'lobby', players: [], round: 0, newspaper: null, difficulty: 'normal', social: [], plan, talks: 0, rundown: draw() };
   const segment = () => segmentAt(s.rundown, s.t);
   let speakIn = 0, part = 0, failures, points, counter = 0, turnIn, drift, driftIn, wrongFor;
@@ -78,8 +78,10 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const cameraOk = (i) => !s.cams[i].broken && !s.cams[i].dirty;
 
   const timeOf = (type) => Math.round(MISHAPS[type].time * (MISHAPS[type].fixed ? 1 : type === 'curse' ? Math.max(0.85, Math.min(1.15, tune.time)) : tune.time));
+  // Niesen und Fluchen warnen auf leichter Stufe länger, die Zeit zum Lösen bleibt gleich
+  const warnOf = (type) => Math.round((MISHAPS[type].warn ?? 0) * (['sneeze', 'curse'].includes(type) ? Math.max(1, tune.task) : 1));
   // Reicht eine Panne in eine Rubrik hinein, die sie nicht verträgt?
-  const blocked = (type) => { if (s.standin && standin.WITH_HOST.includes(type)) return true; const until = s.t + (MISHAPS[type].warn ?? 0) + timeOf(type); return s.rundown.some((g) => g.until > s.t && g.from < until && RUBRICS[g.id].avoid?.includes(type)); };
+  const blocked = (type) => { if (s.standin && standin.WITH_HOST.includes(type)) return true; const until = s.t + warnOf(type) + timeOf(type); return s.rundown.some((g) => g.until > s.t && g.from < until && RUBRICS[g.id].avoid?.includes(type)); };
   // Erst die Pannen, die zum Teil der Sendung passen, danach allgemeine
   const nextType = () => {
     const now = segment(), ok = (t) => t !== lastType && !find(t) && !blocked(t);
@@ -93,7 +95,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
   const spawn = (type) => {
     if (find(type)) return;
     const def = MISHAPS[type];
-    const m = { id: ++counter, type, phase: def.warn ? 'warn' : 'on', left: def.warn || timeOf(type) };
+    const m = { id: ++counter, type, phase: def.warn ? 'warn' : 'on', left: warnOf(type) || timeOf(type) };
     m.total = m.left;
     if (type === 'goat') Object.assign(m, { x: EXIT.x + 1.5, z: EXIT.z, eaten: 0, holder: null });
     if (type === 'curse') Object.assign(m, { sentence: pick(CURSES), start: 0.42 + random() * 0.38, width: 0.13 });
@@ -235,7 +237,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     start() {
       if (s.phase === 'running' || !s.players.length) return;
       if (s.phase === 'over') { s.round++; assignPosts(); }
-      s.rundown = draw(s.players.length);
+      s.rundown = draw(s.players.length, s.difficulty);
       ages = aged(ages, s.rundown);
       fresh();
       failures = []; points = {}; turnIn = 9000; drift = 0.05; driftIn = 8000; wrongFor = 0;

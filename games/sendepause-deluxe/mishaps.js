@@ -3,21 +3,26 @@ export const ANYTIME = ['curse', 'sneeze', 'camera', 'fan', 'prop', 'blackout'];
 
 // ---------- Schwierigkeit ----------
 export const LEVELS = {
-  easy: { name: 'Praktikum', text: 'Mehr Zeit, weniger Pannen', every: 1.3, time: 1.35, pace: 0.8, bad: 0.7 },
-  normal: { name: 'Vorabend', text: 'So ist es gedacht', every: 1, time: 1, pace: 1, bad: 1 },
-  hard: { name: 'Primetime', text: 'Hektisch und gnadenlos', every: 0.85, time: 0.88, pace: 1.15, bad: 1.1 },
+  easy: { name: 'Praktikum', text: 'Viel Zeit, kurze Aufgaben', every: 1.3, time: 2, pace: 0.8, bad: 0.7 },
+  normal: { name: 'Vorabend', text: 'So ist es gedacht', every: 1, time: 1.3, pace: 1, bad: 1 },
+  hard: { name: 'Primetime', text: 'Hektisch und gnadenlos', every: 0.85, time: 0.85, pace: 1.15, bad: 1.1 },
 };
 // Je Spielerzahl 1 bis 8: Abstand der Pannen in Sekunden und Tempo der Daueraufgaben
 const EVERY = [35, 23, 17, 13.5, 11, 9.3, 7.8, 6.8];
 const BAD = [0.4, 0.68, 0.72, 0.85]; // kleine Teams verlieren weniger Quote, ab fünf Leuten gilt der volle Preis
 const LONG = [0.35, 0.2, 0.18, 0.18, 0.22, 0.15, 0.05];
 const PACE = [0.42, 0.7, 0.92, 1.1, 1.22, 1.33, 1.42, 1.5];
+// Zahl der Schritte einer Aufgabe je Stufe [leicht, normal, schwer]. fewer: bei wenig Leuten einen weniger, aber mindestens zwei
+export function steps(ctx, [easy, normal, hard], fewer = false) {
+  const i = ['easy', 'normal', 'hard'].indexOf(ctx.s.difficulty), n = [easy, normal, hard][i < 0 ? 1 : i];
+  return Math.max(2, fewer ? n - 1 : n);
+}
 // count: Zahl der Rubriken. Lange Sendungen verzeihen kleinen Teams mehr, sonst hält niemand durch
 export function tuning(players, level, count = 2) {
   const l = LEVELS[level], i = Math.max(1, Math.min(8, players)) - 1;
   return {
     every: EVERY[i] * 1000 * l.every, pace: PACE[i] * l.pace, bad: l.bad * (BAD[i] ?? 1) * (2 / count) ** (LONG[i] ?? 0),
-    time: l.time * (i === 0 ? 1.35 : i === 1 ? 1.1 : 1),
+    time: l.time * (i === 0 ? 1.35 : i === 1 ? 1.1 : 1), task: l.time,
     atOnce: Math.min(5, 1 + Math.ceil(players / 2)),
   };
 }

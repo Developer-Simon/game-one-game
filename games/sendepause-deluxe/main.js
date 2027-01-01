@@ -342,7 +342,7 @@ $('pre').onchange = () => choosePlan({ ...view.plan, pre: $('pre').checked });
 
 function renderPlan() {
   const { plan } = view, people = view.players.length, open = allowed(plan, people), names = open.map((id) => RUBRICS[id].name);
-  const time = minutes(plan, people), all = !plan.off.length && !plan.acts.length;
+  const time = minutes(plan, people, view.difficulty), all = !plan.off.length && !plan.acts.length;
   const what = all ? 'alles zufällig' : !plan.off.length ? 'Auftritte ausgewählt' : names.length < 3 ? names.join(' und ') : `${names.length} Rubriken zur Wahl`;
   for (const b of planRows) b.querySelector('span').textContent = `Sendung: ${time} Minuten, ${what}`;
   $('planLength').textContent = `rund ${time} Minuten, ${plan.count} Rubriken`;

@@ -29,16 +29,18 @@ export function cleanPlan(plan, acts = []) {
   const count = Math.round(Number(plan?.count)), known = (list, all) => { const off = all.filter((id) => Array.isArray(list) && list.includes(id)); return off.length < all.length ? off : []; };
   return { count: Number.isFinite(count) ? Math.max(COUNT.min, Math.min(COUNT.max, count)) : COUNT.min, off: known(plan?.off, SLOTS), acts: known(plan?.acts, acts), pre: plan?.pre !== false };
 }
+// SPAN: Schätzung der Rubriken und des Umbaus je Stufe. Leicht gibt mehr Zeit, Primetime weniger
+export const SPAN = { easy: 1.2, normal: 1, hard: 0.95 };
 // So lang wird die Sendung ungefähr, in Minuten
-export function minutes(plan, players = 4) {
-  const ids = allowed(plan, players), mean = ids.reduce((sum, id) => sum + RUBRICS[id].time, 0) / ids.length;
-  return Math.round((RUBRICS.intro.time + RUBRICS.finale.time + plan.count * mean + (ids.length > 1 ? (plan.count - 1) * RUBRICS.change.time : 0)) / 60_000);
+export function minutes(plan, players = 4, level = 'normal') {
+  const ids = allowed(plan, players), mean = ids.reduce((sum, id) => sum + RUBRICS[id].time, 0) / ids.length, span = SPAN[level];
+  return Math.round((RUBRICS.intro.time + RUBRICS.finale.time + (plan.count * mean + (ids.length > 1 ? (plan.count - 1) * RUBRICS.change.time : 0)) * span) / 60_000);
 }
 
 // n: Platz im Ablauf, denn eine Rubrik kann mehrmals vorkommen. clip: erster Film, danach reihum.
 // players: Kleine Teams haben mehr Zeit zum Umbauen. Den Einspieler davor können alle schon nutzen
-export function buildRundown(ids, clip = 0, players = 3) {
-  const time = (id, n) => (id !== 'change' ? RUBRICS[id].time : RUBRICS.change.time * (players <= 2 ? 1.5 : 1) - (ids[n - 1] === 'clip' ? RUBRICS.clip.time : 0));
+export function buildRundown(ids, clip = 0, players = 3, level = 'normal') {
+  const time = (id, n) => (id !== 'change' ? RUBRICS[id].time * (RUBRICS[id].slot ? SPAN[level] : 1) : RUBRICS.change.time * (players <= 2 ? 1.5 : 1) * SPAN[level] - (ids[n - 1] === 'clip' ? RUBRICS.clip.time : 0));
   let t = 0, film = clip;
   return ids.map((id, n) => { const from = t; t += time(id, n); return { id, n, from, until: t, ...(id === 'clip' && { clip: film++ % CLIP_COUNT }) }; });
 }
@@ -65,12 +67,12 @@ function series(random, ids, age, count) {
   return list;
 }
 // ages: Sendungen seit dem letzten Mal. Zwischen zwei Rubriken wird umgebaut, mal mit und mal ohne Einspieler davor
-export function drawRundown(random, ages = {}, players = 4, plan = PLAN) {
+export function drawRundown(random, ages = {}, players = 4, plan = PLAN, level = 'normal') {
   const ids = allowed(plan, players), age = (id) => ages[id] ?? 0;
   const list = (plan.count === 2 && pair(random, ids, age)) || series(random, ids, age, plan.count);
   let clips = 0;
   const between = () => { if (ids.length === 1) return []; const clip = clips < MOST_CLIPS && random() < 0.5; clips += clip; return clip ? ['clip', 'change'] : ['change']; };
-  return buildRundown(['intro', ...list.flatMap((id, i) => (i ? [...between(), id] : [id])), 'finale'], Math.floor(random() * CLIP_COUNT), players);
+  return buildRundown(['intro', ...list.flatMap((id, i) => (i ? [...between(), id] : [id])), 'finale'], Math.floor(random() * CLIP_COUNT), players, level);
 }
 export const aged = (ages, rundown) => Object.fromEntries(Object.keys(RUBRICS).filter((id) => RUBRICS[id].slot).map((id) => [id, rundown.some((g) => g.id === id) ? 0 : (ages[id] ?? 0) + 1]));
 export const segmentAt = (rundown, t) => { const g = rundown.find((x) => t < x.until) ?? rundown.at(-1); return { ...RUBRICS[g.id], ...g }; };

@@ -6,6 +6,8 @@ import { drain, overdue } from './overtime.js';
 import { stageOf } from './stages.js';
 import { GUEST_OUT } from './layout.js';
 import { CALL } from './actor.js';
+import { LEVELS, MISHAPS, steps, tuning } from './mishaps.js';
+import { buildRundown, minutes } from './rundown.js';
 
 const go = (g, ms) => { for (let i = 0; i < ms / 50; i++) { g.tick(50); g.s.rating = 50; } };
 
@@ -131,4 +133,60 @@ test('Überziehen: ein gerufener Studiogast, der geht, wird binnen 100 ms von Fr
   overtime(g); assert.ok(st.left < 0 && st.phase === 'call');
   g.leave(st.who); g.tick(50); g.tick(50);
   assert.ok(st.phase === 'sub' && g.s.lady.from >= CALL);
+});
+
+// Schwierigkeit: Zeit und Länge je Stufe, Vorwarnung bei Niesen und Fluchen
+const levelGame = (level) => crew(3, 7, level, false);
+test('Stufen: die Zeitfaktoren sind 2 / 1,3 / 0,85, Aufgaben nehmen den Faktor ohne Zuschlag', () => {
+  assert.equal(LEVELS.easy.time, 2); assert.equal(LEVELS.normal.time, 1.3); assert.equal(LEVELS.hard.time, 0.85);
+  assert.equal(tuning(4, 'easy').task, 2); assert.equal(tuning(4, 'normal').task, 1.3); assert.equal(tuning(4, 'hard').task, 0.85);
+  assert.ok(Math.abs(tuning(1, 'normal').time - 1.3 * 1.35) < 1e-9);
+  assert.ok(Math.abs(tuning(2, 'normal').time - 1.3 * 1.1) < 1e-9);
+  assert.ok(Math.abs(tuning(4, 'normal').time - 1.3) < 1e-9);
+});
+test('Stufen: steps wählt die Zahl je Stufe, eine weniger bei fewer, mindestens zwei', () => {
+  const at = (level, fewer) => steps({ s: { difficulty: level } }, [3, 4, 5], fewer);
+  assert.equal(at('easy'), 3); assert.equal(at('normal'), 4); assert.equal(at('hard'), 5);
+  assert.equal(at('easy', true), 2); assert.equal(at('normal', true), 3); assert.equal(at('hard', true), 4);
+  assert.equal(steps({ s: { difficulty: 'easy' } }, [2, 3, 4], true), 2);
+});
+test('Stufen: Niesen und Fluchen warnen länger auf leicht und gleich lang bleibt die Zeit', () => {
+  for (const [type, warn] of [['sneeze', 2500], ['curse', 1500]]) {
+    const factor = { easy: 2, normal: 1.3, hard: 1 };
+    for (const level of Object.keys(factor)) {
+      const g = levelGame(level); g.spawn(type); const [m] = g.s.mishaps;
+      assert.equal(m.left, warn * factor[level], `${type} ${level}`);
+    }
+    const g = levelGame('easy'); g.spawn('sneeze'); const [m] = g.s.mishaps;
+    go(g, 5100); assert.equal(m.phase, 'on'); assert.equal(m.total, 7000);
+  }
+});
+test('Stufen: Niesen-Zeit bleibt auf jeder Stufe gleich', () => {
+  for (const level of ['easy', 'normal', 'hard']) {
+    const g = levelGame(level); g.spawn('sneeze'); const [m] = g.s.mishaps;
+    go(g, MISHAPS.sneeze.warn * Math.max(1, LEVELS[level].time) + 100);
+    assert.equal(m.phase, 'on', level); assert.equal(m.total, 7000, level);
+  }
+});
+test('Stufen: Boss und Schlussapplaus bleiben auf jeder Stufe unverändert', () => {
+  for (const level of ['easy', 'normal', 'hard']) {
+    const g = levelGame(level); g.spawn('boss'); const [m] = g.s.mishaps;
+    assert.equal(m.left, 4000, level);
+    go(g, 4100); assert.equal(m.phase, 'on', level); assert.equal(m.total, 7500, level);
+  }
+});
+test('Stufen: Rubriken werden mit der Stufe gestreckt, Einspieler und Vorspann nicht', () => {
+  const ids = ['intro', 'cooking', 'change', 'finale'];
+  const span = (level) => buildRundown(ids, 0, 4, level).map((g) => g.until - g.from);
+  assert.deepEqual(span('normal'), [32_000, 65_000, 30_000, 48_000]);
+  assert.deepEqual(span('easy'), [32_000, 65_000 * 1.2, 30_000 * 1.2, 48_000]);
+  assert.deepEqual(span('hard'), [32_000, 65_000 * 0.95, 30_000 * 0.95, 48_000]);
+  assert.deepEqual(buildRundown(ids, 0, 4), buildRundown(ids, 0, 4, 'normal'));
+});
+test('Stufen: die Sendung ist auf leicht am längsten und auf Primetime am kürzesten', () => {
+  const plan = { count: 6, off: [], acts: [], pre: true };
+  for (const n of [2, 4, 8]) assert.ok(minutes(plan, n, 'easy') >= minutes(plan, n, 'normal') && minutes(plan, n, 'normal') >= minutes(plan, n, 'hard'), `${n} Leute`);
+});
+test('Stufen: die Texte je Stufe', () => {
+  assert.equal(LEVELS.easy.text, 'Viel Zeit, kurze Aufgaben'); assert.equal(LEVELS.normal.text, 'So ist es gedacht'); assert.equal(LEVELS.hard.text, 'Hektisch und gnadenlos');
 });
