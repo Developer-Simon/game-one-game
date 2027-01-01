@@ -43,7 +43,28 @@ a.los:hover { background: #a81733; }
 a:focus-visible { outline: 4px solid #1452c8; outline-offset: 3px; }
 footer { margin-top: 2.6rem; font-size: .95rem; }
 footer a { color: inherit; }
+/* Level on the Deluxe card and the backup card under the games */
+.stand { font-size: .95rem; font-weight: 700; color: var(--tinte); }
+.stand .bar { display: block; height: .45rem; margin: .3rem 0 .2rem; border-radius: .3rem; background: #ddd3ba; overflow: hidden; }
+.stand .bar i { display: block; height: 100%; background: #1d1a14; transform-origin: left; transition: transform .6s ease-out; }
+.sicherung { max-width: 68rem; margin: 2.2rem auto 0; padding: 1.2rem 1.4rem; border-radius: 1rem; background: var(--papier); box-shadow: 0 .4rem 0 #d9c49b, 0 .8rem 1.4rem rgba(40, 15, 0, .3); display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.5rem; }
+.sicherung > div { flex: 1 1 20rem; }
+.sicherung p + p { margin-top: .2rem; font-size: .9rem; color: #7a5232; }
+.sicherung .knoepfe { display: flex; flex-wrap: wrap; gap: .6rem; }
+.knopf { padding: .6rem 1rem; border: 0; border-radius: .6rem; background: var(--dunkel); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.knopf:hover { background: #56300f; }
+.knopf.leise { background: #d9c49b; color: var(--tinte); }
+.knopf.leise:hover { background: #cbb380; }
+.sicherung .meldung { min-height: 1.5em; margin-top: .2rem; color: #c4203f; font-weight: 700; }
+dialog { width: min(36rem, calc(100% - 2rem)); padding: 1.4rem; border: 0; border-radius: 1rem; background: var(--papier); color: var(--tinte); box-shadow: 0 1rem 2rem rgba(40, 15, 0, .45); }
+dialog::backdrop { background: rgba(44, 26, 16, .55); }
+dialog h2 { font-size: 1.5rem; margin-bottom: .8rem; }
+.vergleich { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
+.vergleich h3 { font-size: 1rem; margin-bottom: .3rem; }
+.vergleich ul { list-style: none; font-size: .95rem; }
+dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .6rem; margin-top: 1.2rem; }
 @media (prefers-reduced-motion: reduce) {
+  .stand .bar i { transition: none; }
   article, .figur { transition: none; }
   .figur canvas { transform: none; transition: opacity .2s ease; }
   .figur:hover:not(:active), .figur:active { transform: none; }
@@ -54,6 +75,95 @@ footer a { color: inherit; }
 import { createPortrait } from './character/portrait.js';
 const card = document.querySelector('.figur');
 try { createPortrait(card.querySelector('canvas'), card); } catch { card.querySelector('.bild').hidden = true; }
+</script>
+<script type="module">
+import { apply, MAX_FILE, pack, unpack } from './core/savefile.js';
+import { levelOf, load, parse } from './games/sendepause-deluxe/progress.js';
+const $ = (id) => document.getElementById(id);
+const KEY = 'sendepause-deluxe-progress';
+
+// Stand der Deluxe-Sendung auf der Karte: Level, Leiste und was bis zum nächsten fehlt
+function zeigeStand() {
+  const p = load();
+  if (!p.shows) { $('stand').textContent = 'Level 1, noch keine Sendung'; return; }
+  const { level, into, need } = levelOf(p.points);
+  const i = document.createElement('i');
+  i.style.transform = `scaleX(${into / need})`;
+  const bar = Object.assign(document.createElement('span'), { className: 'bar' });
+  bar.append(i);
+  $('stand').replaceChildren(`Level ${level}`, bar, ` noch ${need - into} bis Level ${level + 1}`);
+}
+
+// Wann zuletzt gesichert wurde, nur Datum
+function zeigeGesichert() {
+  let when = null;
+  try { when = localStorage.getItem('savedAt'); } catch { /* kein Speicher */ }
+  const date = when && new Date(when);
+  $('gesichert').textContent = date && !Number.isNaN(date.getTime())
+    ? `Zuletzt gesichert am ${date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })}`
+    : 'Noch nie gesichert';
+}
+
+function meldung(text) { $('meldung').textContent = text; }
+
+// Lädt die Sicherungsdatei der ganzen Kiste und merkt sich den Zeitpunkt
+function sichern() {
+  const url = URL.createObjectURL(new Blob([pack()], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'spielekiste-spielstand.json' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try { localStorage.setItem('savedAt', new Date().toISOString()); } catch { meldung('Der Spielstand konnte nicht gespeichert werden.'); return; }
+  meldung('');
+  zeigeGesichert();
+}
+
+// Zusammenfassung eines Standes für den Vergleich: Name, Deluxe-Level und Sendungen
+function zusammenfassung(name, progressText) {
+  if (progressText === null) return ['Deluxe: kein Stand'];
+  const p = parse(progressText).progress;
+  if (!p) return ['Deluxe: kein Stand'];
+  return [`Name: ${name || '–'}`, `Deluxe-Level ${levelOf(p.points).level}`, `Sendungen: ${p.shows}`];
+}
+
+function zeigeVergleich(data) {
+  const jetzt = zusammenfassung(localStorage.getItem('name'), localStorage.getItem(KEY));
+  const aus = zusammenfassung(data.name, data['sendepause-deluxe-progress'] ?? null);
+  const andere = data.character !== undefined && data.character !== localStorage.getItem('character');
+  if (andere) aus.push('andere Figur');
+  const liste = (id, zeilen) => $(id).replaceChildren(...zeilen.map((z) => Object.assign(document.createElement('li'), { textContent: z })));
+  liste('jetzt', jetzt);
+  liste('aus', aus);
+  $('vergleich').showModal();
+}
+
+let pending = null;
+
+$('sichern').addEventListener('click', sichern);
+$('laden').addEventListener('click', () => $('datei').click());
+$('datei').addEventListener('change', async () => {
+  const file = $('datei').files[0];
+  $('datei').value = '';
+  if (!file) return;
+  meldung('');
+  if (file.size > MAX_FILE) { meldung('Die Datei ist zu groß.'); return; }
+  const result = unpack(await file.text());
+  const errors = { size: 'Die Datei ist zu groß.', json: 'Die Datei ist beschädigt.', type: 'Das ist kein Spielstand der Spielekiste.' };
+  if (result.error) { meldung(errors[result.error]); return; }
+  const text = result.data[KEY];
+  if (text !== undefined && parse(text).error) { meldung('Die Datei wurde verändert oder ist beschädigt.'); return; }
+  pending = result.data;
+  zeigeVergleich(pending);
+});
+$('abbrechen').addEventListener('click', () => { pending = null; $('vergleich').close(); });
+$('ersetzen').addEventListener('click', () => {
+  if (!pending || !apply(pending, localStorage)) { meldung('Der Spielstand konnte nicht geschrieben werden.'); $('vergleich').close(); return; }
+  location.reload();
+});
+
+zeigeStand();
+zeigeGesichert();
 </script>
 </head>
 <body>
@@ -77,6 +187,7 @@ try { createPortrait(card.querySelector('canvas'), card); } catch { card.querySe
     <div>
       <h2>Sendepause Deluxe</h2>
       <p>Haltet die Live-Sendung eines miesen Lokalsenders am Leben. Mit Texturen, Mimik und Händen, die wirklich zupacken.</p>
+      <p class="stand" id="stand">Level 1, noch keine Sendung</p>
       <p class="fakten">2 bis 8 Leute, 3½ Minuten, braucht eine ordentliche Grafikkarte</p>
       <a class="los" href="games/sendepause-deluxe/">Deluxe spielen</a>
     </div>
@@ -91,6 +202,30 @@ try { createPortrait(card.querySelector('canvas'), card); } catch { card.querySe
     </div>
   </article>
 </main>
+<section class="sicherung" aria-labelledby="sicherungTitel">
+  <div>
+    <h2 id="sicherungTitel">Spielstand</h2>
+    <p>Dein Spielstand liegt nur in diesem Browser.</p>
+    <p id="gesichert">Noch nie gesichert</p>
+    <p class="meldung" id="meldung" role="status"></p>
+  </div>
+  <div class="knoepfe">
+    <button class="knopf" type="button" id="sichern">Spielstand sichern</button>
+    <button class="knopf leise" type="button" id="laden">Spielstand laden</button>
+    <input type="file" id="datei" accept=".json,application/json" hidden>
+  </div>
+</section>
+<dialog id="vergleich" aria-labelledby="vergleichTitel">
+  <h2 id="vergleichTitel">Spielstand ersetzen?</h2>
+  <div class="vergleich">
+    <section><h3>Jetzt</h3><ul id="jetzt"></ul></section>
+    <section><h3>Aus der Datei</h3><ul id="aus"></ul></section>
+  </div>
+  <div class="knoepfe">
+    <button class="knopf leise" type="button" id="abbrechen">Abbrechen</button>
+    <button class="knopf" type="button" id="ersetzen">Ersetzen</button>
+  </div>
+</dialog>
 <footer>Gespielt wird am Rechner mit Maus und Tastatur. <a href="https://github.com/Developer-Simon/game-one-game">Quellcode auf GitHub</a></footer>
 </body>
 </html>

@@ -1,5 +1,17 @@
 // Erfahrung im Browser: Stand lesen und schreiben, den Gewinn der letzten Sendung merken und aufs Kreisblatt zeichnen. Der Speicher wird hereingereicht, DOM nur in renderXp.
 import { gain, load, NAMES, profileOf, save } from './progress.js';
+import { pack } from '../../core/savefile.js';
+
+// Lädt die Sicherungsdatei der ganzen Kiste und merkt sich den Zeitpunkt für die Startseite
+function saveBackup(doc, storage) {
+  const url = URL.createObjectURL(new Blob([pack(storage)], { type: 'application/json' }));
+  const a = Object.assign(doc.createElement('a'), { href: url, download: 'spielekiste-spielstand.json' });
+  doc.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  try { globalThis.localStorage?.setItem('savedAt', new Date().toISOString()); } catch { /* egal, dann steht dort nichts */ }
+}
 
 export function createCareer({ storage, testing = false } = {}) {
   let last = null, asked = false, shown = null;
@@ -38,7 +50,9 @@ export function createCareer({ storage, testing = false } = {}) {
     bar.style.transform = `scaleX(${fraction(before)})`;
     const level = after.level > before.level ? `Level ${before.level} → ${after.level}` : `Level ${after.level}`;
     const news = unlocked.length ? [el('p', {}, `Neu: ${unlocked.map((k) => NAMES[k]).join(', ')}`)] : [];
-    box.replaceChildren(el('p', {}, el('strong', {}, `Erfahrung +${points}`)), el('p', {}, level), el('div', { className: 'bar' }, bar), ...news);
+    // Nach einem Levelaufstieg lohnt sich die Sicherung: der Spielstand liegt nur in diesem Browser
+    const backup = after.level > before.level ? [el('button', { type: 'button', onclick: () => saveBackup(doc, storage) }, 'Spielstand sichern')] : [];
+    box.replaceChildren(el('p', {}, el('strong', {}, `Erfahrung +${points}`)), el('p', {}, level), el('div', { className: 'bar' }, bar), ...news, ...backup);
     bar.getBoundingClientRect(); // der Startwert muss stehen, bevor die Leiste läuft
     bar.style.transform = `scaleX(${fraction(after)})`;
   }

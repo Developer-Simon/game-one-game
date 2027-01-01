@@ -14,6 +14,10 @@ Kleine Koop-Spiele für den Browser. Ohne Installation und ohne Build-Schritt.
 - Starten: `npm start`, dann http://localhost:8080 öffnen
 - Regeln aller Spiele testen: `npm test`
 
+## Spielstand sichern
+
+Name, Figur und Erfahrung liegen nur in diesem Browser. Auf der Startseite speichert **Spielstand sichern** alles in eine Datei `spielekiste-spielstand.json`, und **Spielstand laden** zeigt vor dem Ersetzen, was in der Datei steht. Die Erfahrung in der Datei ist gegen Änderungen geprüft. Nach einem Levelaufstieg in Sendepause Deluxe bietet der Bildschirm am Ende der Sendung dasselbe an.
+
 ## Neues Spiel dazulegen
 
 1. Ordner unter `games/` anlegen. Was ein Spiel ausmacht (Raum, Regeln, Szene), liegt dort. Steuerung, Verbindung, Figuren, Emotes, Soundboard und Anzeige kommen aus [`core/`](core), das kein Spiel importiert. Wer am Kern etwas ändert, prüft alle Spiele, die ihn nutzen. Die erste Sendepause nutzt ihn nicht und bringt alles selbst mit.
