@@ -9,7 +9,7 @@ import { aged, allowed, cleanPlan, drawRundown, minutes, RUBRICS, segmentAt, sho
 import { CLIPS } from './clip.js';
 import * as L from './layout.js';
 import { CALL, onChair } from './guest.js';
-import { CAUGHT, inShot, TIME, WARN } from './spot.js';
+import { inShot, TIME, WARN } from './spot.js';
 import { behind, FOV, framed, freshCams, onScreen, opOf, poseFor, sees, shooting, shows, STICK_SPEED } from './cameras.js';
 import { QUESTIONS } from './quiz.js';
 import { heldBy, place } from './change.js';
@@ -779,11 +779,17 @@ test('Im Bild: Kamera sieht den Tisch, aber keine Arbeitswege', () => {
   g.move('p0', { x: -4, z: -3, yaw: 0 }); g.s.cams[1].broken = false; g.s.live = 2; assert.ok(!inShot(g.s, p), 'nicht durch die Wand');
 });
 
+test('Im Bild: Hinweis nach einer halben Sekunde, Ansprache nach zwei, im Praktikum später', () => {
+  assert.equal(WARN, 500);
+  assert.deepEqual(['easy', 'normal', 'hard'].map((x) => LEVELS[x].caught), [3500, 2000, 2000]);
+  const g = onAir(); g.move('p0', IN); pass(g, 1900); assert.ok(!g.s.spot); pass(g, 200); assert.equal(g.s.spot?.who, 'p0');
+});
+
 test('Im Bild: Warnung, Aufruf, Emote auf der Bühne', () => {
   const g = onAir(), p = g.s.players[0];
   g.move('p0', IN); pass(g, WARN); assert.ok(p.shot >= WARN && !g.s.spot);
   g.move('p0', { ...IN, low: true }); pass(g, 1000); assert.ok(p.shot < 100, 'geduckt unsichtbar');
-  g.move('p0', IN); pass(g, CAUGHT + 100); assert.ok(g.s.spot.who === 'p0' && g.s.spot.total === Math.round(TIME * LEVELS.normal.time));
+  g.move('p0', IN); pass(g, LEVELS.normal.caught + 100); assert.ok(g.s.spot.who === 'p0' && g.s.spot.total === Math.round(TIME * LEVELS.normal.time));
   const r = g.s.rating, want = g.s.spot.emote;
   g.act('p0', 'emote', (want + 1) % EMOTES.length); g.act('p1', 'emote', want); assert.ok(g.s.spot);
   g.move('p0', { x: 5, z: 2, yaw: 0 }); g.act('p0', 'emote', want); assert.ok(g.s.spot, 'nur vor dem Tisch');

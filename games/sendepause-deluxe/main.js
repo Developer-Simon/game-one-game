@@ -20,7 +20,7 @@ import * as doors from './doors.js';
 import { wishIndex } from './juggle.js';
 import * as weather from './weather.js';
 import * as contest from './contest.js';
-import { card as spotCard, CAUGHT } from './spot.js';
+import { card as spotCard } from './spot.js';
 import { loadAll, onProgress } from './loading.js';
 import { CLIP } from './music.js';
 import { aimMouth, beat, bleep, getMemeVolume, getMusic, getVolume, hush, hushMemes, playMeme, setMemeVolume, lineOf, listen, loadSounds, LOBBY, play, rewind, say, setMusic, setMusicVolume, setRush, setVolume, shout, unlock } from './sounds.js';
@@ -527,7 +527,7 @@ function renderHud() {
   // Jede Karte hängt an ihrer Uhr: Ist die Uhr abgelaufen, steht die Überziehung auf der Karte
   for (const [c, clock] of [[standin.card(v, myId, here), 'standin'], [outside.card(v, myId, here), 'stage'], [cameras.card(v, myId, here), null], [curtain.card(v, myId, here), null], [change.card(v, myId, here), 'change'], [actorCard(v, myId), 'stage'], [cooking.card(v, myId, here), 'stage'], [shopping.card(v, myId, here), 'stage'], [weather.card(v, myId, here), 'stage'], [contest.card(v, myId, here), 'stage'], [spotCard(v, myId), null], [guestShow.card(v, myId, here), 'stage']]) if (c) cards.unshift({ ...c, clock });
   const shot = v.players.find((p) => p.id === myId)?.shot ?? 0;
-  $('edge').style.opacity = v.spot?.who === myId ? 1 : Math.min(1, shot / CAUGHT);
+  $('edge').style.opacity = v.spot?.who === myId ? 1 : Math.min(1, shot / LEVELS[v.difficulty].caught);
   // Im Testraum hört man auch, was Regie und Ton sagen würden
   if (testing) for (const [room, title] of [['control', 'Regie'], ['booth', 'Ton']]) {
     const mate = v.players.findLast((p) => p.id !== myId && ![st?.who, st?.rep, st?.op, v.standin?.who].flat().includes(p.id));
