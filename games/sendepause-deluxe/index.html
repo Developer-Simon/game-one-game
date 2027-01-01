@@ -76,7 +76,8 @@
     </div>
     <button class="planRow" type="button" aria-expanded="false" aria-controls="plan"><span></span><i aria-hidden="true"></i></button>
     <div class="settings"><label for="pre">Vorlauf mit Einlass und Absprache</label><input id="pre" type="checkbox" role="switch"></div>
-    <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p></div>
+    <div class="difficulty complex" hidden><span class="label">Komplexität</span><div class="stepper" role="group" aria-label="Komplexität"><button type="button" class="less" aria-label="Komplexität senken">◂</button><output aria-live="polite"></output><button type="button" class="more" aria-label="Komplexität erhöhen">▸</button></div><p class="note suggest"></p></div>
+    <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p><p class="note stufeHint" hidden></p></div>
     <div class="settings"><label for="lobbyMusic">Musik</label><input id="lobbyMusic" type="range" min="0" max="100"></div>
     <button id="start" class="primary">Auf Sendung gehen</button>
     <p id="hint" class="note"></p>
@@ -118,7 +119,8 @@
     <div id="review"></div>
     <div id="xp" hidden></div>
     <button class="planRow" type="button" aria-expanded="false" aria-controls="plan"><span></span><i aria-hidden="true"></i></button>
-    <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p></div>
+    <div class="difficulty complex" hidden><span class="label">Komplexität</span><div class="stepper" role="group" aria-label="Komplexität"><button type="button" class="less" aria-label="Komplexität senken">◂</button><output aria-live="polite"></output><button type="button" class="more" aria-label="Komplexität erhöhen">▸</button></div><p class="note suggest"></p></div>
+    <div class="difficulty"><span class="label">Schwierigkeit</span><div class="levels" role="group" aria-label="Schwierigkeit"></div><p class="note"></p><p class="note stufeHint" hidden></p></div>
     <button id="again" class="primary">Noch eine Sendung</button>
     <button id="toLobby" type="button">Zurück in die Lobby</button>
     <p id="wait" class="note">Der Host kann die nächste Sendung starten.</p>

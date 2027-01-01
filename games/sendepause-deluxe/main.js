@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createGame } from './rules.js';
 import { CURSES, LEVELS, MISHAPS, PROPS, tuning } from './mishaps.js';
 import { allowed, COUNT, minutes, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
+import { MAX_LEVEL, suggestStufe, unlocked, UNLOCKS } from './progress.js';
 import * as L from './layout.js';
 import { stepBody } from '../../core/movement.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
@@ -86,7 +87,7 @@ try { world = createWorld($('view'), { looks }); } catch (e) {
 }
 const room = location.hash.slice(1);
 let isHost = false, guest = null, view = null, receivedAt = 0, myId = null;
-let chooseLevel = () => {}, choosePlan = () => {}, sendAct = () => {}, sendMove = () => {};
+let chooseLevel = () => {}, choosePlan = () => {}, chooseComplexity = () => {}, afterShow = () => {}, sendAct = () => {}, sendMove = () => {};
 const soundboard = createSoundboard({
   send: (id) => (id.startsWith('emote:') ? emote(Number(id.slice(6))) : sendAct('board', id)),
   preview: async (id) => { unlock(); const buffer = memes.get(id) ?? await backup(id, view?.players.find((p) => p.id === myId)?.voice ?? (Number(localStorage.getItem('voice')) || 0)); if (buffer) playMeme('preview', buffer, null); },
@@ -159,6 +160,11 @@ function hostGame(name, look) {
   sendMove = session.move;
   game.setDifficulty(localStorage.getItem('difficulty'));
   chooseLevel = (level) => { game.setDifficulty(level); localStorage.setItem('difficulty', level); session.publish(); };
+  // Die Stufe nach den letzten beiden Sendungen, nur im Spiel und nicht in localStorage
+  const pickStufe = () => { const st = suggestStufe(career.history()); if (st) game.setDifficulty(st.level); };
+  pickStufe();
+  afterShow = () => { pickStufe(); session.publish(); };
+  chooseComplexity = (n) => { game.setComplexity(n); session.publish(); };
   $('start').onclick = $('again').onclick = () => { game.start(); session.publish(); controls.lock(); };
   $('toLobby').onclick = () => { game.toLobby(); session.publish(); };
   try { game.setPlan(JSON.parse(localStorage.getItem('plan'))); } catch { /* unlesbar, dann eben alles zufällig */ }
@@ -276,6 +282,7 @@ function receive(v, id) {
     if (v.rating > 0) setTimeout(() => play('shout'), 4300);
     setMusic(LOBBY, 6);
     if (mine && v.newspaper?.xp) { const profile = career.record(v.newspaper); if (profile) setTimeout(() => sendAct('profile', profile)); }
+    if (isHost) setTimeout(afterShow); // nach dem Speichern der Sendung
   }
   if (v.phase === 'lobby') { listen(0, 0, 0, 'studio'); setMusic(LOBBY); }
   if (v.phase !== before || v.phase !== 'running') { renderSheets(mine); showSheets(); }
@@ -298,7 +305,7 @@ function renderSheets(mine) {
   $('crew').replaceChildren(...view.players.map((p) => {
     const dot = el('i');
     dot.style.background = p.color;
-    return el('li', {}, dot, el('span', {}, p.name + (p.id === myId ? ' (du)' : '')), el('span', {}, p.posts.map((o) => POSTS[o][0]).join(' und ')));
+    return el('li', {}, dot, el('span', {}, p.name + (p.level ? ` · Level ${p.level}` : '') + (p.id === myId ? ' (du)' : '')), el('span', {}, p.posts.map((o) => POSTS[o][0]).join(' und ')));
   }));
   $('invite').hidden = $('start').hidden = !isHost;
   $('hint').textContent = !isHost ? 'Warte, bis der Host startet.' : view.players.length < 2 ? 'Gedacht ab 2 Leuten. Allein kannst du dich schon mal umsehen.' : '';
@@ -315,7 +322,11 @@ function renderSheets(mine) {
     }));
     const people = view.players.length;
     box.nextElementSibling.textContent = `${LEVELS[view.difficulty].text}. Für ${people} ${people === 1 ? 'Person' : 'Leute'} kommt etwa alle ${Math.round(tuning(people, view.difficulty).every / 1000)} Sekunden eine Panne.`;
+    const st = isHost ? suggestStufe(career.history()) : null, hint = box.parentElement.querySelector('.stufeHint');
+    hint.hidden = !st;
+    hint.textContent = st ? `Vorgeschlagen: ${LEVELS[st.level].name}, ${st.reason}` : '';
   }
+  renderComplexity();
   renderPlan();
   const n = view.newspaper;
   if (n) {
@@ -325,6 +336,24 @@ function renderSheets(mine) {
     $('toLobby').hidden = !isHost;
     $('wait').hidden = isHost;
   }
+}
+
+// ---------- Komplexität ----------
+// Lobby und Kreisblatt haben je eine Zeile. Ohne Vorschlag (Testraum) ist sie ausgeblendet
+function renderComplexity() {
+  const sug = view.suggestion, cap = Math.min(view.players[0]?.level ?? MAX_LEVEL, MAX_LEVEL);
+  for (const box of document.querySelectorAll('.complex')) {
+    box.hidden = !sug;
+    if (!sug) continue;
+    box.querySelector('output').textContent = `Level ${view.complexity}`;
+    box.querySelector('.less').disabled = !isHost || view.complexity <= 1;
+    box.querySelector('.more').disabled = !isHost || view.complexity >= cap;
+    box.querySelector('.suggest').textContent = `Vorschlag: ${sug.value}, ${sug.reason}`;
+  }
+}
+for (const box of document.querySelectorAll('.complex')) {
+  box.querySelector('.less').onclick = () => chooseComplexity(view.complexity - 1);
+  box.querySelector('.more').onclick = () => chooseComplexity(view.complexity + 1);
 }
 
 // ---------- Regieplan ----------
@@ -351,7 +380,7 @@ const addSwitch = (list, id, name, note) => {
   const input = el('input', { type: 'checkbox', onchange: () => { const off = view.plan[list]; choosePlan({ ...view.plan, [list]: input.checked ? off.filter((x) => x !== id) : [...off, id] }); } });
   input.setAttribute('role', 'switch');
   const hint = el('small');
-  switches.push({ list, id, input, hint, note });
+  switches.push({ list, id, key: list === 'acts' ? `act:${id}` : id, input, hint, note });
   $('planList').append(el('li', { className: list === 'acts' ? 'sub' : '' }, el('label', {}, el('span', {}, name, hint), input)));
 };
 for (const [id, r] of Object.entries(RUBRICS)) {
@@ -364,18 +393,20 @@ $('planAll').onclick = () => choosePlan({ ...PLAN, count: view.plan.count, pre: 
 $('pre').onchange = () => choosePlan({ ...view.plan, pre: $('pre').checked });
 
 function renderPlan() {
-  const { plan } = view, people = view.players.length, open = allowed(plan, people), names = open.map((id) => RUBRICS[id].name);
-  const time = minutes(plan, people, view.difficulty), all = !plan.off.length && !plan.acts.length;
+  const { plan } = view, people = view.players.length, can = (key) => unlocked(key, view.complexity);
+  const open = allowed(plan, people, can), names = open.map((id) => RUBRICS[id].name);
+  const time = minutes(plan, people, view.difficulty, can), all = !plan.off.length && !plan.acts.length;
   const what = all ? 'alles zufällig' : !plan.off.length ? 'Auftritte ausgewählt' : names.length < 3 ? names.join(' und ') : `${names.length} Rubriken zur Wahl`;
   for (const b of planRows) b.querySelector('span').textContent = `Sendung: ${time} Minuten, ${what}`;
   $('planLength').textContent = `rund ${time} Minuten, ${plan.count} Rubriken`;
   $('planCount').value = plan.count;
   $('planCount').setAttribute('aria-valuetext', $('planLength').textContent);
-  for (const { list, id, input, hint, note } of switches) {
-    const mates = switches.filter((x) => x.list === list).length, on = !plan[list].includes(id);
+  for (const { list, id, key, input, hint, note } of switches) {
+    const locked = !unlocked(key, view.complexity), on = !locked && !plan[list].includes(id);
+    const openOn = switches.filter((x) => x.list === list && unlocked(x.key, view.complexity) && !plan[list].includes(x.id)).length;
     input.checked = on;
-    input.disabled = !isHost || (on && plan[list].length === mates - 1); // eine bleibt immer übrig
-    hint.textContent = note(people);
+    input.disabled = !isHost || locked || (on && openOn === 1); // eine bleibt immer übrig, gezählt werden nur die freigeschalteten
+    hint.textContent = locked ? `ab Level ${UNLOCKS[key]}` : note(people);
     if (list === 'acts') input.closest('li').hidden = plan.off.includes('guest');
   }
   $('planCount').disabled = $('pre').disabled = !isHost;
