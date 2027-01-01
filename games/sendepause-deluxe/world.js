@@ -20,6 +20,7 @@ import { LADY as REPORTER_LADY, onAir, reporter } from './outside.js';
 import { held, isOpen } from './doors.js';
 import { callOf } from './juggle.js';
 import { clock } from './rules.js';
+import { canCall, onBreak } from './adbreak.js';
 import { board as guestBoard, onChair } from './guest.js';
 import { board as weatherBoard, isTool, POUR, running as blowing, TOOLS } from './weather.js';
 import { board as quizBoard, deskOf } from './contest.js';
@@ -164,6 +165,9 @@ export function createWorld(canvas) {
   chefHat(chef);
   chef.visible = false;
   scene.add(chef);
+  // Die Praktikanten vom Umbau stehen zu zweit 0,7 m auseinander, wenn sie einspringen
+  const interns = [person({ shirt: '#2fd4ff', pants: '#23263a', hair: '#7a4a2a', cloth: 'knit' }), person({ shirt: '#ffb000', pants: '#2b2f44', hair: '#1b1c26', style: 'spiky', cloth: 'knit' })];
+  for (const p of interns) { p.visible = false; scene.add(p); }
 
   const host = person({ shirt: '#7b2fd0', pants: '#4b1f86', hair: '#5a3620', tie: '#ffd23f', jacket: true, cloth: 'velvet' });
   host.position.set(L.HOST.x, 0.06, L.HOST.z);
@@ -175,15 +179,22 @@ export function createWorld(canvas) {
   cards.position.set(0.045, -0.13, 0.03);
   host.userData.wrists[0].add(cards);
   for (let i = 0; i < 3; i++) mesh(rbox(0.004, 0.13, 0.19, 0.002), mat('#fbf7ec', { tex: 'card', bump: 0.2 }), i * 0.006, 0, 0.05, cards).rotation.x = i * 0.05;
-  const bubble = board(640, 200, (c, W, HH, text) => {
+  const drawBubble = (c, W, HH, text) => {
     c.fillStyle = '#fff'; c.beginPath(); c.roundRect(4, 4, W - 8, HH - 50, 44); c.fill();
     c.beginPath(); c.moveTo(W / 2 - 26, HH - 48); c.lineTo(W / 2 + 26, HH - 48); c.lineTo(W / 2, HH - 6); c.fill();
     c.fillStyle = '#15161d'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = font(64, 800); c.fillText(text, W / 2, HH / 2 - 20);
-  });
+  };
+  const bubble = board(640, 200, drawBubble);
   const bubbleSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubble.tex, color: '#d8d8de', fog: false }));
   bubbleSprite.scale.set(2, 0.625, 1);
   bubbleSprite.position.set(5, 2.55, -5);
   scene.add(bubbleSprite);
+  // Sprechblase der Helfer, die nicht der Moderator sind (Frau Krawuttke, Koch, Praktikanten)
+  const helpBubble = board(640, 200, drawBubble);
+  const helpSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: helpBubble.tex, color: '#d8d8de', fog: false }));
+  helpSprite.scale.set(2, 0.625, 1);
+  helpSprite.visible = false;
+  scene.add(helpSprite);
   // Wer für den Moderator einspringt: sein Text mit der Lücke, und vorher ein Schild am leeren Tisch
   const standLine = board(1024, 190, (c, W, HH, text) => {
     c.fillStyle = '#fff'; c.beginPath(); c.roundRect(4, 4, W - 8, HH - 50, 44); c.fill();
@@ -519,6 +530,17 @@ export function createWorld(canvas) {
   black.update(1);
   const clipScreen = new THREE.MeshBasicMaterial({ map: cinema.target.texture }), clipPanel = panel(4.2, 2.36, clipScreen, 5, 2.98, -6.87);
   clipPanel.visible = false;
+  // Notfall-Werbepause: roter Knopf am Regiepult, und auf den Monitoren ein Standbild
+  mesh(rbox(0.36, 0.07, 0.3, 0.03), dark, L.AD.x, 1.0, L.AD.z, scene);
+  const adButton = mesh(rbox(0.28, 0.08, 0.22, 0.03), glow('#ff2a3a', 0.5), L.AD.x, 1.05, L.AD.z, scene);
+  sign('WERBUNG', '#ff2a3a', L.AD.x, 1.26, L.AD.z - 0.18, 0, 0.42);
+  const adBoard = board(640, 360, (c, W, HH) => {
+    c.fillStyle = '#ff2a3a'; c.fillRect(0, 0, W, HH);
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = font(120, 900); c.fillText('WERBUNG', W / 2, HH / 2 - 50);
+    c.font = font(48, 600); c.fillText('Gleich geht es weiter', W / 2, HH / 2 + 60);
+  });
+  adBoard.update(1);
 
   const particle = board(64, 64, (c) => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
   particle.update(1);
@@ -602,7 +624,7 @@ export function createWorld(canvas) {
     lastDt = dt;
     const stageNow = v?.stage;
     const find = (type) => v?.mishaps?.find((m) => m.type === type), on = (type) => find(type)?.phase === 'on';
-    const running = v?.phase === 'running';
+    const running = v?.phase === 'running', onAd = !!v && onBreak(v);
     const segment = running ? segmentAt(v.rundown, v.t) : null;
     const contest = stageNow?.kind === 'contest' && stageNow.n ? ` · Frage ${stageNow.n} · ${stageNow.points.join(' : ')}` : '';
     const title = running ? segment.name + contest : 'Live aus dem Lokalstudio', effects = running ? blowing(stageNow, v.t) : [];
@@ -624,11 +646,16 @@ export function createWorld(canvas) {
     bubbleSprite.position.set(host.position.x, 2.55, host.position.z + 0.2);
     const quiet = on('boss'), h = host.userData;
     const talking = 0.3 + Math.abs(Math.sin(time * 9) * Math.sin(time * 3.1)) * 0.7, guestTalks = v?.speaker === 'guest' && !quiet;
+    // Hilfe aus der Crew nach einer überzogenen Aufgabe (s.help): Frau Krawuttke, der Koch, die Praktikanten oder nur der Moderator mit einem Spruch
+    const helper = running && v.help ? v.help : null, hWay = helper ? L.guestAt(helper, v.t, L.helpPath(helper)) : null;
+    const helpSays = helper && hWay && v.t < helper.until ? helper.text : '';
     // Der Studiogast kommt zu seiner Rubrik herein und geht danach wieder. Ohne laufende Sendung sitzt er im Sessel
     const gu = guest.userData, visit = running ? v.lady : null;
     const walks = running && stageNow?.kind === 'outside' && stageNow.rep === REPORTER_LADY && onAir(v) ? stageNow.lady : null; // sie macht das Interview selbst
     guestMic(walks ? 'mic' : null);
-    const way = !running ? { seated: true } : walks ? { ...walks } : visit ? L.guestAt(visit, v.t, visit.table ? L.TABLE_PATH : visit.desk === undefined ? undefined : L.deskPath(visit.desk)) : null;
+    // Frau Krawuttke springt ein, wenn sie gerade nicht als Gast im Studio ist. Am Tisch und am Quizpult ist sie stehend, nur im Sessel sitzt sie
+    const helperLady = helper?.who === 'lady' && !visit && hWay ? { ...hWay, seated: hWay.seated && helper.x === L.GUEST.x } : null;
+    const way = !running ? { seated: true } : walks ? { ...walks } : visit ? L.guestAt(visit, v.t, visit.table ? L.TABLE_PATH : visit.desk === undefined ? undefined : L.deskPath(visit.desk)) : helperLady;
     if (way && (visit?.table || visit?.desk !== undefined)) Object.assign(way, { atDesk: way.seated, seated: false }); // am Quizpult steht sie
     if (way && (!running || !guest.visible)) {
       guest.position.set(way.seated ? L.GUEST.x : way.x, way.seated ? -0.2 : 0, way.seated ? L.GUEST.z + 0.17 : way.z);
@@ -656,7 +683,8 @@ export function createWorld(canvas) {
     // Der Koch aus der Kantine kommt zum Herd und geht danach wieder
     const cooking = stageNow?.kind === 'cooking' ? stageNow : null;
     if (cooking?.chef) lastChef = cooking.chef;
-    const at = running && lastChef ? L.guestAt(lastChef, v.t, L.CHEF_PATH) : null;
+    const helpChef = helper?.who === 'chef' ? hWay : null; // der Koch hilft nach der Rettung am Herd
+    const at = helpChef ?? (running && lastChef ? L.guestAt(lastChef, v.t, L.CHEF_PATH) : null);
     if (!at) lastChef = running ? lastChef : null;
     if (at) {
       if (!chef.visible) chef.position.set(at.x, 0, at.z);
@@ -667,7 +695,19 @@ export function createWorld(canvas) {
       life(chef, time, dt);
     }
     chef.visible = !!at;
-    const away = v?.standin, hostTalks = !quiet && (!v?.pre || v.pre.at < v.pre.talk) && (!onAir(v) || (stageNow.phase === 'pause' && stageNow.reply && stageNow.left > 1200)) && (!away || away.phase === 'back') && !offAir(stageNow) && (!guestTalks || curse);
+    // Die Praktikanten stehen zu zweit nebeneinander, sobald sie den Umbau übernommen haben
+    const helpInterns = helper?.who === 'interns' && hWay ? hWay : null;
+    interns.forEach((p, i) => {
+      p.visible = !!helpInterns;
+      if (!helpInterns) return;
+      const x = helpInterns.x + (i ? 0.35 : -0.35), z = helpInterns.z;
+      if (!p.userData.shown) { p.position.set(x, 0, z); p.userData.shown = true; }
+      moveModel(p, x, z, dt, null);
+      settle(p, dt, `intern${i}`);
+      life(p, time, dt);
+    });
+    if (!helpInterns) interns.forEach((p) => { p.userData.shown = false; });
+    const away = v?.standin, hostTalks = !quiet && !onAd && (!v?.pre || v.pre.at < v.pre.talk) && (!onAir(v) || (stageNow.phase === 'pause' && stageNow.reply && stageNow.left > 1200)) && (!away || away.phase === 'back') && !offAir(stageNow) && (!guestTalks || curse);
     h.mouth.scale.y = hostTalks ? talking : 0.2;
     h.head.rotation.set(sneeze ? -0.35 * (0.6 + Math.sin(time * 7) * 0.4) : Math.sin(time * 1.7) * 0.05, Math.sin(time * 0.8) * 0.12, Math.sin(time * 1.3) * 0.04);
     const called = running && v.spot ? v.players.find((p) => p.id === v.spot.who) : null;
@@ -677,20 +717,26 @@ export function createWorld(canvas) {
       reach(host, 1, 0.05, 1.5 + Math.sin(time * 7) * 0.03, 0.27, { shape: 'pinch', out: 1.1 });
       reach(host, 0, -0.3, 1.25, 0.3, { shape: 'open' });
     } else if (curse) for (const i of [0, 1]) reach(host, i, (i ? 1 : -1) * 0.3, 1.38 + Math.sin(time * 22 + i) * 0.02, 0.32, { shape: 'fist' });
-    else if (quiet) for (const i of [0, 1]) reach(host, i, (i ? 1 : -1) * 0.05, 1.02, 0.26);
+    else if (quiet || onAd) for (const i of [0, 1]) reach(host, i, (i ? 1 : -1) * 0.05, 1.02, 0.26); // in der Werbepause lassen die Hände die Karten hängen
     else { // Moderationskarten in der einen Hand, mit der anderen wird gestikuliert
       reach(host, 0, -0.13, 1.16 + Math.sin(time * 1.9) * 0.015, 0.34, { shape: 'pinch' });
       const beat = Math.floor(time / 1.6) % 4;
       reach(host, 1, 0.26 + Math.sin(time * 2.3) * 0.05, (hostTalks ? 1.24 : 1.08) + Math.cos(time * 2.9) * 0.06, 0.38, { shape: ['open', 'point', 'pinch', 'relaxed'][beat], twist: beat === 0 ? -0.8 : 0 });
     }
-    cards.visible = !sneeze && !curse && !quiet;
+    cards.visible = !sneeze && !curse && (!quiet || onAd);
     cards.rotation.set(effects.includes('wind') && !reduced.matches ? Math.sin(time * 31) * 0.35 : 0, effects.includes('wind') && !reduced.matches ? Math.sin(time * 23) * 0.3 : 0, 0);
     settle(host, dt, `${!!sneeze}${!!curse}${quiet}`);
     life(host, time, dt);
     faceMaterial.color.lerp(curse ? ANGRY : CALM, 1 - Math.exp(-4 * dt));
-    const text = sneeze ? 'Ha … haa … haaa …' : curse ? 'Verd… also … grrr!' : on('goat') && theGoat.eaten > 0.15 ? 'Äh … ähm … tja …' : on('boss') ? 'Guten Abend, Chef!' : called ? 'Und wer sind Sie?' : away?.phase === 'call' ? WHY[away.why] : '';
+    const text = helper?.who === 'host' && helpSays ? helpSays : sneeze ? 'Ha … haa … haaa …' : curse ? 'Verd… also … grrr!' : on('goat') && theGoat.eaten > 0.15 ? 'Äh … ähm … tja …' : on('boss') ? 'Guten Abend, Chef!' : called ? 'Und wer sind Sie?' : away?.phase === 'call' ? WHY[away.why] : '';
     bubble.update(text, text);
     bubbleSprite.visible = !!text;
+    const helpFig = helper?.who === 'host' ? host : helper?.who === 'lady' ? guest : helper?.who === 'chef' ? chef : null;
+    helpSprite.visible = !!helpSays && helper.who !== 'host';
+    if (helpSprite.visible) { // über der Figur, wo sie gerade steht, bei den Praktikanten in der Mitte
+      helpSprite.position.set(helpFig ? helpFig.position.x : hWay.x, 2.45, (helpFig ? helpFig.position.z : hWay.z) + 0.2);
+      helpBubble.update(helpSays, helpSays);
+    }
     const line = running ? lineNow(v) : '';
     standLine.update(line, line);
     standSprite.visible = !!line && v.standin.who !== me?.id;
@@ -712,7 +758,7 @@ export function createWorld(canvas) {
     });
     const steers = v?.ops?.find((o) => !o.hand);
     stick.rotation.set(damp(stick.rotation.x, -(steers?.zoom ?? 0) * 0.4, 14, dt), 0, damp(stick.rotation.z, -(steers?.turn ?? 0) * 0.4, 14, dt));
-    const film = offAir(stageNow) ? (stageNow.phase === 'black' ? black.tex : cinema.target.texture) : null; clipPanel.visible = !!film; if (film && clipScreen.map !== film) { clipScreen.map = film; clipScreen.needsUpdate = true; }
+    const film = onAd ? adBoard.tex : offAir(stageNow) ? (stageNow.phase === 'black' ? black.tex : cinema.target.texture) : null; clipPanel.visible = !!film; if (film && clipScreen.map !== film) { clipScreen.map = film; clipScreen.needsUpdate = true; }
     const liveCam = v?.live ?? 1, out = running && stageNow?.kind === 'outside', map = film ?? (liveCam === FIELD ? street.target.texture : feeds[liveCam].material.map);
     const shown = out ? street.target.texture : standby.tex;
     if (fieldMaterial.map !== shown) { fieldMaterial.map = shown; fieldMaterial.needsUpdate = true; }
@@ -730,7 +776,7 @@ export function createWorld(canvas) {
     crowdCheer = Math.max(0, crowdCheer - dt);
     applauseBoard.update(crowdCheer > 0 || on('applause'), crowdCheer > 0 || on('applause'));
     leverArm.rotation.z = damp(leverArm.rotation.z, crowdCheer > 1.6 ? -2.2 : -0.6, 10, dt); // klappt von der Wand weg nach unten
-    crowdLight.intensity = damp(crowdLight.intensity, (16 + mood * 30) * power, 3, dt);
+    crowdLight.intensity = damp(crowdLight.intensity, (onAd ? 22 : 16 + mood * 30) * power, 3, dt); // in der Pause gleichmäßiges Arbeitslicht
     const pre = running ? v.pre : null;
     doors = !pre ? 0 : Math.abs(doors + dt - pre.at / 1000) > 0.4 ? pre.at / 1000 : doors + dt;
     let coming = false;
@@ -797,6 +843,8 @@ export function createWorld(canvas) {
     signHooks.forEach(({ g, face }, i) => { g.visible = !!signs && !v.players.some((p) => p.item === `sign:${signs[i]}`); if (g.visible) face.material = signFace(signs[i]); });
     priceButtons.forEach((b) => b.material.color.set('#ffd23f').multiplyScalar(selling && stageNow.delivered && v.t >= stageNow.lockedUntil ? 1.8 : 0.25));
     filmButton.material.color.set('#ffd23f').multiplyScalar(stageNow?.kind === 'clip' && stageNow.phase !== 'back' ? (Math.sin(time * 9) > 0 || stageNow.phase === 'run' ? 2 : 0.6) : 0.25);
+    const adReady = !!v && canCall(v); // der rote Knopf blinkt, solange die Crew überzogen ist
+    adButton.material.color.set('#ff2a3a').multiplyScalar(adReady ? (Math.sin(time * 9) > 0 ? 2 : 0.6) : 0.25);
     soldProps.forEach((p, i) => { p.visible = selling && stageNow.delivered && PROPS[i].id === stageNow.want; });
     const held = (v?.players ?? []).map((p) => p.item);
     wallExtinguisher.visible = !held.includes('extinguisher');
@@ -834,7 +882,7 @@ export function createWorld(canvas) {
     const sunny = weather(effects, time, dt, power, reduced.matches, running && onMark(v) ? front(v) : host.position);
     const flicker = sunny * (blackout?.phase === 'warn' ? (Math.sin(time * 41) * Math.sin(time * 17) > 0.1 ? 0.35 : 1) : 1);
     power = damp(power, dark ? 0.14 : 1, dark ? 14 : 5, dt);
-    for (const [lamp, base] of lamps) if (lamp !== crowdLight) lamp.intensity = base * power * flicker;
+    for (const [lamp, base] of lamps) if (lamp !== crowdLight) lamp.intensity = base * power * (onAd ? 1 : flicker);
     scene.environmentIntensity = 0.42 * power * flicker;
     drift(time, power, reduced.matches);
     wallScreen.color.set('#b9b9c4').multiplyScalar(power * flicker);
@@ -1165,6 +1213,7 @@ export function createWorld(canvas) {
       }
       if (selling && v.stage.delivered && v.t >= v.stage.lockedUntil) L.PRICES.forEach((p, i) => put(`price${i}`, `${v.stage.options[i]} einblenden`, p.x, 1.3, p.z, { tight: true }));
       if (v.stage?.kind === 'clip' && v.stage.phase !== 'back') put('film', v.stage.phase === 'wait' ? 'Film ab' : 'Zurück ins Studio schalten', L.FILM.x, 1.05, L.FILM.z);
+      if (canCall(v)) put('adbreak', 'Notfall-Werbepause ausrufen', L.AD.x, 1.05, L.AD.z, { hold: 0.8 }); // nur wenn die Crew überzogen ist
       if (on('blackout')) L.FUSES.forEach((f, i) => put(`fuse${i}`, 'Sicherung umlegen', f.x, 1.4, f.z));
       const runner = on('fan');
       if (runner) put('fan', runner.cling ? 'Superfan wegziehen' : 'Superfan fangen', fan.position.x, 1.1, fan.position.z, { range: 2.2, wide: true });

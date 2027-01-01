@@ -551,6 +551,8 @@ let cheeredAt = -Infinity;
 function cheer() { const now = performance.now(); if (now - cheeredAt < 4500) return; cheeredAt = now; play('cheer', AUDIENCE, 1.3); }
 const rolled = {}; // wo eine Kulisse beim letzten Bild stand
 let filmPhase = null; // damit Start und Schwarzbild nur einmal klingen
+let adWas = false; // lief eben noch die Werbepause?
+const REACH_START = 3000; // contest.js: so lange reicht der Gast ein Zeichen, bevor die Antwort fällt (REACH)
 function ambience(now) {
   const find = (type) => view.mishaps.find((m) => m.type === type), here = L.roomOf(me.x, me.z);
   const goat = find('goat'), fire = find('fire'), parcel = find('parcel'), boss = find('boss');
@@ -559,13 +561,20 @@ function ambience(now) {
   if (phase !== filmPhase) { filmPhase = phase; if (phase === 'run') play('filmstart'); if (phase === 'black') play('static'); }
   const looks = boss?.phase === 'on', blackout = find('blackout'), fan = find('fan');
   // Während des Films läuft seine eigene Musik, beim Schwarzbild keine
-  setMusic(view.pre ? LOBBY : boss || blackout?.phase === 'on' ? null : offAir(view.stage) && view.stage.phase !== 'black' ? CLIP : segmentAt(view.rundown, view.t).song);
+  // Nach der Werbepause kommen Jingle und der Song des Abschnitts, in der Pause lacht nur das Lobby-Lied
+  const adOn = adbreak.onBreak(view);
+  if (adWas && !adOn && !view.pre) { play('jingle'); pauseTalk(2200); setMusic(segmentAt(view.rundown, view.t).song, 2.03); }
+  adWas = adOn;
+  setMusic(view.pre || adOn ? LOBBY : boss || blackout?.phase === 'on' ? null : offAir(view.stage) && view.stage.phase !== 'black' ? CLIP : segmentAt(view.rundown, view.t).song);
   setRush(blackout || boss ? 0 : [0, 0.35, 0.8, 1][Math.min(3, view.mishaps.length)]);
   if (goat) every('goat', goat.phase === 'warn' ? 1700 : 3400, now, () => play('goat', STUDIO(goat), 1.3));
   if (goat?.eaten > 0 && !goat.holder) every('munch', 900, now, () => play('munch', STUDIO(goat)));
   if (fire) every('fire', 400, now, () => play('crackle', STUDIO(L.STOVE), fire.phase === 'warn' ? 0.5 : 1.4));
   if (parcel) every('parcel', parcel.left < 8000 ? 250 : 500, now, () => play('tick', STUDIO(L.PARCEL_SPOTS[parcel.spot]), 1.5));
   if (find('sneeze')) every('sneeze', 1100, now, () => play('inhale', STUDIO(view.host), 1.8));
+  const cst = view.stage?.kind === 'contest' ? view.stage : null; // die letzte Antwort hält der Gast kurz an: einmal einatmen pro Frage
+  if (cst?.phase === 'ask' && cst.reach < REACH_START) once('reach', { id: cst.n }, () => play('inhale', STUDIO(view.host), 1.8));
+  if (adbreak.onBreak(view)) every('adcrowd', 3000, now, () => play('murmur', AUDIENCE, 1.4)); // der Saal murmelt in der Pause
   if (boss?.phase === 'warn') every('boss', 620, now, () => play('bossStep', { ...L.EXIT, room: 'flur' }, 3.5));
   if (looks) { once('door', boss, () => play('door', STUDIO(L.EXIT), 1.3)); every('heart', 850, now, () => play('heartbeat')); }
   if (blackout?.phase === 'warn') once('flicker', blackout, () => play('flicker'));
@@ -633,7 +642,7 @@ const streetVoice = () => {
 function talk(now, find, silent) {
   // Wer draußen dreht, hat das Studio im Ohr und hört es nicht durch die Wand
   const curse = find('curse'), guest = view.speaker === 'guest' && !curse && !punch, at = view.stage?.kind === 'outside' && L.roomOf(me.x, me.z) === 'street' ? null : STUDIO(guest ? L.GUEST : view.host), loud = 0.85 + view.level * 0.65;
-  if (silent || find('sneeze')) return hush();
+  if (silent || find('sneeze') || adbreak.onBreak(view)) return hush(); // in der Werbepause redet der Moderator nicht
   if (offAir(view.stage)) { // Jetzt spricht der Film, überall gleich laut
     if (filmLine === null) { hush(); filmLine = 0; }
     const t = view.stage.phase === 'run' ? (RUN - view.stage.left) / 1000 : Infinity, cue = CLIPS[view.stage.clip].lines[filmLine];
@@ -796,7 +805,7 @@ function frame(now) {
     const c = view.mishaps.find((m) => m.type === 'curse' && m.phase === 'on');
     me.curse = null;
     if (c) {
-      const frozen = view.mishaps.some((m) => m.type === 'boss' && m.phase === 'on');
+      const frozen = !!view.ad || view.mishaps.some((m) => m.type === 'boss' && m.phase === 'on');
       const progress = Math.max(0, Math.min(1, 1 - (c.left - (frozen ? 0 : ahead)) / c.total));
       const [a, b, d] = c.sentence.map((t) => t.length), { start, width } = c;
       // Der Text läuft so schnell mit, wie er spricht. Ohne Aufnahme verteilt er sich gleichmäßig
