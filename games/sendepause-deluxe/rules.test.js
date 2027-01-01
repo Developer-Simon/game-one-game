@@ -1683,14 +1683,14 @@ test('Komplexität: Vorschlag, Wahl des Hosts und Grenzen', () => {
 
 test('ohne Profil ist alles offen, Unsinn aus dem Netz ist Level 1', () => {
   const g = createGame(rng(1)); g.join('a', 'A');
-  assert.equal(g.s.complexity, 10);
+  assert.equal(g.s.complexity, 11);
   assert.equal(g.s.suggestion, null);
   g.join('b', 'B', null);
   assert.equal(g.s.players[1].level, 1);
 });
 
 test('auf jedem Level mit 1 bis 8 Leuten entsteht ein Ablauf ohne Gesperrtes', () => {
-  for (let level = 1; level <= 10; level++) for (let n = 1; n <= 8; n++) {
+  for (let level = 1; level <= 11; level++) for (let n = 1; n <= 8; n++) {
     const g = rated(Array(n).fill(level));
     g.setComplexity(level); g.setPlan({ count: 12, off: [], acts: [] }); g.start();
     for (const seg of g.s.rundown) assert.ok(['intro', 'finale'].includes(seg.id) || unlocked(seg.id, level), `${seg.id} auf Level ${level}`);
@@ -1702,8 +1702,8 @@ test('auf jedem Level mit 1 bis 8 Leuten entsteht ein Ablauf ohne Gesperrtes', (
 
 const knowing = (seen, n = 4, opts = {}) => {
   const g = createGame(rng(5), opts);
-  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 10, seen });
-  g.setComplexity(10);
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 11, seen });
+  g.setComplexity(11);
   return g;
 };
 const ALL = Object.keys(UNLOCKS);
@@ -1743,7 +1743,7 @@ test('die Auswertung nennt Rubriken und Bekanntes, abgesetzt zählt nur Fertiges
 
 test('ein Neuling bei einem Host auf Level 10', () => {
   const g = createGame(rng(9), { pre: true });
-  g.join('h', 'Simon', { level: 10, seen: ALL }); g.join('n', 'Max', { level: 1, seen: [] });
+  g.join('h', 'Simon', { level: 11, seen: ALL }); g.join('n', 'Max', { level: 1, seen: [] });
   assert.deepEqual(g.s.suggestion, { value: 2, reason: 'weil Max auf Level 1 ist' });
   g.start();
   assert.deepEqual(g.s.probes.slice(0, 2).map((q) => q.id), ['basics', 'change']);

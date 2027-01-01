@@ -31,12 +31,12 @@ test('Ohne eine 1 gibt es nie ein ganzes Level auf einmal', () => {
   assert.deepEqual(at(0, '1').unlocked.slice(0, 2), ['cooking', 'clip']);
 });
 
-test('Länge: je Level eine Rubrik mehr, ab Level 10 alle zwölf', () => {
-  assert.deepEqual([1, 2, 5, 9, 10, 30].map(p.maxRubrics), [2, 3, 6, 10, 12, 12]);
+test('Länge: je Level eine Rubrik mehr, ab Level 11 alle zwölf', () => {
+  assert.deepEqual([1, 2, 5, 10, 11, 30].map(p.maxRubrics), [2, 3, 6, 11, 12, 12]);
 });
 
 test('Erst Frau Krawuttke, dann Kochen, Teleshopping, dann Wetter, die Auftritte zuletzt', () => {
-  assert.deepEqual(['guest', 'cooking', 'prop', 'shopping', 'weather', 'act:quiz'].map((k) => p.UNLOCKS[k]), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(['guest', 'cooking', 'prop', 'shopping', 'weather', 'act:quiz'].map((k) => p.UNLOCKS[k]), [1, 2, 3, 4, 5, 7]);
 });
 
 test('Der Außenreporter kommt vor dem Jonglieren', () => {
@@ -60,7 +60,7 @@ test('Vorschlag für die Komplexität', () => {
   const crew = [{ name: 'Simon', level: 7 }, { name: 'Anna', level: 5 }, { name: 'Max', level: 3 }];
   assert.deepEqual(p.suggestComplexity(crew, 7), { value: 4, reason: 'weil Max auf Level 3 ist' });
   assert.equal(p.suggestComplexity([{ name: 'Simon', level: 7 }], 7).value, 7);
-  assert.equal(p.suggestComplexity([{ name: 'Simon', level: 14 }], 14).value, 10);
+  assert.equal(p.suggestComplexity([{ name: 'Simon', level: 14 }], 14).value, 11);
 });
 
 test('Vorschlag für die Stufe', () => {
@@ -94,4 +94,10 @@ test('ohne oder mit kaputtem Speicher geht es bei Level 1 los', () => {
 test('Im Bild ab 3, der Moderator-Ausfall ab 7', () => {
   assert.equal(p.UNLOCKS.spot, 3);
   assert.equal(p.UNLOCKS.standin, 7);
+});
+
+test('Je Level höchstens eine Rubrik oder ein Auftritt', () => {
+  const levels = ['guest', 'cooking', 'shopping', 'weather', 'quiz', 'outside', 'act:quiz', 'act:tower', 'act:magic', 'act:juggle'].map((k) => p.UNLOCKS[k]);
+  assert.equal(new Set(levels).size, levels.length);
+  assert.equal(Math.max(...levels), p.MAX_LEVEL);
 });

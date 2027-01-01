@@ -1,5 +1,5 @@
 // Erfahrung, Freischalten und der gesicherte Stand. Reine Regeln, kein DOM: Der Speicher wird hereingereicht.
-export const KEY = 'sendepause-deluxe-progress', MAX_FILE = 10 * 1024, MAX_LEVEL = 10;
+export const KEY = 'sendepause-deluxe-progress', MAX_FILE = 10 * 1024, MAX_LEVEL = 11;
 const TYPE = 'sendepause-deluxe-progress', VERSION = 1, SALT = 'krawuttke', GRADES_KEPT = 5;
 
 export const PER_RUBRIC = 50;
@@ -9,16 +9,18 @@ export const STUFE_FACTOR = { easy: 1, normal: 1.15, hard: 1.3 };
 const STUFEN = ['easy', 'normal', 'hard'];
 
 // Ab welchem Level etwas vorkommt. 'act:…' sind die Auftritte des Studiogasts, 'quiz' ist die Rubrik mit den Pulten
-export const UNLOCKS = { // der Studiogast ist erst nur Frau Krawuttke, die Auftritte der Crew kommen ab 6
+export const UNLOCKS = { // je Level höchstens eine Rubrik oder ein Auftritt. Der Studiogast ist erst nur Frau Krawuttke
   basics: 1, guest: 1, change: 1, camera: 1, curse: 1, goat: 1, fire: 1, applause: 1,
   cooking: 2, clip: 2,
   sneeze: 3, prop: 3, spot: 3,
   shopping: 4, parcel: 4,
   weather: 5, fan: 5,
-  quiz: 6, blackout: 6, 'act:quiz': 6,
-  'act:tower': 7, boss: 7, standin: 7,
-  'act:magic': 8, outside: 8,
-  'act:juggle': 9,
+  quiz: 6, blackout: 6,
+  'act:quiz': 7, standin: 7,
+  'act:tower': 8, boss: 8,
+  'act:magic': 9,
+  outside: 10,
+  'act:juggle': 11,
 };
 export const NAMES = {
   basics: 'Grundlagen', cooking: 'Kochen', shopping: 'Teleshopping', change: 'Umbau', camera: 'Kameraausfall', curse: 'Flüche', goat: 'Ziege', fire: 'Feuer', applause: 'Schlussapplaus',
@@ -65,7 +67,7 @@ export function gain(progress, result) {
   return { progress: next, gain: { points, before, after, unlocked: unlockedBetween(before.level, after.level) } };
 }
 
-// Vorschlag für die Komplexität: das niedrigste Level der Crew plus eins, höchstens das des Hosts und höchstens 10
+// Vorschlag für die Komplexität: das niedrigste Level der Crew plus eins, höchstens das des Hosts und höchstens MAX_LEVEL
 export function suggestComplexity(players, hostLevel) {
   const cap = Math.min(MAX_LEVEL, hostLevel), low = players.reduce((a, p) => (p.level < a.level ? p : a), players[0]);
   const value = Math.min(cap, (low?.level ?? cap) + 1);

@@ -13,8 +13,8 @@ import { EMOTES } from '../../core/gestures/emotes.js';
 const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
 const start = (id, n = 4, seen = []) => {
   const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', id, 'finale'] });
-  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 10, seen: ['basics', ...seen] });
-  g.setComplexity(10); g.start();
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 11, seen: ['basics', ...seen] });
+  g.setComplexity(11); g.start();
   return g;
 };
 const until = (g, cond, ms = 120_000) => { for (let t = 0; t < ms && !cond(); t += 100) g.tick(100); assert.ok(cond()); };
@@ -59,7 +59,7 @@ test('geht jemand, auch der Gerufene, beginnt die Sendung trotzdem', () => {
 
 test('ohne Vorlauf wird trotzdem geprobt, danach läuft nur der Countdown', () => {
   const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'cooking', 'finale'] });
-  g.join('a', 'A', { level: 10, seen: ['basics'] }); g.setPlan({ count: 2, off: [], acts: [], pre: false }); g.start();
+  g.join('a', 'A', { level: 11, seen: ['basics'] }); g.setPlan({ count: 2, off: [], acts: [], pre: false }); g.start();
   until(g, () => g.s.pre?.probe);
   skip(g);
   until(g, () => !g.s.pre, 8000);
@@ -82,8 +82,8 @@ const sitDesks = (g) => g.s.stage.who.forEach((id, k) => {
 
 test('Grundlagen: Kamera, Pegel und Hebel', () => {
   const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'finale'] });
-  for (let i = 0; i < 4; i++) g.join('p' + i, 'P' + i, { level: 10, seen: [] });
-  g.setComplexity(10); g.start();
+  for (let i = 0; i < 4; i++) g.join('p' + i, 'P' + i, { level: 11, seen: [] });
+  g.setComplexity(11); g.start();
   until(g, () => probe(g)?.step === 'try');
   assert.equal(probe(g).id, 'basics');
   const p = g.s.players[0];
@@ -156,8 +156,8 @@ test('Probe Straße: ein Interview mit falschem Mikro beendet sie nicht, erst ei
 // Ein Gast braucht drei Leute am Tisch, sonst gibt es keine Bühne. Die Probe darf dann nicht offen bleiben
 const custom = (ids, n, seen = []) => {
   const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', ...ids, 'finale'] });
-  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 10, seen: ['basics', ...seen] });
-  g.setComplexity(10); g.start();
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 11, seen: ['basics', ...seen] });
+  g.setComplexity(11); g.start();
   return g;
 };
 const otherActs = (act) => Object.keys(ACTS).filter((a) => a !== act).map((a) => 'act:' + a);
@@ -197,7 +197,7 @@ test('Abstimmung: Alle verbleibenden Daumen hoch beenden die Probe, auch wenn ei
 
 test('ohne Vorlauf steht der Moderator beim Start schon in der Studio', () => {
   const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'cooking', 'finale'] });
-  g.join('a', 'A', { level: 10, seen: ['basics'] }); g.setPlan({ count: 2, off: [], acts: [], pre: false }); g.start();
+  g.join('a', 'A', { level: 11, seen: ['basics'] }); g.setPlan({ count: 2, off: [], acts: [], pre: false }); g.start();
   const ref = { ...freshHost() };
   arrive(ref, CROWD_SEATED);
   assert.deepEqual([g.s.host.x, g.s.host.z], [ref.x, ref.z]);
@@ -285,8 +285,8 @@ test('nach der Kochprobe bleibt kein Kantinenkoch im Bild', () => {
 
 const newToChange = (n = 2) => {
   const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'cooking', 'change', 'shopping', 'finale'] });
-  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 10, seen: ['basics', 'cooking', 'shopping'] });
-  g.setComplexity(10); g.start();
+  for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 11, seen: ['basics', 'cooking', 'shopping'] });
+  g.setComplexity(11); g.start();
   return g;
 };
 
@@ -315,6 +315,6 @@ test('Probe Umbau: Vorhang auf, eine Kulisse an ihren Platz, danach steht alles 
 
 test('Probe Umbau: nur wenn umgebaut wird und jemand ihn nicht kennt', () => {
   const g = createGame(rng(2), { pre: true, events: false, rundown: ['intro', 'cooking', 'finale'] });
-  g.join('a', 'A', { level: 10, seen: ['basics', 'cooking'] }); g.start();
+  g.join('a', 'A', { level: 11, seen: ['basics', 'cooking'] }); g.start();
   assert.deepEqual(g.s.probes, []);
 });
