@@ -115,7 +115,7 @@ export const MISHAPS = {
     lasts: true, label: 'der Superfan', helper: 'Frau Krawuttke',
     warn: 2500, time: 34_000,
     omen: { studio: 'Vor der Tür kreischt jemand den Namen des Moderators …' },
-    hints: { studio: 'Ein Superfan will zum Moderator! Schneidet ihm den Weg ab oder zieht ihn weg.', control: 'Ein Superfan klebt gleich am Moderator! Das Studio muss ihn wegziehen.' },
+    hints: { studio: 'Ein Superfan will zum Moderator! Packt ihn (E) und führt ihn zur braunen Tür. Allein E etwa alle drei Sekunden drücken, sonst reißt er sich los. Zu zweit hält er.', control: 'Ein Superfan klebt gleich am Moderator! Das Studio muss ihn packen und zur braunen Tür führen.' },
     good: 'Der Superfan ist gefangen und bekommt ein Autogramm.',
     bad: 'Der Superfan hat jetzt eine Locke des Moderators. Und das Mikro.',
     review: 'Ein fremder Mensch im Fan-Shirt hatte mehr Sendezeit als der Studiogast.',

@@ -31,6 +31,7 @@ import * as outside from './outside.js';
 import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
 import * as adbreak from './adbreak.js';
+import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
 import { lateText, overdue, tasks } from './overtime.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createControls } from '../../core/controls.js';
@@ -794,7 +795,7 @@ function frame(now) {
     const boxes = (view.sets ?? []).filter((k) => k !== mine).map(L.setBox).concat([L.hostBox(view.host)], curtain.curtainBox(view)); // eine rollende Kulisse schiebt auch Stehende zur Seite
     const door = doors.openDoors(view);
     const { landed, footstep } = stepBody(me, { fx, fz, jump: on('Space'), crouch: on('KeyC') }, dt, {
-      stays, sits, top: mine ? change.SPEED[mine.holders.length] : (boosted ? 5.8 : 4.3), crouchFactor: mine ? 1 : 0.5,
+      stays, sits, top: (mine ? change.SPEED[mine.holders.length] : (boosted ? 5.8 : 4.3)) * (view.mishaps.some((m) => m.type === 'fan' && leadsFan(m, myId)) ? FAN_LEAD : 1), crouchFactor: mine ? 1 : 0.5,
       collide: (m) => L.collide(m, 0.3, boxes, door), // in kleinen Schritten, damit ein Schubser niemanden durch die Wand drückt
     });
     if (landed) play('land', null, 0.5);

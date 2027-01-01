@@ -901,9 +901,11 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     const theFan = find('fan');
     if (theFan?.phase === 'on') {
       if (!fan.visible) { fan.visible = true; fan.position.set(theFan.x, 0, theFan.z); }
-      moveModel(fan, theFan.x, theFan.z, dt, theFan.cling ? Math.atan2(host.position.x - theFan.x, host.position.z - theFan.z) : null);
-      if (theFan.cling) { // hängt am Moderator und zerrt an ihm
-        const tug = Math.sin(time * 9) * 0.05;
+      const hands = (theFan.holders ?? []).map((id) => v.players.find((p) => p.id === id)).filter(Boolean), held = hands.length > 0;
+      const toward = held ? { x: hands[0].x, z: hands[0].z } : host.position; // im Griff dreht er sich zu den Händen und zerrt dagegen
+      moveModel(fan, theFan.x, theFan.z, dt, theFan.cling || held ? Math.atan2(toward.x - theFan.x, toward.z - theFan.z) : null);
+      if (theFan.cling || held) { // hängt am Moderator oder an den Händen und zerrt
+        const tug = Math.sin(time * (held ? 13 : 9)) * (held ? 0.1 : 0.05);
         reach(fan, 1, 0.12, 1.36 + tug, 0.52, { shape: 'fist' });
         reach(fan, 0, -0.12, 1.3 - tug, 0.52, { shape: 'fist' });
       } else {
@@ -1218,7 +1220,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       if (canCall(v)) put('adbreak', 'Notfall-Werbepause ausrufen', L.AD.x, 1.05, L.AD.z, { hold: 0.8 }); // nur wenn die Crew überzogen ist
       if (on('blackout')) L.FUSES.forEach((f, i) => put(`fuse${i}`, 'Sicherung umlegen', f.x, 1.4, f.z));
       const runner = on('fan');
-      if (runner) put('fan', runner.cling ? 'Superfan wegziehen' : 'Superfan fangen', fan.position.x, 1.1, fan.position.z, { range: 2.2, wide: true });
+      if (runner) put('fan', !(runner.holders ?? []).length ? 'Superfan fangen' : runner.holders.includes(player?.id) ? 'Superfan führen (E erneuern)' : runner.cling ? 'Superfan wegziehen' : 'Superfan mitfassen', fan.position.x, 1.1, fan.position.z, { range: 2.2, wide: true });
       if (clock(v) >= v.coffeeAt) put('coffee', 'Kaffee trinken (macht schnell)', L.COFFEE.x, 1.1, L.COFFEE.z);
       if (clock(v) >= v.laughAt) put('laugh', me.funny ? 'Lacher! Jetzt!' : 'Lacher einspielen', L.LAUGH.x, 1.05, L.LAUGH.z);
       if (on('parcel')) {

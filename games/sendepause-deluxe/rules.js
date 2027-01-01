@@ -104,7 +104,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       const colors = shuffle(COLORS), i = Math.floor(random() * SYMBOLS.length);
       Object.assign(m, { spot: Math.floor(random() * PARCEL_SPOTS.length), symbol: SYMBOLS[i], colors, answer: colors[i] });
     }
-    if (type === 'fan') Object.assign(m, { x: EXIT.x, z: EXIT.z, node: -1, off: false, cling: false, held: 0, startled: 0 });
+    if (type === 'fan') Object.assign(m, { x: EXIT.x, z: EXIT.z, node: -1, off: false, cling: false, held: 0, startled: 0, holders: [], grip: 0 });
     if (type === 'prop') m.want = pick(PROPS).id;
     if (type === 'blackout') m.fuses = {};
     if (type === 'camera') {
@@ -177,7 +177,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       } else if (!holder && !s.ad && (m.eaten += dt / (EAT_TIME * tune.time)) >= 1) return resolve(m, false); // in der Werbepause frisst sie nicht
       if (holder && distance(m, EXIT) < 1.5) resolve(m, true, holder);
     },
-    fan(m, dt) { fan.tick(ctx, m, dt); },
+    fan(m, dt) { const by = fan.tick(ctx, m, dt); if (by) resolve(m, true, by); }, // an der braunen Tür, geführt von dem, der ihn im Griff hat
     sneeze(m) { if (s.live !== s.facing) resolve(m, true); },
     boss(m) {
       if (m.total - m.left < BOSS_GRACE) return;
@@ -388,7 +388,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
           if ([0, 1].every((k) => s.t - (m.fuses[k] ?? -Infinity) <= window)) resolve(m, true, p);
         }
       }
-      if (name === 'fan') { const m = active('fan'); if (m && distance(p, m) < 2.8) resolve(m, true, p); }
+      if (name === 'fan') { const m = active('fan'); if (m && (fan.leads(m, id) || distance(p, m) < 2.8)) fan.grab(m, p); } // packen oder Griff erneuern, gelöst wird er erst an der Tür
       if (name === 'coffee' && clock(s) >= s.coffeeAt) { p.boost = clock(s) + 14_000; s.coffeeAt = clock(s) + 22_000; }
       if (name === 'laugh' && clock(s) >= s.laughAt) { // value misst der Rechner des Spielers: 1 genau nach der Pointe, -1 mitten im Satz
         const now = clock(s);

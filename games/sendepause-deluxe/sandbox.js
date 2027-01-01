@@ -7,6 +7,7 @@ import { place } from './change.js';
 import { FIELD } from './cameras.js';
 import * as preshow from './preshow.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
+import { GRIP } from './fan.js';
 
 export const MATES = ['Mia', 'Tom', 'Ada', 'Ben', 'Eva', 'Kai', 'Lou'];
 export const ME = 'host';
@@ -73,6 +74,7 @@ export function hold(s, dt) {
   }
   if (s.standin && ['call', 'play'].includes(s.standin.phase) && !(s.standin.gap > 0)) wait(s.standin, dt);
   for (const m of s.mishaps) {
+    if (m.type === 'fan' && m.holders?.length) m.grip = Math.max(m.grip, GRIP); // im Griff reißt er sich im Testraum nicht los
     if (FLOWS.includes(m.type) || m.phase !== 'on') continue;
     wait(m, dt);
     if (m.eaten > 0.5) m.eaten = 0.5;

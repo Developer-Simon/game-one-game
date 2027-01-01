@@ -52,7 +52,7 @@ Kein Build-Schritt.
 | `sandbox.js` | Testraum: Szenen einzeln starten, Zeit anhalten, Kollegen helfen draußen mit |
 | `outside.js` | Außenreporter: Mikro, Kamera 4, Interviews, Bus und Störenfried, reine Regeln |
 | `street.js` | Die Straße vor der Tür in 3D |
-| `fan.js` | Der Superfan: Weg zum Moderator und Belästigung |
+| `fan.js` | Der Superfan: Weg zum Moderator, Belästigung, Packen und Führen zur Tür |
 | `weather.js` | Wetter: Orte, Effekte und wer sie auslöst, reine Regeln |
 | `contest.js` | Quiz: Kandidaten, Fragen, Vorsagen, reine Regeln |
 | `carry.js` | Requisiten holen und zurückgeben |

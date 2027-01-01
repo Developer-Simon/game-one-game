@@ -146,10 +146,17 @@ export const simulate = (n, level, skill, runs = 40, plan = null) => {
       if (!g.s.ad) { since = null; thumbed = false; const late = overdue(g.s); if (late.length && Math.max(...late.map((t) => -t.left)) > 25_000 && unbound(g)[0]) { g.act(unbound(g)[0].id, 'adbreak'); if (g.s.ad) { breaks += 1 / runs; since = g.s.t; } } }
       else if (!thumbed && g.s.t - since >= 10_000) { thumbed = true; g.s.players.forEach((q) => g.act(q.id, 'emote', THUMBS)); }
       if (g.s.mishaps.some((m) => m.type === 'boss' && m.phase === 'on')) continue;
-      for (const q of g.s.players) if (q.z < 2 && q.id !== onChair(g.s) && q.id !== onMark(g.s) && q.id !== presenter(g.s) && !outdoors(g.s).includes(q.id) && !atDesk(g.s, q.id) && !g.s.mishaps.some((m) => m.holder === q.id)) g.move(q.id, { x: 5, z: 2.8, yaw: 0 }); // niemand bleibt im Bild stehen
+      for (const q of g.s.players) if (q.z < 2 && q.id !== onChair(g.s) && q.id !== onMark(g.s) && q.id !== presenter(g.s) && !outdoors(g.s).includes(q.id) && !atDesk(g.s, q.id) && !g.s.mishaps.some((m) => m.holder === q.id || m.holders?.includes(q.id))) g.move(q.id, { x: 5, z: 2.8, yaw: 0 }); // niemand bleibt im Bild stehen
+      // Wer den Superfan im Griff hat, führt ihn zur Tür und erneuert den Griff, wenn er allein ist
+      for (const m of g.s.mishaps) if (m.type === 'fan') for (const id of m.holders ?? []) {
+        const q = g.s.players.find((x) => x.id === id); if (!q) continue;
+        const dx = L.EXIT.x - q.x, dz = L.EXIT.z - q.z, d = Math.hypot(dx, dz) || 1, k = Math.min(d, 0.25) / d;
+        g.move(id, { x: q.x + dx * k, z: q.z + dz * k, yaw: 0 });
+        if (m.holders.length === 1 && m.grip < 1000) g.act(id, 'fan');
+      }
       for (const [key, j] of jobs) if ((j.left -= 100) <= 0) { jobs.delete(key); finish(j, z() < skill); if (g.s.phase !== 'running') break; }
       if (g.s.phase !== 'running') break;
-      const open = g.s.mishaps.filter((m) => m.phase === 'on' && DURATION[m.type]).map((m) => ({ key: m.id, m, need: m.type === 'blackout' && n > 1 ? 2 : 1 }));
+      const open = g.s.mishaps.filter((m) => m.phase === 'on' && DURATION[m.type] && !m.holders?.length).map((m) => ({ key: m.id, m, need: m.type === 'blackout' && n > 1 ? 2 : 1 }));
       if (g.s.stage?.phase === 'offer') open.push({ key: 'sell' + g.s.stage.n, need: n > 1 ? 2 : 1 });
       const gs = g.s.stage; if (gs?.kind === 'guest' && (gs.phase === 'call' || (gs.phase === 'show' && (gs.step === 'ask' || (gs.tower ?? gs.air)?.length < 4)))) { const act = gs.phase === 'call' ? 'call' : gs.act; open.push({ key: act + (gs.n ?? (gs.tower ?? gs.air)?.length ?? 0), act, need: act === 'call' ? 1 : 2 }); }
       if (gs?.phase === 'call' && gs.spot) open.push({ key: 'mark' });
@@ -176,7 +183,7 @@ export const simulate = (n, level, skill, runs = 40, plan = null) => {
       if (Math.abs(g.s.level) > 0.3) open.push({ key: 'level' });
       if (g.s.mood < 0.4) open.push({ key: 'mood' });
       if (g.s.cams.some((c, i) => (c.dirty || c.broken) && !g.s.mishaps.some((m) => m.cam === i))) open.push({ key: 'dirty' });
-      let busy = [...jobs.values()].reduce((sum, j) => sum + (j.need ?? 1), 0) + (onChair(g.s) || onMark(g.s) || presenter(g.s) ? 1 : 0) + g.s.players.filter((q) => atDesk(g.s, q.id)).length + outdoors(g.s).length;
+      let busy = [...jobs.values()].reduce((sum, j) => sum + (j.need ?? 1), 0) + (onChair(g.s) || onMark(g.s) || presenter(g.s) ? 1 : 0) + g.s.players.filter((q) => atDesk(g.s, q.id)).length + outdoors(g.s).length + g.s.mishaps.reduce((n, m) => n + (m.holders?.length ?? 0), 0);
       for (const j of open) {
         if (jobs.has(j.key) || busy + (j.need ?? 1) > n) continue;
         busy += j.need ?? 1;
