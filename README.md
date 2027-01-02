@@ -1,14 +1,16 @@
-# Spielekiste
+# Game One Game
 
-**[Kiste öffnen](https://developer-simon.github.io/game-one-game/)**
+**[Spielen](https://developer-simon.github.io/game-one-game/)**
 
-Kleine Koop-Spiele für den Browser. Ohne Installation und ohne Build-Schritt.
+Ein Spiel in mehreren Spielen: Koop für den Browser mit einer gemeinsamen Figur. Ohne Installation und ohne Build-Schritt.
 
-| Spiel | Ordner | |
+![Startseite von Game One Game mit der eigenen Figur und den Spielen](images/game-one-game.jpg)
+
+| Spiel | Bild | |
 |---|---|---|
-| Sendepause Deluxe | [`games/sendepause-deluxe`](games/sendepause-deluxe) | Neue Grafik mit Texturen, Händen und Mimik |
-| Sendepause | [`games/sendepause`](games/sendepause) | Die erste 3D-Version, bleibt wie sie ist |
-| Nachtclub | [`games/nightclub`](games/nightclub) | Leerer Club als Probe für den gemeinsamen Kern |
+| [Sendepause Deluxe](games/sendepause-deluxe) | <img src="images/sendepause-deluxe.jpg" alt="Sendepause Deluxe" width="320"> | Live-Sendung retten, mit Texturen, Händen und Mimik |
+| [Nachtclub](games/nightclub) | <img src="images/nightclub.jpg" alt="Nachtclub" width="320"> | Leerer Club als Probe für den gemeinsamen Kern |
+| [Sendepause](games/sendepause) | <img src="images/sendepause.jpg" alt="Sendepause" width="320"> | Die erste 3D-Version ohne eigene Figur, bleibt wie sie ist |
 
 - Figur bauen: [`character/`](character), der Editor für die Figur, die alle Spiele nutzen
 - Starten: `npm start`, dann http://localhost:8080 öffnen

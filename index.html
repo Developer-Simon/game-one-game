@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spielekiste</title>
-<meta name="description" content="Kleine Koop-Spiele für den Browser.">
+<title>Game One Game</title>
+<meta name="description" content="Mehrere Koop-Spiele für den Browser mit einer gemeinsamen Figur.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
 <script>
 // Alte Raumlinks (/#raumcode) gehören zur ersten Version
@@ -15,7 +15,7 @@ if (/^#[a-z2-9]{8}$/.test(location.hash)) location.replace('games/sendepause/' +
 * { box-sizing: border-box; margin: 0; }
 body { min-height: 100vh; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 4vw, 3rem) 3rem; background: #f4b942 radial-gradient(circle at 50% -10%, #ffdf8a, transparent 60%); }
 header, .kiste, footer { max-width: 68rem; margin-inline: auto; }
-h1 { font-size: clamp(2.8rem, 9vw, 5.5rem); font-weight: 900; line-height: .95; letter-spacing: -.045em; }
+h1 { font-size: clamp(2.5rem, 8vw, 4.8rem); font-weight: 900; line-height: .95; letter-spacing: -.045em; }
 header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1.25rem 2rem; margin-bottom: 2.2rem; }
 header p { margin-top: .9rem; font-size: 1.2rem; max-width: 34rem; }
 /* The own figure: a card of the same paper as the games, lying next to the title */
@@ -43,6 +43,12 @@ a.los:hover { background: #a81733; }
 a:focus-visible { outline: 4px solid #1452c8; outline-offset: 3px; }
 footer { margin-top: 2.6rem; font-size: .95rem; }
 footer a { color: inherit; }
+/* The first Sendepause has no figure of its own, so it sits apart and smaller */
+.klassiker { max-width: 68rem; margin: 2.2rem auto 0; }
+.klassiker > h2 { font-size: 1.25rem; margin-bottom: .8rem; }
+.klassiker article { flex-direction: row; }
+.klassiker article img { width: 14rem; object-fit: cover; }
+@media (max-width: 40rem) { .klassiker article { flex-direction: column; } .klassiker article img { width: 100%; } }
 /* Level on the Deluxe card and the backup card under the games */
 .stand { font-size: .95rem; font-weight: 700; color: var(--tinte); }
 .stand .bar { display: block; height: .45rem; margin: .3rem 0 .2rem; border-radius: .3rem; background: #ddd3ba; overflow: hidden; }
@@ -153,7 +159,7 @@ $('datei').addEventListener('change', async () => {
   meldung('');
   if (file.size > MAX_FILE) { meldung('Die Datei ist zu groß.'); return; }
   const result = unpack(await file.text());
-  const errors = { size: 'Die Datei ist zu groß.', json: 'Die Datei ist beschädigt.', type: 'Das ist kein Spielstand der Spielekiste.' };
+  const errors = { size: 'Die Datei ist zu groß.', json: 'Die Datei ist beschädigt.', type: 'Das ist kein Spielstand von Game One Game.' };
   if (result.error) { meldung(errors[result.error]); return; }
   const text = result.data[KEY];
   if (text !== undefined && parse(text).error) { meldung('Die Datei wurde verändert oder ist beschädigt.'); return; }
@@ -178,8 +184,8 @@ zeigeGesichert();
 <body>
 <header>
   <div>
-    <h1>Spielekiste</h1>
-    <p>Kleine Koop-Spiele für den Browser. Such dir eins aus, erstelle einen Raum und schick den Link herum.</p>
+    <h1>Game One Game</h1>
+    <p>Ein Spiel in mehreren Spielen. Bau dir deine Figur, such dir eins aus und schick den Raumlink herum.</p>
   </div>
   <aside class="figur">
     <div class="bild"><canvas aria-hidden="true"></canvas></div>
@@ -202,15 +208,27 @@ zeigeGesichert();
     </div>
   </article>
   <article>
+    <img src="images/nightclub.jpg" alt="Nachtclub mit Bar, Tanzfläche und bunten Lichtern" width="1280" height="720">
+    <div>
+      <h2>Nachtclub</h2>
+      <p>Noch ohne Aufgaben: ein Raum mit Bar und Tanzfläche zum Rumlaufen, Winken und Abklatschen.</p>
+      <p class="fakten">Zum Ausprobieren, mit deiner Figur</p>
+      <a class="los" href="games/nightclub/">Rein in den Club</a>
+    </div>
+  </article>
+</main>
+<section class="klassiker" aria-labelledby="klassikerTitel">
+  <h2 id="klassikerTitel">Klassiker</h2>
+  <article>
     <img src="images/sendepause.jpg" alt="Dasselbe Fernsehstudio in schlichter Grafik" width="1280" height="720">
     <div>
       <h2>Sendepause</h2>
-      <p>Die erste 3D-Version mit denselben Regeln und Pannen in schlichter Optik. Läuft auch auf schwächeren Rechnern.</p>
+      <p>Die erste 3D-Version in schlichter Optik, ohne eigene Figur. Läuft auch auf schwächeren Rechnern.</p>
       <p class="fakten">2 bis 8 Leute, 3½ Minuten</p>
       <a class="los" href="games/sendepause/">Original spielen</a>
     </div>
   </article>
-</main>
+</section>
 <section class="sicherung" aria-labelledby="sicherungTitel">
   <div>
     <h2 id="sicherungTitel">Spielstand</h2>
