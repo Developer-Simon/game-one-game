@@ -39,7 +39,7 @@ const everyone = (s) => s.players.length > 0 && s.players.every((p) => s.ad.read
 const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
 // Will gerade jemand diese Geste sehen? Das Quiz ein Zeichen, der Tisch eine Geste, der Zaubertrick eine Ablenkung vom Gast
 const wanted = (s, p) => (s.standin?.phase === 'play' && s.standin.who === p.id && s.standin.emote === THUMBS)
-  || (s.stage?.kind === 'contest' && s.stage.sign === THUMBS && s.stage.who.includes(p.id)) || (s.stage?.act === 'magic' && s.stage.who === p.id);
+  || (s.stage?.kind === 'contest' && s.stage.sign === THUMBS && !s.stage.who.includes(p.id)) || (s.stage?.act === 'magic' && s.stage.who === p.id);
 
 // Daumen hoch schaltet die eigene Bereitschaft um. Alle bereit startet den Countdown, wer zurücknimmt, bricht ihn ab.
 // true: Die Geste ist damit erledigt. Alle anderen Zeichen laufen normal weiter, die Crew arbeitet ja

@@ -148,8 +148,8 @@ export function createSets(scene, { board, font, sign, wall }) {
       const n = st ? st.points[k] : '–';
       score.update(n, n);
       buttons.forEach((b, i) => {
-        const open = st?.phase === 'ask' && !st.out[k], hint = open && st.lit[k] === i, right = st?.phase === 'pause' && st.right === i;
-        b.material.color.set(right ? '#3ecf5a' : hint ? '#ffd23f' : '#c9cde0').multiplyScalar(hint || right ? 1.15 : open ? 0.7 : 0.25);
+        const open = st?.phase === 'ask' && !st.out[k], right = st?.phase === 'pause' && st.right === i;
+        b.material.color.set(right ? '#3ecf5a' : '#c9cde0').multiplyScalar(right ? 1.15 : open ? 0.7 : 0.25);
       });
     });
   }

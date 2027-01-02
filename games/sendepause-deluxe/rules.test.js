@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { LEVER, roars } from './layout.js';
 import { createGame } from './rules.js';
 import { worth } from './rating.js';
-import { crew, look, priceOf, propOf, rng } from './testcrew.js';
+import { crew, priceOf, propOf, rng } from './testcrew.js';
 import { COLORS, LEVELS, MISHAPS, PROPS, rescueMishap, tuning } from './mishaps.js';
 import { aged, allowed, cleanPlan, drawRundown, minutes, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { CLIPS } from './clip.js';
@@ -16,7 +16,7 @@ import { heldBy, place } from './change.js';
 import { curtainBox, exposed } from './curtain.js';
 import { clinging, near, tick as grope } from './fan.js';
 import { HOLD, LASTS, PLACES, running } from './weather.js';
-import { atDesk, CALL as DESK_CALL, FAR, LADY, QUESTIONS as RIDDLES } from './contest.js';
+import { atDesk, CALL as DESK_CALL, card as contestCard, LADY, QUESTIONS as RIDDLES } from './contest.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { needs, SMOKE, TASTE } from './cooking.js';
 import { unlocked, UNLOCKS } from './progress.js';
@@ -548,24 +548,32 @@ test('Quiz: Kandidaten je nach Crew, Fragenzahl, Pult hält fest', () => {
   g.tick(50); assert.equal(st.phase, 'ask');
 });
 
-test('Quiz: Vorsagen beleuchtet eine Antwort, aber nur wer hinschaut sieht sie', () => {
-  const [g, st, seat] = contest(), helper = free(g), [a, b] = st.who.map((id) => g.s.players.find((p) => p.id === id));
-  seat(); g.tick(50);
-  g.move(helper.id, { x: 5, z: 2.8, yaw: 0 }); assert.ok(L.distance(helper, a) < FAR && !inShot(g.s, helper));
-  g.move(a.id, { ...a, yaw: look(a, helper) }); g.move(b.id, { ...b, yaw: look(b, helper) + 1 });
-  g.act(helper.id, 'emote', st.sign); g.tick(50);
-  assert.deepEqual(st.lit, [st.right, null]);
-  g.move(b.id, { ...b, yaw: look(b, helper) }); g.tick(50); assert.equal(st.lit[1], st.right, 'gilt 2,5 s');
-  g.act(helper.id, 'emote', (st.sign + 1) % 6); g.tick(50); assert.ok(st.lit[0] !== st.right && st.lit[1] !== st.right, 'falsches Zeichen, falsche Antwort');
-  g.act(a.id, 'emote', st.sign); g.act(b.id, 'answer'); g.act(b.id, 'answer7'); assert.ok(st.phase === 'ask' && !st.out[1]);
+test('Quiz: Neben jeder Antwort steht ein Emote, das richtige Zeichen gehört zur richtigen Antwort', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const g = crew(5, seed, 'normal', false, ['quiz', 'finale']); g.tick(50); const st = g.s.stage;
+    st.who.forEach((id, k) => { g.move(id, { ...L.DESKS[k], yaw: Math.PI }); g.act(id, 'desk'); }); g.tick(50);
+    assert.ok(new Set(st.signs).size === 3 && st.signs[st.right] === st.sign && st.signs.every((i) => EMOTES[i]));
+  }
 });
-
+test('Quiz: Nur die Kandidaten sehen die Zuordnung, nur die Regie das Zeichen', () => {
+  const [g, st, seat] = contest(), helper = free(g); seat(); g.tick(50);
+  const of = (id, here) => contestCard(g.s, id, here).text, marks = st.signs.map((i, k) => `${'ABC'[k]}: ${RIDDLES[st.q].answers[k]} ${EMOTES[i].icon} ${EMOTES[i].name}`);
+  for (const id of st.who) for (const m of marks) assert.ok(of(id, 'studio').includes(m), m);
+  assert.ok(of(helper.id, 'control').includes(EMOTES[st.sign].name));
+  for (const i of st.signs) { assert.ok(!of(helper.id, 'studio').includes(EMOTES[i].name)); if (i !== st.sign) assert.ok(!of(helper.id, 'control').includes(EMOTES[i].name)); }
+});
+test('Quiz: Die Punkte fürs Vorsagen bekommt, wer zuletzt das richtige Zeichen gezeigt hat', () => {
+  const [g, st, seat] = contest(), [a, b] = g.s.players.filter((p) => !st.who.includes(p.id)); seat(); g.tick(50);
+  for (const p of [a, b]) g.move(p.id, { x: 5, z: 2.8, yaw: 0 });
+  g.act(st.who[0], 'emote', st.sign); assert.equal(st.by, null, 'Kandidaten sagen nicht vor');
+  g.act(a.id, 'emote', st.sign); g.act(b.id, 'emote', st.sign); g.act(a.id, 'emote', st.signs[(st.right + 1) % 3]); assert.equal(st.by, b.id);
+});
 test('Quiz: im laufenden Bild fliegt der Vorsager auf, geduckt nicht', () => {
   const [g, st, seat] = contest(), helper = free(g); seat(); g.tick(50); g.act(helper.id, 'cut0');
   const before = st.sign, r = g.s.rating, spot = { x: 4, z: -3, yaw: 0 };
   g.move(helper.id, spot); assert.ok(inShot(g.s, helper));
-  g.act(helper.id, 'emote', st.sign); assert.ok(g.s.rating === r - 4 && st.sign !== before && !st.shows.length);
-  g.move(helper.id, { ...spot, low: true }); g.act(helper.id, 'emote', st.sign); assert.ok(g.s.rating === r - 4 && st.shows.length === 1);
+  g.act(helper.id, 'emote', st.sign); assert.ok(g.s.rating === r - 4 && st.sign !== before && st.by === null && st.signs[st.right] === st.sign);
+  g.move(helper.id, { ...spot, low: true }); g.act(helper.id, 'emote', st.sign); assert.ok(g.s.rating === r - 4 && st.by === helper.id);
 });
 
 test('Quiz: richtig, falsch, niemand, Quizmeister und Gleichstand', () => {

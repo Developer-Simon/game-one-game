@@ -15,7 +15,7 @@ export const EXPLAIN = {
   cooking: 'Wir kochen. Die Regie kennt das Rezept, das Studio bringt die Zutaten, der Koch fragt nach.',
   shopping: 'Wir verkaufen etwas. Die Regie weiß was, der Preis steht am Produkt.',
   weather: 'Das Wetter macht ihr selbst. Die Regie weiß, was an dem Ort los ist.',
-  quiz: 'Quiz. Zwei stehen am Pult, der Rest sagt heimlich vor. Das richtige Zeichen kennt nur die Regie.',
+  quiz: 'Quiz. Zwei stehen am Pult und sehen neben jeder Antwort ein Zeichen. Welches stimmt, weiß nur die Regie. Der Rest zeigt es ihnen.',
   outside: 'Wir gehen auf die Straße. Mikro und Kamera raus, und die Regie sagt, wen ihr fragt.',
   'act:quiz': 'Kreuzverhör. Der Gast wird gefragt, die Regie kennt die Antwort, das Studio hält das Schild.',
   'act:magic': 'Zaubertrick. Der Gast lenkt ab, ihr schmuggelt geduckt.',
@@ -107,6 +107,14 @@ function say(ctx, probe, pool, i, ms) {
   ctx.speak(pool, i);
   probe.quiet = ctx.s.t + ms;
 }
+// Quiz: Nach jeder Frage, die niemand aus der Crew wusste, wird er deutlicher
+function coach(ctx, probe) {
+  const st = ctx.s.stage;
+  if (st?.kind !== 'contest' || st.phase !== 'pause' || probe.solved || probe.told === st.n) return;
+  probe.told = st.n;
+  say(ctx, probe, 'hostProbeHint', probe.missed ? 20 : 19, HINT);
+  probe.missed = true;
+}
 // Die Crew macht etwas falsch: Er kommentiert es, wenn er nicht gerade redet
 export function mistake(ctx) {
   const { s } = ctx, probe = s.pre.probe;
@@ -153,6 +161,7 @@ export function tick(ctx, dt) {
     }
   }
   probe.solved ||= solved(s, probe); // auch was die Crew schon während der Erklärung schafft, zählt
+  coach(ctx, probe);
   if (probe.step === 'try' && probe.solved) leave(ctx, true);
   else if (probe.step === 'try') nudge(ctx, probe, dt);
   return true;
