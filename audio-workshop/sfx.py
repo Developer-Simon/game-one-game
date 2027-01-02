@@ -57,9 +57,9 @@ SOFT = ("hiss", "roll", "wind", "rain", "servo", "flakes", "thunder", "stir", "s
 HIGHPASS = {"flicker": 700, "spray": 250}  # Brummen darunter wegschneiden
 FOLDER = ROOT + "/audio-workshop/output"
 torch.set_num_threads(6)
-config = json.load(open(ROOT + "/models/model_config.json"))
+config = json.load(open(ROOT + "/models/stable-audio-open-small/model_config.json"))
 model = create_model_from_config(config)
-model.load_state_dict(load_file(ROOT + "/models/model.safetensors"))
+model.load_state_dict(load_file(ROOT + "/models/stable-audio-open-small/model.safetensors"))
 model.eval().float()
 decoder = model.pretransform
 print("Genauigkeit vorher halbiert:", getattr(decoder, "model_half", None), flush=True)

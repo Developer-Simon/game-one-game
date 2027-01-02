@@ -35,6 +35,7 @@ import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
 import * as rehearsal from './rehearsal.js';
 import * as adbreak from './adbreak.js';
+import { preview } from './preview.js';
 import { render } from './paper.js';
 import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
 import { lateText, overdue, tasks } from './overtime.js';
@@ -54,7 +55,7 @@ const said = (icon) => floatIcon($('said'), icon);
 const POSTS = {
   control: ['Regie', 'Im Regieraum (links hinten): Schalte immer auf die Kamera, in die der Moderator schaut.'],
   booth: ['Ton', 'In der Tonkabine (links vorn): Halte den Pegel im grünen Bereich und piepe Flüche weg.'],
-  crowd: ['Publikum', 'Im Studio: Zieh am roten Hebel, bevor das Publikum einschläft.'],
+  crowd: ['Studio', 'Im Studio: Zieh am roten Hebel, bevor das Publikum einschläft, und halte die Studiotür zu.'],
 };
 const STEP = 1000 / 12; // so oft gehen Positionen und Spielstand übers Netz
 const ROOM_PREFIX = 'sendepause-';
@@ -482,6 +483,13 @@ function renderHud() {
   for (const li of $('trouble').children) li.classList.toggle('bad', v.trouble[li.dataset.key]);
   const part = segmentAt(v.rundown, v.t), now = part.n;
   $('segment').textContent = v.pre?.probe ? `Probe: ${rehearsal.titleOf(v.pre.probe)}` : v.pre ? 'Vorlauf' : adbreak.onBreak(v) ? 'Werbepause' : part.name;
+  const next = preview(v);
+  $('next').hidden = !next;
+  $('next').classList.toggle('soon', !!next?.soon);
+  if (next && $('nextName').textContent !== next.text) {
+    $('nextName').textContent = next.text;
+    $('next').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' }); // nur Überblenden, das geht auch bei reduzierter Bewegung
+  }
   const clock = Object.fromEntries(tasks(v).map((t) => [t.key, t.left])), late = overdue(v).length > 0; // jede Uhr, die gerade läuft
   const rundown = shown(v);
   [...$('rundown').children].forEach((li, i) => {
@@ -543,6 +551,8 @@ function renderHud() {
       black: control ? 'Schwarzbild! Mittlerer Knopf an der Wand!' : 'Schwarzbild! Die Regie muss zurückschalten!',
     }[st.phase] });
   }
+  const door = doors.card(v, myId);
+  if (door) cards.push(door);
   cards.unshift(...adbreak.cards(v, myId, here)); // die Werbepause steht oben
   if (v.pre && !v.pre.probe) { // vor der Sendung zählt nur die Absprache
     const jobs = v.players.find((p) => p.id === myId)?.posts ?? [];
@@ -621,16 +631,18 @@ function findTarget() {
   return pickMate(view.players, { ...look, me: { id: myId, x: me.x, z: me.z, item: view.players.find((p) => p.id === myId)?.item }, time: view.t });
 }
 
-const PRESS_SOUNDS = { cut: 'click', quieter: 'click', louder: 'click', lever: 'lever', beep: 'beep', cable: 'snip', clap: 'clap', goat: 'goat', extinguisher: 'pickup', fire: 'spray', cam: 'rattle', fuse: 'lever', prop: 'pickup', host: 'pickup', fan: 'squeal', coffee: 'coffee', laugh: 'click', grip: 'lock', stick: 'click', drop: 'lock', table: 'lock', mic: 'pickup', shoulder: 'lock', ask: 'click', turn: 'rustle', shoo: 'click', price: 'click', film: 'lever', sit: 'seat', sign: 'pickup', chair: 'seat', read: 'click', hide: 'pickup', pull: 'pickup', stack: 'pickup', toss: 'toss', grab: 'lock', letgo: 'lock', sun: 'click', wind: 'lever', thunder: 'click', tool: 'pickup', pour: 'pickup', desk: 'seat', answer: 'buzzer', mark: 'seat', feed: 'pickup', throw: 'plop', stir: 'stir', cool: 'click', curtain: 'pickup' };
+const PRESS_SOUNDS = { cut: 'click', quieter: 'click', louder: 'click', lever: 'lever', beep: 'beep', cable: 'snip', clap: 'clap', goat: 'goat', extinguisher: 'pickup', fire: 'spray', cam: 'rattle', fuse: 'lever', prop: 'pickup', host: 'pickup', fan: 'squeal', coffee: 'coffee', laugh: 'click', grip: 'lock', stick: 'click', drop: 'lock', table: 'lock', mic: 'pickup', shoulder: 'lock', ask: 'click', turn: 'rustle', shoo: 'click', price: 'click', film: 'lever', sit: 'seat', sign: 'pickup', chair: 'seat', read: 'click', hide: 'pickup', pull: 'pickup', stack: 'pickup', toss: 'toss', grab: 'lock', letgo: 'lock', sun: 'click', wind: 'lever', thunder: 'click', tool: 'pickup', pour: 'pickup', desk: 'seat', answer: 'buzzer', mark: 'seat', feed: 'pickup', throw: 'plop', stir: 'stir', cool: 'click', curtain: 'pickup', stow: 'pickup' };
 const sound = (id) => play(id === 'prop0' ? 'quack' : PRESS_SOUNDS[id.replace(/\d/, '')]);
 const use = createUse({
   onStart(t) {
     $('prompt').classList.add('down');
+    if (t.id === 'full') return play('deny'); // Hände voll: nur die Absage, nichts wird geschickt
     if (t.mate) return;
     sound(t.tap ?? t.id); // mit tap klingt der Knopf wie die Tat, die er bei kurzem Drücken auslöst
     me.holding = !!t.hold;
   },
   onDone(t) {
+    if (t.id === 'full') return;
     if (t.mate) return sendAct(t.act, t.mate);
     if (t.hold) return sendAct(t.id);
     world.press(t.id);
@@ -701,7 +713,7 @@ function ambience(now) {
   if (inner !== rolled.inner) { if (rolled.inner !== undefined) play('doorbrown', { ...L.DOORS.dressing, room: 'flur' }, 0.8); rolled.inner = inner; }
   if (here === 'flur') every('hallway', 4200, now, () => { play('hallway', null, 0.7); }); // überlappt, damit keine Lücke entsteht
   // Straße: hört, wer draußen ist, und alle anderen über die Sendung oder die offene Tür
-  if (outside.doorOpen(view) || door || ['flur', 'street'].includes(here)) {
+  if (outside.doorOpen(view) || ['flur', 'street'].includes(here)) {
     every('street', 1900, now, () => play('street', here === 'street' ? null : { ...L.WAY_OUT, room: 'street' }, 0.8));
     if (view.stage?.bus && view.t < view.stage.bus.until) once('bus', { id: view.stage.bus.from }, () => play('bus', here === 'street' || here === 'booth' ? null : { ...L.WAY_OUT, room: 'street' }));
   }

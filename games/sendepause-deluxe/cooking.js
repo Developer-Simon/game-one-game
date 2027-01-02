@@ -31,7 +31,6 @@ export function start(ctx) {
 // Der Koch aus der Kantine kommt durch die Tür
 function hire(ctx) {
   const { s } = ctx, st = s.stage;
-  s.players.forEach((p) => { if (isProp(p.item)) p.item = null; });
   Object.assign(st, { chef: { from: s.t, until: FAR_OFF }, phase: 'wait', left: ARRIVE, total: ARRIVE, hostStays: true });
   ctx.speak('hostChef', Math.floor(ctx.random() * 2));
 }
@@ -111,12 +110,7 @@ function finish({ s }) {
 export function act(ctx, p, name, i) {
   const { s } = ctx, st = s.stage, cook = actor.onMark(s) === p.id, near = distance(p, COOK) <= FEED;
   if (actor.act(ctx, p, name, () => step(ctx))) return true;
-  if (!working(st)) return ['prop', 'feed', 'throw', 'stir', 'cool'].includes(name);
-  if (name === 'prop') {
-    const id = PROPS[i]?.id;
-    if (id && !cook && p.item !== 'extinguisher' && !s.players.some((q) => q.item === id)) p.item = id;
-    return true;
-  }
+  if (!working(st)) return ['feed', 'throw', 'stir', 'cool'].includes(name);
   if (name === 'feed') { // dem Koch in die Hand, der fremde wirft es gleich hinein
     const q = s.players.find((x) => x.id === st.who);
     if (cook || !near || !isProp(p.item)) return true;
@@ -133,7 +127,7 @@ export function act(ctx, p, name, i) {
   }
   return false;
 }
-export function end({ s }) { s.players.forEach((p) => { if (isProp(p.item)) p.item = null; }); }
+export function end() {}
 
 // ---------- Texte für die Anzeige ----------
 export function card(v, id, here) {

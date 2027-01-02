@@ -149,7 +149,7 @@ export function act(ctx, p, name, i) {
   if (name === 'desk') {
     if (st.phase === 'call' && k >= 0 && !st.ready[k] && distance(p, DESKS[k]) < 2.2) {
       st.ready = st.ready.map((r, j) => r || j === k);
-      Object.assign(p, DESKS[k], { y: 0, low: false });
+      Object.assign(p, DESKS[k], { y: 0, low: false, item: null });
     }
     return true;
   }

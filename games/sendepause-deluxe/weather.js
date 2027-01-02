@@ -12,7 +12,6 @@ const PAIRS = [['rain', 'thunder'], ['snow', 'wind'], ['sun', 'rain'], ['rain', 
 export const LASTS = 5000, HOLD = 1500, POUR = 3.4;
 const PAUSE = 2500, SINGLES = Object.keys(EFFECTS).map((e) => [e]);
 export const isTool = (item) => TOOLS.some((x) => x.id === item);
-const clear = (s) => s.players.forEach((p) => { if (isTool(p.item)) p.item = null; });
 
 function ask(ctx) {
   const st = ctx.s.stage, at = st.order[st.n];
@@ -59,11 +58,6 @@ export function rescue(ctx) {
 export function act(ctx, p, name, i) {
   const { s } = ctx, st = s.stage;
   if (actor.act(ctx, p, name, () => ask(ctx))) return true;
-  if (name === 'tool') {
-    const tool = TOOLS[i];
-    if (tool && p.item !== 'extinguisher' && !s.players.some((q) => q.item === tool.id)) p.item = tool.id;
-    return true;
-  }
   if (!['sun', 'wind', 'thunder', 'pour'].includes(name)) return false;
   const effect = name === 'pour' ? TOOLS.find((x) => x.id === p.item)?.effect : name;
   if (st.phase !== 'ask' || !effect || (name === 'pour' && distance(p, actor.front(s)) > POUR)) return true;
@@ -74,7 +68,7 @@ export function act(ctx, p, name, i) {
   if (!st.needs.includes(effect) && fresh) { ctx.slip(); ctx.score(-3); ctx.say(`macht ${EFFECTS[effect]}. In ${PLACES[st.place]} sehen sie aus dem Fenster und wundern sich.`, false, 'silly', p.name); }
   return true;
 }
-export function end(ctx) { clear(ctx.s); }
+export function end() {}
 
 // Offen, solange der Wetterfrosch ruft oder das Wetter noch nicht stimmt
 export function task({ stage: st }) {

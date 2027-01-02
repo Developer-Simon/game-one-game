@@ -11,7 +11,6 @@ const OFFERS = {
 const PRICES = ['4,99 €', '9,49 €', '19,95 €', '49,99 €', '99 €', '499 €', '1.299 €'];
 const PAUSE = 2000;
 const isProp = (item) => PROPS.some((x) => x.id === item);
-const clear = (s) => s.players.forEach((p) => { if (isProp(p.item)) p.item = null; });
 
 function offer({ s, pick, shuffle }) {
   const st = s.stage, want = st.order[st.n], prices = shuffle(PRICES);
@@ -20,7 +19,6 @@ function offer({ s, pick, shuffle }) {
   Object.assign(st, { n: st.n + 1, phase: 'offer', left: st.total, want, text: pick(OFFERS[want]), tags, options: shuffle([tags[want], ...others]), delivered: false, carrier: null, lockedUntil: 0 });
 }
 function close({ s }) {
-  clear(s);
   Object.assign(s.stage, s.stage.n < s.stage.count ? { phase: 'pause', left: PAUSE } : { phase: 'done', left: 0 });
 }
 
@@ -57,11 +55,6 @@ export function act(ctx, p, name, i) {
   const { s, score, say } = ctx, st = s.stage;
   if (actor.act(ctx, p, name, () => offer(ctx))) return true;
   if (st.phase !== 'offer') return false;
-  if (name === 'prop') {
-    const id = PROPS[i]?.id;
-    if (id && !st.delivered && p.item !== 'extinguisher' && !s.players.some((q) => q.item === id)) { p.item = id; st.carrier = p.id; }
-    return true;
-  }
   if (name === 'host') {
     if (!isProp(p.item) || st.delivered) return true;
     if (p.item === st.want) { st.delivered = true; st.carrier = p.id; } else { ctx.slip(); score(-3); say('bringt das falsche Produkt. Er verkauft es fast trotzdem.', false, 'silly', p.name); }
@@ -80,7 +73,7 @@ export function act(ctx, p, name, i) {
   }
   return false;
 }
-export function end(ctx) { clear(ctx.s); }
+export function end() {}
 
 // ---------- Texte für die Anzeige ----------
 export function card(v, id, here) {

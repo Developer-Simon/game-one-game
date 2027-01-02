@@ -160,6 +160,6 @@ export function rescueMishap(ctx, m) {
   ctx.fail(def.review);
   ctx.say(def.bad, false, m.type, null, m.want);
   if (m.type === 'camera') s.cams[m.cam].broken = false;
-  if (m.type === 'prop') { s.players.forEach((p) => { if (p.item !== 'extinguisher') p.item = null; }); hold(s, m.want); }
+  if (m.type === 'prop') { s.players.forEach((p) => { if (p.item === m.want) p.item = null; }); hold(s, m.want); }
   return { who: h.who, x: at.x, z: at.z, text: h.text };
 }

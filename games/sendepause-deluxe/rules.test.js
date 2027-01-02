@@ -24,7 +24,7 @@ import { CALL as MARK_CALL, front, onMark } from './actor.js';
 import { card as standCard, hurt, presenter, WHY } from './standin.js';
 import { openDoors } from './doors.js';
 import { callOf } from './juggle.js';
-import { ANSWERS, answerOf, card as outCard, doorOpen, PEOPLE, QUESTIONS as STREET_QUESTIONS, wanted } from './outside.js';
+import { ANSWERS, answerOf, board as streetBoard, card as outCard, doorOpen, PEOPLE, QUESTIONS as STREET_QUESTIONS, wanted } from './outside.js';
 import * as sandbox from './sandbox.js';
 import { overdue } from './overtime.js';
 import { createRig } from './rig.js';
@@ -424,8 +424,8 @@ test('Teleshopping: richtiges Produkt, richtiger Preis', () => {
   assert.equal(g.s.stage.count, 3); assert.equal(g.s.stage.total, 22_100);
   assert.equal(new Set(g.s.stage.options).size, 3);
   g.act('p1', priceOf(g)); assert.equal(g.s.stage.phase, 'offer', 'erst das Produkt');
-  g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.stage.carrier, 'p0');
-  g.act('p0', 'host'); assert.ok(g.s.stage.delivered && !g.s.players[0].item);
+  g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.stage.carrier, null, 'erst beim Übergeben');
+  g.act('p0', 'host'); assert.ok(g.s.stage.delivered && g.s.stage.carrier === 'p0' && !g.s.players[0].item);
   const before = g.s.rating; g.act('p1', priceOf(g));
   assert.ok(Math.abs(g.s.rating - before - 7) < 1e-9 && g.s.news[0].good && g.s.stage.phase === 'pause');
   const first = g.s.stage.want;
@@ -744,7 +744,7 @@ test('Kreuzverhör: Schild holen, hochhalten, vorlesen', () => {
   g.act(a, 'sign' + right); assert.equal(holder.item, 'sign:' + st.right);
   g.act(b, 'sign' + right); assert.equal(g.s.players.find((p) => p.id === b).item, null, 'jedes Schild gibt es einmal');
   g.move(a, { x: -2.4, z: 6, yaw: 0 }); g.act(who, 'read', a); assert.equal(st.step, 'ask', 'zu weit weg');
-  g.act(a, 'sign' + wrong); g.move(a, { x: 1, z: 1, yaw: 0 }); let r = g.s.rating;
+  g.act(a, 'stow'); g.act(a, 'sign' + wrong); g.move(a, { x: 1, z: 1, yaw: 0 }); let r = g.s.rating;
   g.act(who, 'read', a); assert.ok(g.s.rating === r - 3 && st.step === 'ask' && holder.item === null);
   g.act(a, 'sign' + right); r = g.s.rating; g.act(b, 'read', a); assert.equal(st.step, 'ask', 'nur der Gast liest');
   g.act(who, 'read', a); assert.ok(g.s.rating === r + 7 && st.step === 'pause' && holder.item === null);
@@ -808,7 +808,7 @@ test('Im Bild: Sprung fällt sofort auf, Nichtstun kostet, Weggehen beendet es',
 
 test('Im Bild: Arbeit wird nicht bestraft', () => {
   const calm = (change, rundown) => { const g = onAir(3, rundown); change(g); g.move('p0', IN); for (let i = 0; i < 120; i++) { change(g); g.tick(50); g.s.rating = 50; } assert.ok(!g.s.spot, change.toString()); };
-  calm((g) => { g.s.players[0].item = 'extinguisher'; });
+  calm((g) => { if (!g.s.mishaps.length) g.spawn('fire'); Object.assign(g.s.mishaps[0], { phase: 'on', left: 9000 }); g.s.players[0].item = 'extinguisher'; });
   calm((g) => { if (!g.s.mishaps.length) g.spawn('fire'); g.s.mishaps[0].phase = 'on'; g.s.mishaps[0].left = 9000; });
   calm((g) => { if (g.s.stage) { g.s.stage.phase = 'offer'; g.s.stage.left = 9000; } g.s.players[0].item = 'duck'; }, ['shopping', 'finale']);
 });
@@ -935,7 +935,8 @@ test('Umbau: Loslassen, Weglaufen, Verlassen, Feuer', () => {
   grab('p0'); g.move('p0', { x: 0, z: 3, yaw: 0 }); g.tick(50); assert.equal(k.holders.length, 0, 'losgerissen');
   grab('p0'); g.leave('p0'); g.tick(50); assert.equal(k.holders.length, 0);
   g.spawn('fire'); grab('p1'); assert.equal(k.holders.length, 0, 'erst löschen');
-  g.s.mishaps = []; g.s.players[0].item = 'extinguisher'; grab('p1'); assert.equal(k.holders.length, 0);
+  const p1 = () => g.s.players.find((q) => q.id === 'p1');
+  g.s.mishaps = []; p1().item = 'extinguisher'; grab('p1'); assert.equal(k.holders.length, 1); assert.equal(p1().item, null);
   g.act('p1', 'grab', 'quatsch'); g.act('p1', 'grab'); g.act('p1', 'letgo');
 });
 
@@ -1007,7 +1008,7 @@ test('Wetter: Gießkanne und Eimer holen, am Tisch ausleeren, Ducken lohnt sich'
   g.act('p0', 'pour'); assert.equal(g.s.rating, 48, 'nur einmal je Ort');
   pass(g, 6000, true); assert.ok(p.shot === 0 && !g.s.spot, 'niemand holt ihn auf die Bühne');
   const h = sky(); h.s.stage.needs = ['rain', 'snow']; h.act('p0', 'tool1'); h.act('p0', 'cut1'); h.move('p0', { x: 5, z: -2.9, yaw: 0, low: true }); h.act('p0', 'pour'); assert.equal(h.s.rating, 50);
-  while (h.s.stage) { catchUp(h); h.s.rating = 50; h.tick(50); } assert.equal(h.s.players[0].item, null);
+  while (h.s.stage) { catchUp(h); h.s.rating = 50; h.tick(50); } assert.equal(h.s.players[0].item, 'bucket', 'die Hand behält den Eimer über den Wechsel');
 });
 
 test('Wetter: allein immer nur ein Effekt, Stufen und Unsinn', () => {
@@ -1383,6 +1384,19 @@ const stop = (g, i = wanted(g.s.stage)) => { go(g, g.s.stage.rep, beside(i)); g.
 // Die Kameraperson stellt sich passend hin
 const aimAt = (g) => { const st = g.s.stage, at = L.PASSERS[st.asked ?? wanted(st)]; if (st.op) { go(g, st.op, { x: at.x - 0.4, z: 1.4 }, Math.PI); g.s.field.yaw = Math.PI; } };
 
+test('Außenreporter: Die Tafel in der Regie zeigt, wer gesucht wird und was er gefragt wird', () => {
+  const g = street(5), st = g.s.stage;
+  assert.deepEqual(streetBoard(st), { title: 'Gleich: Außenreporter', lines: [] });
+  gearUp(g);
+  assert.equal(st.phase, 'find');
+  assert.deepEqual(streetBoard(st), { title: `Interview 1 von ${st.rounds}`, lines: [`Gesucht: ${PEOPLE[st.people[st.order[0]]].text}`, `Frage: ${STREET_QUESTIONS[st.questions[0]]}`] });
+  for (const phase of ['home', 'done']) assert.equal(streetBoard({ ...st, phase }), null);
+  for (const other of [null, undefined, { kind: 'weather', phase: 'ask' }]) assert.equal(streetBoard(other), null);
+  assert.match(outCard(g.s, 'x', 'control').text, /Schalte auf Kamera 4/);
+  g.act('p0', 'cut3');
+  assert.match(outCard(g.s, 'x', 'control').text, /Tafel/);
+});
+
 test('Außenreporter: Die offene Tür führt auf die Straße, und alle Plätze dort sind erreichbar', () => {
   const free = (x, z) => { const p = L.collide({ x, z }, 0.3, [], ['studio', 'dressing']); return Math.hypot(p.x - x, p.z - z) < 0.01; };
   const seen = new Set(), queue = [[9, 0.75]];
@@ -1399,7 +1413,8 @@ test('Außenreporter: Die offene Tür führt auf die Straße, und alle Plätze d
   assert.ok(doorOpen(g.s));
   g.s.stage = null; assert.ok(!doorOpen(g.s));
   const out = { x: 14, z: 0.75 }, barred = () => L.distance(L.collide({ x: 13.1, z: 0.75 }, 0.3, [], openDoors(g.s)), { x: 13.1, z: 0.75 }) > 0.1;
-  Object.assign(g.s.host, L.HOST); go(g, 'p0', out); assert.ok(barred()); g.act('p0', 'doorstudio'); assert.ok(!barred(), 'niemand wird ausgesperrt');
+  Object.assign(g.s.host, L.HOST); go(g, 'p0', { x: 12, z: 0.75 }); g.act('p0', 'doorstudio'); assert.ok(barred());
+  go(g, 'p0', out); g.act('p0', 'doorstudio'); assert.ok(!barred(), 'niemand wird ausgesperrt');
   go(g, 'p0', { x: 13.1, z: 0.75 }); g.act('p0', 'doorstudio'); assert.ok(g.s.doors.studio, 'nicht, solange jemand in der Tür steht');
   go(g, 'p0', { x: 5, z: 0 }); g.act('p0', 'doorstudio'); assert.ok(g.s.doors.studio, 'zu weit weg');
   go(g, 'p0', { x: 12, z: 0.75 }); g.act('p0', 'doorstudio'); assert.ok(barred());
@@ -1595,7 +1610,7 @@ test('Vorlauf: Die Crew beginnt in der Garderobe, der Moderator geht ihr voraus 
   };
   assert.equal(new Set(g.s.players.map((p) => `${p.x}/${p.z}`)).size, 8);
   for (const p of g.s.players) { assert.ok(p.z > 1.8 && L.isHall(p.x, p.z) && L.distance(L.collide({ x: p.x, z: p.z }), p) < 0.01); assert.ok(walk([p.x, p.z]).some(([x, z]) => L.distance({ x, z }, L.HOST) < 3), `${p.id} kommt ins Studio`); }
-  assert.ok(L.isHall(g.s.host.x, g.s.host.z) && openDoors(g.s).includes('studio') && !g.s.doors.dressing);
+  assert.ok(L.isHall(g.s.host.x, g.s.host.z) && openDoors(g.s).includes('studio') && g.s.doors.dressing);
   for (let i = 0; i < 240; i++) { g.tick(50); const p = g.s.host; if (p.x > 12.6 && p.x < 13.6) continue; assert.ok(L.distance(L.collide({ x: p.x, z: p.z }, 0.25, [], ['studio', 'dressing']), p) < 1e-6, `stößt an bei ${p.x.toFixed(1)}/${p.z.toFixed(1)}`); }
   assert.ok(!g.s.host.moving && L.distance(g.s.host, L.HOST) < 0.01);
   while (g.s.pre) g.tick(50);

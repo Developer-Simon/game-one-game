@@ -80,7 +80,7 @@ export function act({ s }, p, name, value) {
   if (name === 'letgo') { const k = heldBy(s, p.id); if (k) k.holders = k.holders.filter((h) => h.id !== p.id); return true; }
   if (name !== 'grab') return false;
   const k = s.sets.find((q) => q.id === value), c = s.change;
-  if (c?.phase !== 'on' || !k || heldBy(s, p.id) || p.item === 'extinguisher' || distance(p, k) > REACH || k.holders.length >= 2) return true;
+  if (c?.phase !== 'on' || !k || heldBy(s, p.id) || distance(p, k) > REACH || k.holders.length >= 2) return true;
   if (k.at === (k.id === c.next ? 'stage' : 'depot')) return true; // steht schon richtig
   if (s.mishaps.some((m) => m.type === 'boss' && m.phase === 'on')) return true;
   if (k.id === 'kitchen' && s.mishaps.some((m) => m.type === 'fire')) return true; // erst löschen

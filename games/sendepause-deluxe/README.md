@@ -49,6 +49,7 @@ Kein Build-Schritt.
 | `standin.js` | Einspringen: Der Moderator geht hinaus, jemand übernimmt, die Regie souffliert |
 | `doors.js` | Türen von Studio und Garderobe |
 | `preshow.js` | Vorlauf vor der Sendung: Einlass, Absprache, Klatschprobe, Countdown |
+| `preview.js` | Vorschau hinter dem Namen der Rubrik: was nach der aktuellen Rubrik kommt, reine Regeln |
 | `rehearsal.js` | Proben im Vorlauf: ein Schritt einer neuen Rubrik ohne Uhr, Quote und Pannen, reine Regeln |
 | `progress.js` | Erfahrung, Punkte, Level, Freischaltungen und der gesicherte Stand, reine Regeln |
 | `career.js` | Erfahrung im Browser: Stand lesen und schreiben, Gewinn aufs Kreisblatt, Sicherungsdatei |
@@ -58,7 +59,7 @@ Kein Build-Schritt.
 | `fan.js` | Der Superfan: Weg zum Moderator, Belästigung, Packen und Führen zur Tür |
 | `weather.js` | Wetter: Orte, Effekte und wer sie auslöst, reine Regeln |
 | `contest.js` | Quiz: Kandidaten, Fragen, Vorsagen, reine Regeln |
-| `carry.js` | Requisiten holen und zurückgeben |
+| `carry.js` | Gegenstände nehmen, zurücklegen und was gerade wo steckt |
 | `rig.js` | Gleichgewicht und Takt, läuft beim Gast |
 | `spot.js` | Aus Versehen im Bild: was die Kameras sehen und wen der Moderator holt |
 | `rules.js` | Spielregeln, laufen nur beim Host |
@@ -98,6 +99,7 @@ Wem eine Datei fehlt, der hört eine nachgesprochene Fassung in der Stimme des C
 Der Ordner `lokal/` ist nicht im Git. Er enthält die Originale (`lokal/memes/`), die fertigen Schnipsel zum Teilen (`lokal/schnipsel/`) und den Schnittplatz (`lokal/schnittplatz/`). Liegt er da, bedient `npm run soundlab` zusätzlich http://localhost:8090/schnittplatz/. Ein Ordner an anderer Stelle geht mit `LOKAL=/pfad npm run soundlab`.
 
 Ein High five klappt nur, wenn beide kurz nacheinander drücken, und macht beide kurz schneller.
+Gegenstände nimmt man jederzeit mit E und legt sie mit E an ihrem leeren Platz wieder ab. Türen bleiben offen, bis jemand sie schließt. In der Sendung macht, wer als Figur durch die Studiotür kommt oder geht, hinter sich zu, außer die Crew bringt gerade die Ziege oder den Superfan hinaus.
 Leertaste springt, C duckt sich, solange man C gedrückt hält. Im Publikum gibt es einen freien Platz. Wer dort sitzt, fällt dem Senderchef nicht auf.
 Beim Umbau packt E eine Kulisse an und lässt sie wieder los. Zu zweit rollt sie fast doppelt so schnell. Vorher muss der Vorhang vor dem Requisitenraum auf (E am Seil neben dem Tor), danach wieder zu: Ist der offene Raum auf Sendung, kostet das Quote.
 Kameras führt man von Hand (E an der Kamera) oder am Joystick in der Regie, dort wählen 1 bis 3 die Kamera. A und D schwenken, W und S zoomen, E lässt los. Von Hand geht es schneller.
@@ -113,7 +115,7 @@ Bleiben Aufgaben offen, nachdem die Zeit abgelaufen ist, kostet das Quote, und z
 
 Den Schwierigkeitsgrad stellt der Host in der Lobby ein. Wie oft Pannen kommen, hängt zusätzlich von der Spielerzahl ab (`tuning` in `mishaps.js`).
 
-Erfahrung: Jede gespielte Rubrik bringt Punkte, abhängig von Note und Stufe (Praktikum, Vorabend, Primetime). Abgesetzte Sendungen zählen nur die fertigen Rubriken, wer vorher geht, bekommt nichts. Damit steigt das Level und schaltet neue Rubriken und Pannen frei. Der Host wählt in der Lobby die Komplexität, vorgeschlagen wird das niedrigste Level der Crew plus eins. Neue Rubriken lernt die Crew im Vorlauf: Eine Probe läuft ohne Uhr, Quote und Pannen, Fehler kosten nichts. Höchstens zwei Rubrikproben pro Sendung, dazu beim ersten Mal die Grundlagen und der Umbau, und alle Daumen hoch überspringt sie. Eine neue Panne kommt allein, mit einem erklärenden Satz und doppelter Zeit. Der Spielstand liegt im Browser. Die Sicherung auf der Startseite lädt eine Datei mit allem, also Name, Character und Fortschritt aller Spiele, und stellt sie von dort wieder her. Der Character im Editor hat eine eigene Datei ohne Erfahrung.
+Erfahrung: Jede gespielte Rubrik bringt Punkte, abhängig von Note und Stufe (Praktikum, Vorabend, Primetime). Abgesetzte Sendungen zählen nur die fertigen Rubriken, wer vorher geht, bekommt nichts. Damit steigt das Level und schaltet neue Rubriken und Pannen frei. Längere Sendungen bringen mehr, und ohne eine 1 begrenzt eine Obergrenze den Gewinn, die mit der Länge der Sendung wächst. Der Host wählt in der Lobby die Komplexität, vorgeschlagen wird das niedrigste Level der Crew plus eins. Neue Rubriken lernt die Crew im Vorlauf: Eine Probe läuft ohne Uhr, Quote und Pannen, Fehler kosten nichts. Höchstens zwei Rubrikproben pro Sendung, dazu beim ersten Mal die Grundlagen und der Umbau, und alle Daumen hoch überspringt sie. Eine neue Panne kommt allein, mit einem erklärenden Satz und doppelter Zeit. Der Spielstand liegt im Browser. Die Sicherung auf der Startseite lädt eine Datei mit allem, also Name, Character und Fortschritt aller Spiele, und stellt sie von dort wieder her. Der Character im Editor hat eine eigene Datei ohne Erfahrung.
 
 Die Quote startet bei 50 Prozent: Gelungenes hebt sie, Pannen und liegengebliebene Aufgaben senken sie, und ohne Störung zieht sie zur Mitte zurück. Fällt sie auf null, ist die Sendung abgesetzt. Danach liegt ein Kreisblatt mit Gesamtnote (1+ bis 6), Quotenverlauf, Höhepunkten, Noten für Rubriken, Pannen, Bild und Ton und Pünktlichkeit sowie einem Preis für jede Person. Der Host kommt über „Zurück in die Lobby“ wieder zurück, damit Spätankömmlinge für die nächste Sendung beitreten können.
 

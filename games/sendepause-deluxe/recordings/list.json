@@ -795,6 +795,12 @@
       "rate": 1,
       "gain": 0.647,
       "from": "sfx_doorbrown_4.wav@1798666098887"
+    },
+    {
+      "file": "doorbrown-2.wav",
+      "rate": 1,
+      "gain": 0.654,
+      "from": "sfx_doorbrown_3.wav@1798890292501"
     }
   ],
   "crowdin": [
@@ -829,6 +835,14 @@
       "rate": 1,
       "gain": 0.233,
       "from": "sfx_toss_4.wav@1798668862597"
+    }
+  ],
+  "deny": [
+    {
+      "file": "deny-1.wav",
+      "rate": 1,
+      "gain": 0.458,
+      "from": "sfx_deny_7.wav@1798889978816"
     }
   ]
 }

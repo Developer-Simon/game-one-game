@@ -17,7 +17,7 @@ import { createCinema } from './cinema.js';
 import { lineNow, presenter, prompted, WHY } from './standin.js';
 import { offAir } from './clip.js';
 import { createStreet } from './street.js';
-import { LADY as REPORTER_LADY, onAir, reporter } from './outside.js';
+import { board as streetBoard, LADY as REPORTER_LADY, onAir, reporter } from './outside.js';
 import { held, isOpen } from './doors.js';
 import { callOf } from './juggle.js';
 import { clock } from './rules.js';
@@ -27,6 +27,7 @@ import { board as guestBoard, onChair } from './guest.js';
 import { board as weatherBoard, isTool, POUR, running as blowing, TOOLS } from './weather.js';
 import { board as quizBoard, deskOf } from './contest.js';
 import { heldBy, NAMES } from './change.js';
+import { offers } from './carry.js';
 import { FIELD, freshCams, lens, opOf } from './cameras.js';
 import { front, JOBS, onMark } from './actor.js';
 import { board as cookBoard, FEED, SMOKE } from './cooking.js';
@@ -857,7 +858,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       f.material.opacity = (1 - k) * (hot > SMOKE ? 0.5 : 0.22);
     });
     const selling = stageNow?.kind === 'shopping' && stageNow.phase === 'offer';
-    const plan = cookBoard(stageNow) ?? guestBoard(stageNow) ?? weatherBoard(stageNow) ?? quizBoard(stageNow);
+    const plan = cookBoard(stageNow) ?? guestBoard(stageNow) ?? weatherBoard(stageNow) ?? quizBoard(stageNow) ?? streetBoard(stageNow);
     const signs = stageNow?.kind === 'guest' && stageNow.phase === 'show' && stageNow.step === 'ask' ? stageNow.signs : null;
     signHooks.forEach(({ g, face }, i) => { g.visible = !!signs && !v.players.some((p) => p.item === `sign:${signs[i]}`); if (g.visible) face.material = signFace(signs[i]); });
     const priceReady = selling && stageNow.delivered && v.t >= stageNow.lockedUntil, clipReady = stageNow?.kind === 'clip' && stageNow.phase !== 'back';
@@ -970,7 +971,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     }
     settle(boss, dt, bossSpeed);
     life(boss, time, dt);
-    const open = coming || theBoss?.phase === 'on' || on('goat') || (goat.visible && !theGoat) || (fan.visible && (!theFan || theFan.left > theFan.total - 2500)) || boss.visible || (guest.visible && guest.position.x > 11.8) || host.position.x > 11.6 || (running && isOpen(v, 'studio'));
+    const open = running ? isOpen(v, 'studio') : (coming || theBoss?.phase === 'on' || on('goat') || (goat.visible && !theGoat) || (fan.visible && (!theFan || theFan.left > theFan.total - 2500)) || boss.visible || (guest.visible && guest.position.x > 11.8) || host.position.x > 11.6);
     doorWide = open;
     door.rotation.y = damp(door.rotation.y, open ? 1.5 : 0, 5, dt);
     street.update(running ? v : null, dt, time, { open: open || door.rotation.y > 0.03 || (running && ['flur', 'street'].includes(L.roomOf(me?.x ?? 0, me?.z ?? 0))), inner: running && isOpen(v, 'dressing'), rep: running ? reporter(v) : null, mine: running && stageNow?.rep === me?.id });
@@ -1172,7 +1173,6 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       if (v.standin?.phase === 'call' && L.distance(v.host, L.HOST) > 1.3 && !heldBy(v, me.id)) put('table', 'Die Moderation übernehmen', L.HOST.x, 1.2, L.HOST.z, { range: 2.5, wide: true });
       if (st?.phase === 'call' && st.spot && st.who === me.id) put('mark', JOBS[st.kind].key, st.spot.x, 1.1, st.spot.z, { range: 2.5, wide: true });
       if (dishing) { // auch bei Feuer: Einer löscht, die anderen holen weiter Zutaten
-        L.SHELF_SPOTS.forEach((p, i) => { if (shelfProps[i].visible) put(`prop${i}`, `${PROPS[i].name} nehmen`, p.x, p.y, p.z, { tight: true }); });
         if (inHand) put('feed', `${inHand.name} ${cook.chef ? 'zum Kochen' : 'dem Koch'} geben`, L.COOK.x, 1.3, L.COOK.z, { range: FEED - 0.1, wide: true });
         else if (cook.chef) put('cool', 'Hitze herunterdrehen', sx + HEAT, 1.05, sz + 0.3, { wide: true });
       }
@@ -1180,13 +1180,24 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
         if (st.phase === 'ask' && !st.out[at]) ['A', 'B', 'C'].forEach((letter, i) => put(`answer${i}`, `${letter} drücken`, L.DESKS[at].x + (1 - i) * 0.24, 1.08, L.SET_SPOT.z - 0.27, { tight: true }));
         return list;
       }
+      // Was man mit den Dingen am Regal, am Brett, an der Wand und an der Kulisse tun kann. Das Zurücklegen bleibt auch dann, wenn das Ding gerade fliegt
+      const spotOf = (item) => {
+        const pi = PROPS.findIndex((x) => x.id === item), ti = TOOLS.findIndex((x) => x.id === item), si = item.startsWith('sign:') ? (v.stage?.signs ?? []).indexOf(item.slice(5)) : -1;
+        if (pi >= 0) return { at: L.SHELF_SPOTS[pi], seen: shelfProps[pi].visible, tight: true };
+        if (ti >= 0) return { at: { x: L.TOOL_SPOTS[ti].x, y: 0.3, z: L.TOOL_SPOTS[ti].z }, seen: toolProps[ti].visible, tight: true };
+        if (si >= 0) return { at: { x: L.SIGNS[si].x, y: 1.5, z: L.SIGNS[si].z }, seen: signHooks[si].g.visible, tight: true };
+        return { at: { x: -2.72, y: 1.1, z: L.EXTINGUISHER.z }, seen: true };
+      };
+      if (player) for (const o of offers(v, player)) {
+        const { at: where, seen, tight } = spotOf(o.item);
+        if (seen || o.id === 'stow') put(o.id, o.label, where.x, where.y, where.z, { tight });
+      }
       if (st?.kind === 'contest' && st.phase === 'call' && st.who.includes(me.id)) { const d = L.DESKS[st.who.indexOf(me.id)]; put('desk', 'Ans Pult stellen', d.x, 1, d.z, { range: 2.2, wide: true }); }
       if (st?.kind === 'weather' && st.phase === 'ask') {
         const now = blowing(st, v.t);
         if (!now.includes('sun')) put('sun', 'Sonne an', L.SUN.x, 1.3, L.SUN.z);
         if (!now.includes('wind')) put('wind', 'Windmaschine an', L.WIND.x, 0.95, L.WIND.z);
         if (!now.includes('thunder')) put('thunder', 'Donnern', L.THUNDER.x, 1.5, L.THUNDER.z);
-        L.TOOL_SPOTS.forEach((p, i) => { if (toolProps[i].visible) put(`tool${i}`, `${TOOLS[i].name} nehmen`, p.x, 0.3, p.z, { tight: true }); });
         if (isTool(player?.item)) put('pour', player.item === 'can' ? 'Gießen' : 'Schnipsel werfen', front(v).x, 1.3, front(v).z, { range: POUR - 0.1, wide: true });
       }
       for (const id in L.DOORS) if (v.doors && !held(v, id)) { // der Griff sitzt auf der eigenen Seite
@@ -1199,17 +1210,15 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
         put('grab', `${NAMES[k.id][0].toUpperCase()}${NAMES[k.id].slice(1)} schieben`, k.x, 0.95, k.z, { range: 2.4, wide: true, value: k.id });
       }
       if (gs?.phase === 'call' && gs.who === me.id) put('chair', 'In den Sessel setzen', L.GUEST.x, 0.8, L.GUEST.z, { range: 2.7 });
-      if (gs?.phase === 'show' && gs.step === 'ask' && gs.signs) L.SIGNS.forEach((p, i) => { if (signHooks[i].g.visible) put(`sign${i}`, `Schild „${gs.signs[i]}“ nehmen`, p.x, 1.5, p.z, { tight: true }); });
       const carrying = PROPS.find((p) => p.id === player?.item), bringing = gs?.phase === 'show' && gs.act !== 'quiz' && gs.who !== me.id;
       if (bringing && gs.step !== 'pause') {
-        L.SHELF_SPOTS.forEach((p, i) => { if (shelfProps[i].visible) put(`prop${i}`, `${PROPS[i].name} nehmen`, p.x, p.y, p.z, { tight: true }); });
         if (carrying && gs.act === 'magic' && me.low && v.t < gs.distract) put('hide', `${carrying.name} unter den Tisch schieben`, L.UNDER.x, 0.55, L.UNDER.z, { wide: true });
         if (carrying && gs.act === 'tower') put('stack', `${carrying.name} auf den Turm`, L.GUEST.x, 1.1, L.GUEST.z, { range: 3.2 });
         if (carrying && gs.act === 'juggle') put('toss', `${carrying.name} zuwerfen`, L.GUEST.x, 1.2, L.GUEST.z, { range: 5.5 });
       }
       if (st?.kind === 'outside') {
-        if (st.rep === me.id && st.phase === 'call' && !player?.item) put('mic', 'Mikro nehmen', L.CASE.x, 0.9, L.CASE.z, { range: 2.5, wide: true });
-        if (st.op === me.id && st.phase === 'call' && !player?.item) put('shoulder', 'Kamera 4 nehmen', L.CAM_RACK.x, L.CAM_RACK.h, L.CAM_RACK.z, { range: 2.5, wide: true });
+        if (st.rep === me.id && st.phase === 'call' && !['mic', 'cam'].includes(player?.item)) put('mic', 'Mikro nehmen', L.CASE.x, 0.9, L.CASE.z, { range: 2.5, wide: true });
+        if (st.op === me.id && st.phase === 'call' && !['mic', 'cam'].includes(player?.item)) put('shoulder', 'Kamera 4 nehmen', L.CAM_RACK.x, L.CAM_RACK.h, L.CAM_RACK.z, { range: 2.5, wide: true });
         if (st.rep === me.id && st.phase === 'find') L.PASSERS.forEach((p, i) => { if (!st.tried.includes(i)) put(`ask${i}`, 'Befragen', p.x, 1.45, p.z, { range: 1.9 }); });
         if (st.prank) put('shoo', 'Wegschicken', st.prank.x, 1.5, st.prank.z, { range: 2.7 });
         put('cut3', 'Auf Kamera 4 schalten', L.FIELD_BUTTON.x, 1.05, L.FIELD_BUTTON.z);
@@ -1223,18 +1232,22 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       v.cams.forEach((c, i) => {
         if (c.broken) put(`cam${i}`, 'Kamera reparieren', L.CAMS[i].x, L.CAMS[i].h, L.CAMS[i].z, { hold: 1.4 });
         else if (c.dirty) put(`cam${i}`, 'Linse putzen', L.CAMS[i].x, L.CAMS[i].h, L.CAMS[i].z, { hold: 1.4 });
-        else if (!player?.item && !v.ops.some((o) => o.hand && o.cam === i)) put(`grip${i}`, `Kamera ${i + 1} führen`, L.CAMS[i].x, L.CAMS[i].h, L.CAMS[i].z);
+        else if (!v.ops.some((o) => o.hand && o.cam === i)) {
+          if (player?.item) put('full', 'Hände voll', L.CAMS[i].x, L.CAMS[i].h, L.CAMS[i].z);
+          else put(`grip${i}`, `Kamera ${i + 1} führen`, L.CAMS[i].x, L.CAMS[i].h, L.CAMS[i].z);
+        }
       });
-      if (!player?.item && !v.ops.some((o) => !o.hand)) put('stick', 'Joystick für die Kameras', L.STICK.x, 1.2, L.STICK.z);
+      if (!v.ops.some((o) => !o.hand)) {
+        if (player?.item) put('full', 'Hände voll', L.STICK.x, 1.2, L.STICK.z);
+        else put('stick', 'Joystick für die Kameras', L.STICK.x, 1.2, L.STICK.z);
+      }
       const g = on('goat');
       if (g && !g.holder) put('goat', 'Ziege packen', g.x, 0.8, g.z, { range: 2.8 });
       if (on('fire')) {
         if (player?.item === 'extinguisher') put('fire', 'Löschen', L.STOVE.x, 1.2, L.STOVE.z, { range: 3, hold: 1.2 });
-        else if (!v.players.some((p) => p.item === 'extinguisher')) put('extinguisher', 'Feuerlöscher nehmen', -2.72, 1.1, L.EXTINGUISHER.z);
       }
       const selling = v.stage?.kind === 'shopping' && v.stage.phase === 'offer';
       if (on('prop') || (selling && !v.stage.delivered)) {
-        L.SHELF_SPOTS.forEach((p, i) => { if (shelfProps[i].visible) put(`prop${i}`, `${PROPS[i].name} nehmen`, p.x, p.y, p.z, { tight: true }); });
         if (PROPS.some((p) => p.id === player?.item)) put('host', `${PROPS.find((p) => p.id === player.item).name} überreichen`, front(v).x, 1.4, front(v).z, { range: 2.7 });
       }
       const priceOpen = selling && v.stage.delivered && v.t >= v.stage.lockedUntil, clipOpen = v.stage?.kind === 'clip' && v.stage.phase !== 'back', adOpen = canCall(v); // die Notfall-Werbung nur, wenn die Crew überzogen ist
