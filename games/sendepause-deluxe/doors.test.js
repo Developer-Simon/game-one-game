@@ -47,7 +47,7 @@ test('Türen: Senderchef, Ziege und Superfan kommen herein und die Tür fällt w
   }
 });
 test('Türen: Beim Rausbringen von Ziege und Superfan bleibt die Studiotür offen', () => {
-  for (const [type, grab] of [['goat', (m) => { m.holder = 'p0'; }], ['fan', (m) => { m.holders = ['p0']; m.grip = 60_000; }]]) {
+  for (const [type, grab] of [['goat', (m) => { m.holder = 'p0'; }], ['fan', (m) => { m.holders = ['p0']; }]]) {
     const g = calm(), m = arrive(g, type); for (let i = 0; i < 200 && L.distance(m, L.EXIT) < 3; i++) run(g, 50);
     g.move('p0', { x: m.x, z: m.z, yaw: 0 }); grab(m); g.tick(50);
     assert.equal(g.s.doors.studio, true, `${type} gepackt`);

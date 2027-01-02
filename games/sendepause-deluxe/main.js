@@ -26,6 +26,7 @@ import { CLIP } from './music.js';
 import { aimMouth, beat, bleep, getMemeVolume, getMusic, getVolume, hush, hushMemes, playMeme, setMemeVolume, lineOf, listen, loadSounds, LOBBY, play, rewind, say, setMusic, setMusicVolume, setRush, setVolume, shout, unlock } from './sounds.js';
 import { createRig } from './rig.js';
 import * as cameras from './cameras.js';
+import * as carry from './carry.js';
 import * as cooking from './cooking.js';
 import * as shopping from './shopping.js';
 import { card as actorCard, onMark } from './actor.js';
@@ -37,7 +38,8 @@ import * as rehearsal from './rehearsal.js';
 import * as adbreak from './adbreak.js';
 import { preview } from './preview.js';
 import { render } from './paper.js';
-import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
+import { green, LEAD as FAN_LEAD, leads as leadsFan, SHOW } from './fan.js';
+import { DUCK_PRESS, progress } from './punch.js';
 import { lateText, overdue, tasks } from './overtime.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createControls } from '../../core/controls.js';
@@ -96,10 +98,12 @@ const soundboard = createSoundboard({
   volume: getMemeVolume, setVolume: setMemeVolume,
 });
 const me = { x: 5, z: 2, yaw: 0, pitch: 0, speed: 0, stride: 0, lobby: true, id: null, curse: null, y: 0, vy: 0, low: false, eye: 1.62, place: null, vx: 0, vz: 0, shove: { x: 0, z: 0 } };
+const mouse = { dx: 0, dy: 0, wheel: 0 }; // was die Maus seit dem letzten Bild für die geführte Kamera getan hat
 const controls = createControls({
   canvas: $('view'), me, debug, soundboard,
   running: () => view?.phase === 'running', playing: () => playing(), sensitivity: () => sensitivity,
   onUse: (isDown) => (isDown ? press() : release()),
+  onLook: (dx, dy) => { if (!cameras.opOf(view, myId)) return false; mouse.dx += dx; mouse.dy += dy; return true; }, // wer eine Kamera führt, schwenkt sie mit der Maus
   onKey: (code, e) => {
     if (testing && code === 'Tab') { e.preventDefault(); if (!e.repeat) { controls.clear(); release(); switchRole(e.shiftKey ? -1 : 1); } return true; }
     if (e.repeat) return false;
@@ -510,7 +514,7 @@ function renderHud() {
     if (special === 'cheer') cheer(); else if (special) play(special, special === 'sneeze' ? STUDIO(v.host) : null, special === 'sneeze' ? 1.8 : 1);
     if (special === 'sneeze') pauseTalk(1200);
     if (special === 'ovation') cheeredAt = performance.now() + 4000; // danach erst mal Ruhe im Saal
-    if (e.item) { punch = { pool: e.type === 'prop' && !e.good ? 'noProp' : e.item, good: e.good }; pauseTalk(400); }
+    if (e.item) { punch = { pool: e.type === 'prop' && !e.good ? 'noProp' : e.item, good: e.good, i: e.type === 'prop' && e.good ? v.handed?.i : undefined }; pauseTalk(400); }
     if (e.type === 'curse' && e.good && performance.now() - beepedAt > 1500) { play('beep', { x: v.host.x, z: v.host.z, room: 'studio' }); bleep(); } // ein Kollege hat gepiept
     if (!special || !e.good) setTimeout(() => play(e.good ? 'good' : 'bad'), special ? 700 : 0);
     if (!e.good && e.type !== 'silly') play('gasp', AUDIENCE, 1.2);
@@ -533,7 +537,7 @@ function renderHud() {
   if (v.speaker === 'guest' && here === 'control') { const on = cameras.shooting(v, 'guest')[0]; if (on !== undefined) cards.push({ key: 'guest', text: `Der Studiogast redet. Schalte auf Kamera ${on + 1}!` }); }
   const st = v.stage, held = v.players.find((p) => p.id === myId)?.item, bar = st?.total ? Math.max(0, st.left / st.total) : undefined;
   // Jede Karte hängt an ihrer Uhr: Ist die Uhr abgelaufen, steht die Überziehung auf der Karte
-  for (const [c, clock] of [[standin.card(v, myId, here), 'standin'], [outside.card(v, myId, here), 'stage'], [cameras.card(v, myId, here), null], [curtain.card(v, myId, here), null], [change.card(v, myId, here), 'change'], [actorCard(v, myId), 'stage'], [cooking.card(v, myId, here), 'stage'], [shopping.card(v, myId, here), 'stage'], [weather.card(v, myId, here), 'stage'], [contest.card(v, myId, here), 'stage'], [spotCard(v, myId), null], [guestShow.card(v, myId, here), 'stage']]) if (c) cards.unshift({ ...c, clock });
+  for (const [c, clock] of [[standin.card(v, myId, here), 'standin'], [outside.card(v, myId, here), 'stage'], [cameras.card(v, myId, here), null], [carry.card(v, myId, here), null], [curtain.card(v, myId, here), null], [change.card(v, myId, here), 'change'], [actorCard(v, myId), 'stage'], [cooking.card(v, myId, here), 'stage'], [shopping.card(v, myId, here), 'stage'], [weather.card(v, myId, here), 'stage'], [contest.card(v, myId, here), 'stage'], [spotCard(v, myId), null], [guestShow.card(v, myId, here), 'stage']]) if (c) cards.unshift({ ...c, clock });
   const shot = v.players.find((p) => p.id === myId)?.shot ?? 0;
   $('edge').style.opacity = v.spot?.who === myId ? 1 : Math.min(1, shot / LEVELS[v.difficulty].caught);
   // Im Testraum hört man auch, was Regie und Ton sagen würden
@@ -596,7 +600,11 @@ emoteButtons($('lobbyEmotes'), emote);
 $('resume').onclick = controls.lock;
 const playing = () => view?.phase === 'running' && (controls.locked() || debug);
 let sensitivity = Number(localStorage.getItem('sensitivity') ?? 100);
-addEventListener('wheel', (e) => { if (playing() && view.field.by === myId && e.deltaY) sendAct('zoom', -Math.sign(e.deltaY)); }, { passive: true }); // Kamera 4 auf der Schulter
+addEventListener('wheel', (e) => {
+  if (!playing() || !e.deltaY) return;
+  if (cameras.opOf(view, myId)) mouse.wheel -= Math.max(-1, Math.min(1, e.deltaY / 100));
+  else if (view.field.by === myId) sendAct('zoom', -Math.sign(e.deltaY)); // Kamera 4 auf der Schulter
+}, { passive: true });
 addEventListener('resize', () => { if (gripped !== null) world.setFinder($('finder').getBoundingClientRect()); });
 
 $('volume').value = getVolume();
@@ -618,10 +626,34 @@ world.setQuality($('quality').checked ? 'high' : 'low');
 let target = null;
 const forward = new THREE.Vector3();
 
+// Superfan im Griff: wann der Ring in der Mitte steht, rechnet dieser Rechner. So zählt ein Treffer auch bei langsamer Leitung
+let ring = null, hits = 0;
+function fanRing(now) {
+  const m = view.mishaps.find((x) => x.type === 'fan' && x.phase === 'on' && leadsFan(x, myId));
+  if (!m) { hits = 0; ring = null; $('ring').hidden = true; return; }
+  if (m.hits > hits) { play('hold', null, 0.6); $('ring').animate?.([{ filter: 'brightness(2)' }, { filter: 'none' }], 250); }
+  hits = m.hits;
+  if (view.ad || !m.ring || view.mishaps.some((x) => x.type === 'boss' && x.phase === 'on')) ring = null;
+  else if (ring?.n !== m.ring.n || ring.id !== m.id || m.ring.left > SHOW) ring = { id: m.id, n: m.ring.n, due: receivedAt + m.ring.left };
+  const off = ring && now - ring.due, zone = green(view);
+  const seen = !!ring && off > -SHOW && off < zone / 2 + 120;
+  $('ring').hidden = !seen;
+  if (!seen) return;
+  const size = (ms) => 2 * Math.max(0.2, 2.6 - 3.9 * ms / SHOW); // Durchmesser in rem
+  $('ring').style.setProperty('--now', `${size(off)}rem`);
+  $('ring').style.setProperty('--outer', `${size(-zone / 2)}rem`);
+  $('ring').style.setProperty('--inner', `${size(zone / 2)}rem`);
+  $('ring').classList.toggle('good', Math.abs(off) <= zone / 2);
+  $('ring').classList.toggle('missed', m.ring.missed.includes(myId));
+}
+const ringTiming = () => (ring && !$('ring').hidden ? Math.round(performance.now() - ring.due) : null);
+
 function findTarget() {
   forward.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch));
   if (change.heldBy(view, myId)) return { id: 'letgo', label: 'Loslassen' };
   if (cameras.opOf(view, myId)) return { id: 'drop', label: 'Loslassen' };
+  const held = view.mishaps.find((m) => m.type === 'fan' && m.phase === 'on' && leadsFan(m, myId));
+  if (held) return { id: 'fan', label: held.holders.length > 1 ? 'Ihr habt ihn zu zweit' : 'Festhalten, wenn der Ring im grünen Bereich ist' }; // wer ihn führt, hat keine Hand frei
   const look = { eye: world.camera.position, forward, here: L.roomOf(me.x, me.z), roomOf: L.roomOf };
   const best = pickTarget(world.targets(view, me), look);
   if (best) return best;
@@ -631,7 +663,7 @@ function findTarget() {
   return pickMate(view.players, { ...look, me: { id: myId, x: me.x, z: me.z, item: view.players.find((p) => p.id === myId)?.item }, time: view.t });
 }
 
-const PRESS_SOUNDS = { cut: 'click', quieter: 'click', louder: 'click', lever: 'lever', beep: 'beep', cable: 'snip', clap: 'clap', goat: 'goat', extinguisher: 'pickup', fire: 'spray', cam: 'rattle', fuse: 'lever', prop: 'pickup', host: 'pickup', fan: 'squeal', coffee: 'coffee', laugh: 'click', grip: 'lock', stick: 'click', drop: 'lock', table: 'lock', mic: 'pickup', shoulder: 'lock', ask: 'click', turn: 'rustle', shoo: 'click', price: 'click', film: 'lever', sit: 'seat', undesk: 'seat', sign: 'pickup', chair: 'seat', read: 'click', hide: 'pickup', pull: 'pickup', stack: 'pickup', toss: 'toss', grab: 'lock', letgo: 'lock', sun: 'click', wind: 'lever', thunder: 'click', tool: 'pickup', pour: 'pickup', desk: 'seat', answer: 'buzzer', mark: 'seat', feed: 'pickup', throw: 'plop', stir: 'stir', cool: 'click', curtain: 'pickup', stow: 'pickup' };
+const PRESS_SOUNDS = { cut: 'click', quieter: 'click', louder: 'click', lever: 'lever', beep: 'beep', cable: 'snip', clap: 'clap', goat: 'goat', extinguisher: 'pickup', fire: 'spray', cam: 'rattle', fuse: 'lever', prop: 'pickup', host: 'pickup', fan: 'click', coffee: 'coffee', laugh: 'click', grip: 'lock', stick: 'click', drop: 'lock', table: 'lock', mic: 'pickup', shoulder: 'lock', ask: 'click', turn: 'rustle', shoo: 'click', price: 'click', film: 'lever', sit: 'seat', undesk: 'seat', sign: 'pickup', chair: 'seat', read: 'click', hide: 'pickup', pull: 'pickup', stack: 'pickup', toss: 'toss', grab: 'lock', letgo: 'lock', sun: 'click', wind: 'lever', thunder: 'click', tool: 'pickup', pour: 'pickup', desk: 'seat', answer: 'buzzer', mark: 'seat', feed: 'pickup', throw: 'plop', stir: 'stir', cool: 'click', curtain: 'pickup', stow: 'pickup' };
 const sound = (id) => play(id === 'prop0' ? 'quack' : PRESS_SOUNDS[id.replace(/\d/, '')]);
 const use = createUse({
   onStart(t) {
@@ -647,7 +679,7 @@ const use = createUse({
     if (t.hold) return sendAct(t.id);
     world.press(t.id);
     if (t.id === 'beep') { beepedAt = performance.now(); bleep(); }
-    sendAct(t.id, t.id === 'beep' ? me.curse?.progress ?? 0 : t.id === 'laugh' ? laughTiming() : t.value); // Timing lokal gemessen, damit Lag nicht stört
+    sendAct(t.id, t.id === 'beep' ? me.curse?.progress ?? 0 : t.id === 'laugh' ? laughTiming() : t.id === 'fan' ? ringTiming() : t.value); // Timing lokal gemessen, damit Lag nicht stört
   },
   onEnd() { me.holding = false; $('prompt').classList.remove('down'); },
 });
@@ -669,6 +701,7 @@ const rolled = {}; // wo eine Kulisse beim letzten Bild stand
 let filmPhase = null; // damit Start und Schwarzbild nur einmal klingen
 let adWas = false; // lief eben noch die Werbepause?
 const REACH_START = 3000; // contest.js: so lange reicht der Gast ein Zeichen, bevor die Antwort fällt (REACH)
+let screamed = '', squeezed = null; // der letzte Schrei des Superfans, wie weit die Pointe mit der Ente beim letzten Bild war
 function ambience(now) {
   const find = (type) => view.mishaps.find((m) => m.type === type), here = L.roomOf(me.x, me.z);
   const goat = find('goat'), fire = find('fire'), parcel = find('parcel'), boss = find('boss');
@@ -695,7 +728,12 @@ function ambience(now) {
   if (looks) { once('door', boss, () => play('door', STUDIO(L.EXIT), 1.3)); every('heart', 850, now, () => play('heartbeat')); }
   if (blackout?.phase === 'warn') once('flicker', blackout, () => play('flicker'));
   if (blackout?.phase === 'on') once('dark', blackout, () => play('powerdown'));
-  if (fan) every('fan', fan.phase === 'warn' ? 1300 : 2100, now, () => play('squeal', fan.phase === 'warn' ? { ...L.EXIT, room: 'flur' } : STUDIO(fan), 1.3) + 500);
+  if (fan?.phase === 'warn') every('fan', 4000, now, () => play('squeal', { ...L.EXIT, room: 'flur' }, 1.3));
+  if (fan?.screams && screamed !== `${fan.id} ${fan.screams}`) { screamed = `${fan.id} ${fan.screams}`; play('squeal', STUDIO(fan), 1.3); } // wann er schreit, entscheidet der Host
+  // Die Ente quakt, wenn der Moderator sie drückt
+  const quack = view.handed?.item === 'duck' ? progress(view.handed, view.t + now - receivedAt) : null;
+  if (quack !== null && squeezed !== null) for (const at of DUCK_PRESS) if (squeezed < at && quack >= at) play('quack', STUDIO(view.host));
+  squeezed = quack;
   // Kochen: Das Zischen kommt nur über die Kopfhörer in der Tonkabine, bis der Topf wirklich raucht
   const pot = view.stage?.kind === 'cooking' ? view.stage : null;
   if (pot?.hot && (L.roomOf(me.x, me.z) === 'booth' || pot.hot > cooking.SMOKE)) every('hiss', 620, now, () => play('hiss', pot.hot > cooking.SMOKE ? STUDIO(L.STOVE) : null, pot.hot > cooking.SMOKE ? 1.2 : 0.8));
@@ -812,7 +850,7 @@ function talk(now, find, silent) {
   const remark = !guest && !punch && view.mishaps.find((m) => REMARKS[m.type] && m.phase === 'on' && !remarked.has(m.id));
   const pool = punch ? punch.pool : guest ? 'guest' : remark ? REMARKS[remark.type] : spoken.hostHello ? part.lines : 'hostHello';
   if (dark && chatting && !remark) return; // sonst bleibt es still, bis das Licht da ist
-  const line = next(pool, pool === 'hostHello' ? view.round : undefined);
+  const line = punch?.i !== undefined ? lineOf(pool, punch.i) : next(pool, pool === 'hostHello' ? view.round : undefined); // zur Geste gehört genau dieser Satz
   if (part?.guest && view.lady && !punch && !(dark && remark) && line && (turn.n < 3 || view.t + line.buffer.duration * 1000 > part.until)) return; // erst nach dem Gespräch ist Platz für anderes
   if (remark) remarked.add(remark.id);
   spoken[pool] = (spoken[pool] ?? 0) + 1;
@@ -863,34 +901,60 @@ function runRig(dt, now, on) {
   $('rigDot').style.left = `${50 + x * 50}%`;
 }
 
-// Kamera führen: Der Host bewegt sie, hier gehen nur die Tasten hinaus. Von Hand steht man dahinter und dreht sich mit
-let steered = '', gripped = null;
-function steer(op, turn, zoom, now) {
+// Kamera führen: Der Host entscheidet. Damit es trotzdem flüssig wirkt, läuft die geführte Kamera hier nach derselben Rechnung mit
+const AIM_STEP = 1000 / 12, SETTLED = 600; // so oft geht das Ziel der Maus hinaus, und so lange nach der letzten Bewegung gilt wieder der Host
+let led = null, gripped = null;
+function predict(op, turn, zoom, home, now, dt) {
+  const real = view.cams[op.cam], { dx, dy, wheel } = mouse;
+  Object.assign(mouse, { dx: 0, dy: 0, wheel: 0 });
+  if (led?.cam !== op.cam || led.hand !== op.hand) led = { cam: op.cam, hand: op.hand, at: { yaw: real.yaw, tilt: real.tilt, fov: real.fov }, op: { ...cameras.still(), cam: op.cam, hand: op.hand }, keys: '0 0 0', unsent: false, sentAt: 0, movedAt: now };
+  const keys = `${turn} ${zoom} ${+home}`;
+  if (keys !== led.keys) { led.keys = keys; sendAct('steer', [turn, zoom, +home]); }
+  if (real.broken || real.dirty || (!op.hand && view.ops.some((o) => o.hand && o.cam === op.cam))) { // kaputt, oder jemand führt sie von Hand
+    Object.assign(led, { at: { yaw: real.yaw, tilt: real.tilt, fov: real.fov }, unsent: false });
+    Object.assign(led.op, cameras.still());
+    return;
+  }
+  Object.assign(led.op, { turn, zoom, home });
+  if (home) led.unsent = false;
+  else if (dx || dy || wheel) { cameras.pointAt(led.at, led.op, dx, dy, wheel); led.unsent = true; }
+  cameras.drive(led.at, led.op, dt * 1000);
+  if (led.unsent && now - led.sentAt >= AIM_STEP) { const { yaw, tilt, fov } = led.op.goal; sendAct('aim', [yaw, tilt, fov]); Object.assign(led, { unsent: false, sentAt: now }); }
+  if (led.unsent || turn || zoom || home || Object.values(led.op.pull).some(Boolean)) led.movedAt = now;
+  else if (now - led.movedAt > SETTLED) {
+    led.op.goal = null;
+    for (const k of ['yaw', 'tilt', 'fov']) led.at[k] += (real[k] - led.at[k]) * (1 - Math.exp(-6 * dt));
+  }
+}
+function steer(op, turn, zoom, home, now, dt) {
+  if (op) predict(op, turn, zoom, home, now, dt); else { led = null; Object.assign(mouse, { dx: 0, dy: 0, wheel: 0 }); }
+  me.cam = led && { i: led.cam, ...led.at };
   const shoulder = view.field.by === myId, hand = op?.hand ? op.cam : null, looks = hand ?? (shoulder ? cameras.FIELD : null);
   if (looks !== gripped) {
     gripped = looks;
     $('finder').hidden = looks === null;
     $('finder').classList.toggle('free', shoulder);
     world.setFinder(looks === null ? null : $('finder').getBoundingClientRect());
-    if (hand !== null) Object.assign(me, { yaw: world.camYaw(hand), pitch: 0, camYaw: world.camYaw(hand) });
   }
-  for (const o of view.ops) if (o.turn || o.zoom) every(`servo${o.cam}`, 240, now, () => play('servo', STUDIO(L.CAMS[o.cam]), 0.5));
+  for (const o of view.ops) if (Object.values(o.id === myId && led ? led.op.pull : o.pull).some(Boolean)) every(`servo${o.cam}`, 240, now, () => play('servo', STUDIO(L.CAMS[o.cam]), 0.5));
   if (shoulder) {
     $('finder').classList.toggle('good', cameras.framed(view));
     $('finder').classList.toggle('live', view.live === cameras.FIELD);
     $('finderName').textContent = view.live === cameras.FIELD ? 'Kamera 4, auf Sendung' : 'Kamera 4';
   }
-  if (!op) return void (steered = '');
+  if (!op) return;
   if (hand !== null) {
-    const yaw = world.camYaw(hand);
-    me.yaw += yaw - me.camYaw;
-    Object.assign(me, cameras.behind(hand, yaw), { camYaw: yaw });
-    $('finder').classList.toggle('good', cameras.shows(hand, view.cams[hand], cameras.onScreen(view)));
+    const { yaw, tilt } = led.at;
+    Object.assign(me, cameras.behind(hand, yaw), { yaw, pitch: tilt - cameras.homeOf(hand).tilt });
+    $('finder').classList.toggle('good', cameras.shows(hand, { ...view.cams[hand], ...led.at }, cameras.onScreen(view)));
     $('finder').classList.toggle('live', view.live === hand);
     $('finderName').textContent = view.live === hand ? `Kamera ${hand + 1}, auf Sendung` : `Kamera ${hand + 1}`;
   }
-  const keys = `${turn} ${zoom}`;
-  if (keys !== steered) { steered = keys; sendAct('steer', [turn, zoom]); }
+  else { // am Joystick wandert der Blick auf den Monitor dieser Kamera, die Maus gehört der Kamera
+    const to = world.feedAt(op.cam), dx = to.x - me.x, dz = to.z - me.z, yaw = Math.atan2(-dx, -dz), k = 1 - Math.exp(-7 * dt);
+    me.yaw += Math.atan2(Math.sin(yaw - me.yaw), Math.cos(yaw - me.yaw)) * k;
+    me.pitch += (Math.atan2(to.y - me.eye, Math.hypot(dx, dz)) - me.pitch) * k;
+  }
 }
 
 // ---------- Hauptschleife ----------
@@ -921,7 +985,8 @@ function frame(now) {
     }
     if (place === 'crowd' && (fx || fz || on('Space'))) every('stand', 400, now, () => sendAct('stand'));
     runRig(dt, now, on);
-    steer(op, fx, -fz, now);
+    steer(op, fx, -fz, on('KeyR'), now, dt);
+    fanRing(now);
     const boosted = (view.players.find((p) => p.id === myId)?.boost ?? 0) > view.t, mine = change.heldBy(view, myId);
     $('boost').hidden = !boosted;
     const boxes = (view.sets ?? []).filter((k) => k !== mine).map(L.setBox).concat([L.hostBox(view.host)], curtain.curtainBox(view)); // eine rollende Kulisse schiebt auch Stehende zur Seite

@@ -28,6 +28,7 @@ import { board as weatherBoard, isTool, POUR, running as blowing, TOOLS } from '
 import { board as quizBoard, deskOf, signOf } from './contest.js';
 import { heldBy, NAMES } from './change.js';
 import { offers } from './carry.js';
+import { createPointe } from './pointe.js';
 import { FIELD, freshCams, lens, opOf } from './cameras.js';
 import { front, JOBS, onMark } from './actor.js';
 import { board as cookBoard, FEED, SMOKE } from './cooking.js';
@@ -244,17 +245,18 @@ export function createWorld(canvas, { looks = createLooks() } = {}) {
     const eye = new THREE.PerspectiveCamera(fov, 16 / 9, 0.1, 30);
     const target = new THREE.WebGLRenderTarget(384, 216, { type: THREE.HalfFloatType });
     // Folgt weich der Richtung und dem Zoom aus dem Spielstand
-    let yaw = freshCams()[i].yaw;
-    const aim = (st, dt) => {
-      yaw = damp(yaw, st.yaw, 9, dt);
-      if (Math.abs(eye.fov - st.fov) > 0.01) { eye.fov = damp(eye.fov, st.fov, 9, dt); eye.updateProjectionMatrix(); }
-      const l = lens(i, { yaw });
+    let { yaw, tilt } = freshCams()[i];
+    const aim = (st, dt, own) => { // own: Man führt sie selbst, dann ohne Nachlauf
+      yaw = own ? st.yaw : damp(yaw, st.yaw, 9, dt);
+      tilt = own ? st.tilt : damp(tilt, st.tilt, 9, dt);
+      if (Math.abs(eye.fov - st.fov) > 0.01) { eye.fov = own ? st.fov : damp(eye.fov, st.fov, 9, dt); eye.updateProjectionMatrix(); }
+      const l = lens(i, { yaw, tilt });
       g.rotation.y = yaw; // Objektiv zeigt nach -z
       eye.position.set(...l.eye);
       eye.lookAt(v1.set(...l.look).add(eye.position));
       return l.tilt;
     };
-    return { body, tally, goo, eye, target, aim, get yaw() { return yaw; } };
+    return { body, tally, goo, eye, target, aim };
   });
   const prompter = new THREE.Group();
   prompter.position.set(L.PROMPTER.x, 0, L.PROMPTER.z);
@@ -529,7 +531,19 @@ export function createWorld(canvas, { looks = createLooks() } = {}) {
   const priceButtons = L.PRICES.map(({ x, z }) => { mesh(rbox(0.06, 0.24, 0.34, 0.02), dark, x + 0.03, 1.3, z, scene); return mesh(rbox(0.08, 0.16, 0.26, 0.03), glow('#7b80a0', 0.5), x - 0.02, 1.3, z, scene); });
   const midButton = priceButtons[1]; // der mittlere Knopf: Film, Preis und Notfall-Werbung
   const soldProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(L.SET_SPOT.x - 0.35, 1.02, L.SET_SPOT.z + 0.15); p.visible = false; scene.add(p); return p; }); // verkauft wird auf dem Stand
-const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, -0.1, 0.1); p.visible = false; host.userData.wrists[1].add(p); return p; }); // die freie Hand des Moderators, nach einer richtigen Requisite
+  // Die Pointe mit Requisite: erst in den Händen des Moderators, danach auf seinem Tisch. Jedes Ding hat dort seinen Platz
+  const pointe = createPointe(host), DESK_X = { duck: 0.38, fish: 0.16, crown: -0.2, pineapple: -0.47 }, deskProps = PROPS.map(({ id }) => {
+    const p = item(id), fish = id === 'fish';
+    p.rotation.y = fish ? Math.PI / 2 : Math.PI;
+    p.position.set(L.HOST.x + DESK_X[id], 0, fish ? -4.4 : -4.53);
+    p.visible = false; scene.add(p); standOn(p, 1.025);
+    p.userData.slot = p.position.clone();
+    return p;
+  });
+  const deskCards = new THREE.Group(); // solange er beide Hände braucht, liegen die Karten hier
+  deskCards.position.set(L.HOST.x - 0.02, 1.028, -4.16); scene.add(deskCards);
+  for (let i = 0; i < 3; i++) mesh(rbox(0.13, 0.004, 0.19, 0.002), mat('#fbf7ec', { tex: 'card', bump: 0.2 }), i * 0.008, i * 0.005, 0, deskCards).rotation.y = i * 0.06;
+  let handT = 0, lastHeld = null; // Spielzeit, zwischen zwei Spielständen weitergezählt, und was er zuletzt in der Hand hatte
   // Bühne des Studiogasts: Tischchen mit Hut oder Turm, jonglierte Requisiten fliegen vor ihm
   const TABLE = { x: 3.2, y: 0.62, z: -4.55 };
   mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.04, 28), wood, TABLE.x, TABLE.y - 0.02, TABLE.z, scene);
@@ -658,7 +672,10 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     const facing = v?.facing ?? 1, sneeze = find('sneeze'), curse = find('curse'), theGoat = find('goat');
     const spot = v?.host ?? L.HOST;
     moveModel(host, spot.x, spot.z, dt, spot.moving ? null : hostTurn);
-    hostTurn = spot.moving ? host.rotation.y : turn(hostTurn, Math.atan2(L.CAMS[facing].x - spot.x, L.CAMS[facing].z - spot.z), 5, dt);
+    const inHand = running ? v.handed : null;
+    handT = !v || Math.abs(v.t - handT) > 300 ? v?.t ?? 0 : damp(handT + dt * 1000, v.t + 40, 2, dt);
+    const laying = inHand && spot.at === 'desk' && inHand.until - handT < 700; // zum Ablegen dreht er sich zum Tisch
+    hostTurn = spot.moving ? host.rotation.y : turn(hostTurn, laying ? 0 : Math.atan2(L.CAMS[facing].x - spot.x, L.CAMS[facing].z - spot.z), laying ? 9 : 5, dt);
     host.rotation.z = damp(host.rotation.z, find('fan')?.cling && !reduced.matches ? Math.sin(time * 9) * 0.07 : 0, 10, dt); // der Superfan zerrt an ihm
     bubbleSprite.position.set(host.position.x, 2.55, host.position.z + 0.2);
     const quiet = on('boss'), h = host.userData;
@@ -748,10 +765,18 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       const beat = Math.floor(time / 1.6) % 4;
       reach(host, 1, 0.26 + Math.sin(time * 2.3) * 0.05, (hostTalks ? 1.24 : 1.08) + Math.cos(time * 2.9) * 0.06, 0.38, { shape: ['open', 'point', 'pinch', 'relaxed'][beat], twist: beat === 0 ? -0.8 : 0 });
     }
-    cards.visible = !sneeze && !curse && (!quiet || onAd);
+    // Mit Requisite: die eigene Geste. Kommt etwas dazwischen, hält er sie so lange unten in der Hand
+    const pose = pointe.pose(inHand, handT, time, reduced.matches, !!(sneeze || curse || quiet || onAd || spot.moving)), gesturing = !!pose && !pose.low;
+    if (pose && sneeze) reach(host, 0, -0.05, 1.5 + Math.sin(time * 7) * 0.03, 0.27, { shape: 'pinch', out: 1.1 });
+    if (gesturing) h.mood = pose.mood ?? h.mood;
+    h.face = pose.face ?? null;
+    cards.visible = !sneeze && !curse && (!quiet || onAd) && !gesturing;
+    deskCards.visible = gesturing && spot.at === 'desk';
     cards.rotation.set(effects.includes('wind') && !reduced.matches ? Math.sin(time * 31) * 0.35 : 0, effects.includes('wind') && !reduced.matches ? Math.sin(time * 23) * 0.3 : 0, 0);
-    settle(host, dt, `${!!sneeze}${!!curse}${quiet}`);
+    settle(host, dt, `${!!sneeze}${!!curse}${quiet}${pose ? (pose.low ? 'low' : inHand.item) : ''}`);
     life(host, time, dt);
+    pointe.place();
+    if (inHand) lastHeld = inHand.item;
     faceMaterial.color.lerp(curse ? ANGRY : CALM, 1 - Math.exp(-4 * dt));
     const text = helper?.who === 'host' && helpSays ? helpSays : sneeze ? 'Ha … haa … haaa …' : curse ? 'Verd… also … grrr!' : on('goat') && theGoat.eaten > 0.15 ? 'Äh … ähm … tja …' : on('boss') ? 'Guten Abend, Chef!' : called ? 'Und wer sind Sie?' : away?.phase === 'call' ? WHY[away.why] : me?.caption ?? '';
     bubble.update(text, text);
@@ -773,16 +798,16 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       const st = v?.cams?.[i] ?? {}, blink = Math.sin(time * 14) > 0;
       c.tally.visible = st.broken ? blink : (v?.live ?? 1) === i;
       c.goo.visible = !!st.dirty;
-      const tilt = c.aim(st.yaw === undefined ? freshCams()[i] : st, dt);
-      c.body.rotation.x = damp(c.body.rotation.x, st.broken ? 0.5 : tilt, 6, dt);
+      const own = me?.cam?.i === i, tilt = c.aim(own ? me.cam : st.yaw === undefined ? freshCams()[i] : st, dt, own);
+      c.body.rotation.x = damp(c.body.rotation.x, st.broken ? 0.5 : tilt, own ? 30 : 6, dt);
       c.body.rotation.z = damp(c.body.rotation.z, st.broken ? 0.3 : 0, 6, dt);
       feeds[i].material.map = st.broken ? noise.tex : c.target.texture;
       feeds[i].goo.visible = !!st.dirty;
       frames[i].visible = (v?.live ?? 1) === i;
       cutButtons[i].material.color.set(frames[i].visible ? '#ff2a3a' : '#7b80a0').multiplyScalar(frames[i].visible ? 2 : 0.5);
     });
-    const steers = v?.ops?.find((o) => !o.hand);
-    stick.rotation.set(damp(stick.rotation.x, -(steers?.zoom ?? 0) * 0.4, 14, dt), 0, damp(stick.rotation.z, -(steers?.turn ?? 0) * 0.4, 14, dt));
+    const pull = v?.ops?.find((o) => !o.hand)?.pull; // er neigt sich so weit, wie sich die Kamera wirklich bewegt
+    stick.rotation.set(damp(stick.rotation.x, -(pull?.tilt || pull?.zoom || 0) * 0.4, 14, dt), 0, damp(stick.rotation.z, -(pull?.turn ?? 0) * 0.4, 14, dt));
     // Werbekarte: die Zeit läuft mit der Pause. Neu gezeichnet wird höchstens 20-mal pro Sekunde, und nur während sie zu sehen ist
     if (onAd && !adWas) adTime = 0;
     adWas = onAd;
@@ -875,7 +900,13 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     if (adReady) midButton.material.color.set('#ff2a3a').multiplyScalar(Math.sin(time * 9) > 0 ? 2 : 0.6);
     else midButton.material.color.set('#ffd23f').multiplyScalar(clipReady ? (Math.sin(time * 9) > 0 || stageNow.phase === 'run' ? 2 : 0.6) : priceReady ? 1.8 : 0.25);
     soldProps.forEach((p, i) => { p.visible = selling && stageNow.delivered && PROPS[i].id === stageNow.want; });
-    handProps.forEach((p, i) => { p.visible = v?.handed?.item === PROPS[i].id; });
+    deskProps.forEach((p, i) => {
+      const { id } = PROPS[i], lies = !!v?.table?.includes(id), { slot } = p.userData;
+      if (lies && !p.visible) { if (lastHeld === id) pointe.at(id, p.position); else p.position.copy(slot); } // aus der Hand gleitet sie an ihren Platz
+      if (lies) p.position.lerp(slot, 1 - Math.exp(-9 * dt));
+      p.visible = lies;
+    });
+    if (!inHand) lastHeld = null;
     const held = (v?.players ?? []).map((p) => p.item);
     wallExtinguisher.visible = !held.includes('extinguisher');
     const act = stageNow?.kind === 'guest' && stageNow.phase === 'show' ? stageNow : null, popped = act?.act === 'magic' && v.t < act.shownUntil;
@@ -899,7 +930,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       else if (act.air) { p.rotation.z = juggled(p.position, k, used.length); }
       else p.position.set(TABLE.x, TABLE.y + 0.5, TABLE.z);
     });
-    shelfProps.forEach((p, i) => { p.visible = !held.includes(PROPS[i].id) && v?.handed?.item !== PROPS[i].id && !soldProps[i].visible && !used.includes(PROPS[i].id) && flight?.item !== PROPS[i].id; });
+    shelfProps.forEach((p, i) => { p.visible = !held.includes(PROPS[i].id) && v?.handed?.item !== PROPS[i].id && !deskProps[i].visible && !soldProps[i].visible && !used.includes(PROPS[i].id) && flight?.item !== PROPS[i].id; });
     toolProps.forEach((p, i) => { p.visible = !held.includes(TOOLS[i].id); });
     const own = me && !me.lobby ? v.players.find((p) => p.id === me.id)?.item ?? null : null, offered = own === 'mic' && stageNow?.mic === 'passer';
     myHand(own === 'cam' ? null : own); // durch die eigene Kamera schaut man hindurch
@@ -1153,7 +1184,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     press(name) { pressed[name] = 0.12; myHands.tap(); },
     setFov(f) { playerFov = f; },
     setFinder(box) { finderBox = box; },
-    camYaw: (i) => cams[i].yaw,
+    feedAt: (i) => ({ x: -7.7 + i * 1.7, y: 1.62, z: -6.92 }), // der Monitor einer Kamera in der Regie
     setQuality: (q) => studio.setQuality(q),
     // Alles, was man gerade anfassen kann
     targets(v, me) {
@@ -1190,15 +1221,17 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
         return list;
       }
       // Was man mit den Dingen am Regal, am Brett, an der Wand und an der Kulisse tun kann. Das Zurücklegen bleibt auch dann, wenn das Ding gerade fliegt
-      const spotOf = (item) => {
+      const spotOf = (item, lies) => {
         const pi = PROPS.findIndex((x) => x.id === item), ti = TOOLS.findIndex((x) => x.id === item), si = item.startsWith('sign:') ? (v.stage?.signs ?? []).indexOf(item.slice(5)) : -1;
+        if (lies === 'table') return { at: deskProps[pi].position, seen: true, tight: true };
+        if (lies === 'host') return { at: { x: v.host.x + 0.25, y: 1.1, z: v.host.z + 0.34 }, seen: true, tight: true };
         if (pi >= 0) return { at: L.SHELF_SPOTS[pi], seen: shelfProps[pi].visible, tight: true };
         if (ti >= 0) return { at: { x: L.TOOL_SPOTS[ti].x, y: 0.3, z: L.TOOL_SPOTS[ti].z }, seen: toolProps[ti].visible, tight: true };
         if (si >= 0) return { at: { x: L.SIGNS[si].x, y: 1.5, z: L.SIGNS[si].z }, seen: signHooks[si].g.visible, tight: true };
         return { at: { x: -2.72, y: 1.1, z: L.EXTINGUISHER.z }, seen: true };
       };
       if (player) for (const o of offers(v, player)) {
-        const { at: where, seen, tight } = spotOf(o.item);
+        const { at: where, seen, tight } = spotOf(o.item, o.at);
         if (seen || o.id === 'stow') put(o.id, o.label, where.x, where.y, where.z, { tight });
       }
       if (st?.kind === 'contest' && (st.phase === 'call' || v.pre) && st.who.includes(me.id) && !st.ready[st.who.indexOf(me.id)]) { const d = L.DESKS[st.who.indexOf(me.id)]; put('desk', 'Ans Pult stellen', d.x, 1, d.z, { range: 2.2, wide: true }); }
@@ -1269,7 +1302,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       else if (adOpen) put('adbreak', 'Notfall-Werbepause ausrufen', mid.x, 1.3, mid.z, { hold: 0.8 });
       if (on('blackout')) L.FUSES.forEach((f, i) => put(`fuse${i}`, 'Sicherung umlegen', f.x, 1.4, f.z));
       const runner = on('fan');
-      if (runner) put('fan', !(runner.holders ?? []).length ? 'Superfan fangen' : runner.holders.includes(player?.id) ? 'Superfan führen (E erneuern)' : runner.cling ? 'Superfan wegziehen' : 'Superfan mitfassen', fan.position.x, 1.1, fan.position.z, { range: 2.2, wide: true });
+      if (runner) put('fan', !(runner.holders ?? []).length ? 'Superfan fangen' : runner.cling ? 'Superfan wegziehen' : 'Superfan mitfassen', fan.position.x, 1.1, fan.position.z, { range: 2.2, wide: true });
       if (clock(v) >= v.coffeeAt) put('coffee', 'Kaffee trinken (macht schnell)', L.COFFEE.x, 1.1, L.COFFEE.z);
       if (clock(v) >= v.laughAt) put('laugh', me.funny ? 'Lacher! Jetzt!' : 'Lacher einspielen', L.LAUGH.x, 1.05, L.LAUGH.z);
       if (on('parcel')) {

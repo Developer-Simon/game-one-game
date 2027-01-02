@@ -163,6 +163,14 @@ h1 em { display: block; font-style: normal; font-size: .5em; letter-spacing: 0; 
 #rundown:has(li:nth-child(17)) { gap: .1rem; }
 
 /* Sucherbild, wenn man eine Kamera von Hand führt. Das Bild darin zeichnet world.js */
+/* Superfan im Griff: Der weiße Ring schrumpft, im grünen Band zählt E */
+#ring { position: absolute; left: 50%; top: 38%; --now: 13rem; --outer: 6rem; --inner: 4rem; }
+#ring i { position: absolute; border-radius: 50%; box-sizing: border-box; transform: translate(-50%, -50%); }
+#ring i:first-child { width: var(--outer); height: var(--outer); border: calc((var(--outer) - var(--inner)) / 2) solid rgba(53, 196, 106, .55); }
+#ring i:last-child { width: var(--now); height: var(--now); border: .3rem solid #fff; box-shadow: 0 0 0 1px rgba(14, 16, 24, .6), inset 0 0 0 1px rgba(14, 16, 24, .6); }
+#ring.good i:first-child { border-color: #35c46a; }
+#ring.missed { opacity: .45; }
+#ring.missed i:last-child { border-color: #ff5a72; border-style: dashed; }
 #finder { position: absolute; left: 50%; bottom: 1.25rem; width: min(26rem, 44vw); aspect-ratio: 16 / 9; transform: translateX(-50%); border-radius: .5rem; box-shadow: 0 0 0 .3rem rgba(14, 16, 24, .92), 0 12px 40px rgba(0, 0, 0, .4); transition: box-shadow .2s; }
 #finder.good { box-shadow: 0 0 0 .3rem #35c46a, 0 12px 40px rgba(0, 0, 0, .4); }
 #finder span { position: absolute; left: .5rem; top: .5rem; padding: .15rem .6rem; border-radius: .6rem; font-size: .8125rem; font-weight: 700; background: rgba(14, 16, 24, .85); }

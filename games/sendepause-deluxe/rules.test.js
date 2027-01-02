@@ -4,7 +4,7 @@ import { LEVER, roars } from './layout.js';
 import { createGame } from './rules.js';
 import { worth } from './rating.js';
 import { crew, priceOf, propOf, rng } from './testcrew.js';
-import { COLORS, LEVELS, MISHAPS, PROPS, rescueMishap, tuning } from './mishaps.js';
+import { COLORS, LEVELS, MISHAPS, PROPS, tuning } from './mishaps.js';
 import { aged, allowed, cleanPlan, drawRundown, minutes, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { CLIPS } from './clip.js';
 import * as L from './layout.js';
@@ -234,27 +234,6 @@ test('Requisite: falsche kostet etwas, richtige löst', () => {
   assert.ok(gone(g, m) && g.s.news[0].good && !g.s.players[0].item);
 });
 
-test('Requisite: der Moderator hält die richtige acht Sekunden lang in der freien Hand', () => {
-  const [g, m] = only('prop');
-  const right = PROPS.findIndex((p) => p.id === m.want), wrong = (right + 1) % 4;
-  g.act('p0', 'prop' + wrong); g.act('p0', 'host');
-  assert.equal(g.s.handed, null, 'falsche Requisite wird nicht gehalten');
-  g.act('p0', 'prop' + right); g.act('p0', 'host');
-  assert.deepEqual(g.s.handed, { item: m.want, until: g.s.t + 8000 });
-  g.tick(7000); assert.equal(g.s.handed?.item, m.want, 'noch nicht nach sieben Sekunden');
-  g.tick(1100); assert.equal(g.s.handed, null, 'nach acht Sekunden zurück ins Regal');
-});
-
-test('Requisite: Frau Krawuttke bringt die Requisite in der Werbepause, der Moderator hält sie', () => {
-  const g = crew(2, 7, 'normal', false, ['intro', 'finale']);
-  g.spawn('prop');
-  const m = g.s.mishaps.find((x) => x.type === 'prop');
-  const ctx = { s: g.s, score() {}, fail() {}, say() {}, tune: { bad: 1 } };
-  rescueMishap(ctx, m);
-  assert.deepEqual(g.s.handed, { item: m.want, until: g.s.t + 8000 });
-  assert.ok(!g.s.mishaps.includes(m));
-});
-
 test('Superfan rennt zum Moderator, klammert sich fest und lässt sich wegziehen', () => {
   for (const spot of [HOSTS.kitchen, HOSTS.stand, HOSTS.weather, L.HOST]) {
     const [g, m] = only('fan'); g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 }));
@@ -269,63 +248,8 @@ test('Superfan rennt zum Moderator, klammert sich fest und lässt sich wegziehen
   assert.ok(m.cling && clinging(g.s)); let cost = 0; grope({ s: g.s, tune: { bad: 1 }, score: (n) => { cost += n; } }, m, 1000); assert.ok(Math.abs(cost + 0.6) < 1e-9);
   g.move('p0', { x: 0, z: 3, yaw: 0 }); g.act('p0', 'fan'); assert.ok(g.s.mishaps.includes(m), 'zu weit weg');
   g.move('p0', { x: m.x, z: -3.4, yaw: 0 }); g.act('p0', 'fan'); assert.ok(m.holders.includes('p0') && !gone(g, m), 'packen reicht nicht');
-  for (let t = 0; t < 9000 && !gone(g, m); t += 50) { g.move('p0', { x: L.EXIT.x, z: L.EXIT.z, yaw: 0 }); g.tick(50); if (t % 2000 === 0) g.act('p0', 'fan'); }
+  for (let t = 0; t < 9000 && !gone(g, m); t += 50) { g.move('p0', { x: L.EXIT.x, z: L.EXIT.z, yaw: 0 }); if (m.ring?.left <= 0) g.act('p0', 'fan', 0); g.tick(50); }
   assert.ok(gone(g, m) && g.s.news[0].good, 'an der braunen Tür');
-});
-
-// Superfan im Griff: packen, führen, loslassen. Spuren neben dem Tisch, damit niemand im Weg steht
-const gripped = () => {
-  const [g, m] = only('fan'); g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 }));
-  Object.assign(m, { x: L.FAN_WAY[1].x, z: L.FAN_WAY[1].z, node: 1, off: false, startled: 0 });
-  g.move('p0', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act('p0', 'fan');
-  return [g, m];
-};
-test('Superfan: packen löst ihn nicht, gelöst wird er erst an der braunen Tür', () => {
-  const [g, m] = gripped();
-  assert.ok(!gone(g, m) && m.holders.includes('p0') && !g.s.news.some((n) => n.good && n.type === 'fan'), 'gepackt, aber nicht gelöst');
-  g.move('p0', { x: L.EXIT.x, z: L.EXIT.z, yaw: 0 });
-  for (let t = 0; t < 8000 && !gone(g, m); t += 50) { g.tick(50); if (t % 1000 === 0) g.act('p0', 'fan'); }
-  assert.ok(gone(g, m) && g.s.news[0].good && g.s.news[0].type === 'fan', 'an der Tür gelöst');
-});
-test('Superfan: allein reißt er sich nach drei Sekunden los und läuft zurück zum Moderator', () => {
-  const [g, m] = gripped();
-  g.move('p0', { x: -8, z: -3, yaw: 0 });
-  for (let t = 0; t < 2900; t += 50) g.tick(50);
-  assert.deepEqual(m.holders, ['p0'], 'noch im Griff');
-  for (let t = 0; t < 300; t += 50) g.tick(50);
-  assert.deepEqual(m.holders, [], 'gerissen');
-  const spot = near(g.s.host), d0 = L.distance(m, spot);
-  for (let t = 0; t < 4000; t += 50) g.tick(50);
-  assert.ok(!gone(g, m) && L.distance(m, spot) < d0, 'läuft zurück');
-});
-test('Superfan: wer ihn im Griff hat, erneuert ihn mit E, dann hält er', () => {
-  const [g, m] = gripped();
-  for (let i = 0; i < 8; i++) { for (let t = 0; t < 2000; t += 50) g.tick(50); g.act('p0', 'fan'); }
-  assert.deepEqual(m.holders, ['p0']); assert.ok(!gone(g, m));
-});
-test('Superfan: zu zweit reißt er sich nie los', () => {
-  const [g, m] = gripped();
-  g.move('p1', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act('p1', 'fan');
-  for (let t = 0; t < 20_000; t += 50) g.tick(50);
-  assert.deepEqual([...m.holders].sort(), ['p0', 'p1']); assert.ok(!gone(g, m));
-});
-test('Superfan: geht der Führende, lässt er los, und der Griff am Moderator löst sich', () => {
-  const [g, m] = gripped();
-  Object.assign(m, { cling: true, held: 5000 });
-  g.move('p0', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act('p0', 'fan');
-  assert.ok(!m.cling && m.held === 0 && !clinging(g.s), 'packen lässt den Moderator los');
-  g.leave('p0'); g.tick(50);
-  assert.deepEqual(m.holders, []); assert.ok(!gone(g, m));
-});
-test('Superfan: in der Werbepause reißt er sich nicht los', () => {
-  const [g, m] = gripped();
-  g.move('p0', { x: -8, z: -3, yaw: 0 });
-  g.s.ad = { phase: 'on', left: 0, total: 0, ready: [] };
-  for (let t = 0; t < 10_000; t += 50) g.tick(50);
-  assert.deepEqual(m.holders, ['p0'], 'in der Pause noch im Griff');
-  g.s.ad = null;
-  for (let t = 0; t < 3200; t += 50) g.tick(50);
-  assert.deepEqual(m.holders, [], 'danach reißt er sich los');
 });
 
 test('Superfan: er folgt dem Moderator, hält ihn fest und stutzt, wenn jemand im Weg steht', () => {
@@ -1107,10 +1031,10 @@ test('Kameras: von Hand schnell, per Joystick langsam, an der Kamera hat man Vor
   const g = crew(3, 7, 'normal', false), c = g.s.cams[0], y0 = c.yaw, at = (id, p) => g.move(id, { ...p, yaw: 0 });
   g.act('p0', 'grip0'); assert.ok(!opOf(g.s, 'p0'), 'zu weit weg');
   at('p0', behind(0, c.yaw)); g.act('p0', 'grip0'); at('p1', behind(0, c.yaw)); g.act('p1', 'grip0'); assert.ok(opOf(g.s, 'p0') && !opOf(g.s, 'p1'));
-  g.act('p0', 'steer', [1, 0]); for (let i = 0; i < 10; i++) g.tick(50); const hand = y0 - c.yaw; assert.ok(hand > 0.4, 'D schwenkt nach rechts');
-  g.act('p0', 'steer', [0, 1]); const f = c.fov; for (let i = 0; i < 10; i++) g.tick(50); assert.ok(c.fov < f * 0.7 && c.yaw === y0 - hand);
-  for (const bad of [null, 'x', [1], [NaN, 0], [Infinity, 0], {}]) g.act('p0', 'steer', bad); g.act('p0', 'steer', [-99, 0]); assert.equal(opOf(g.s, 'p0').turn, -1);
-  g.act('p2', 'stick'); assert.ok(!opOf(g.s, 'p2')); at('p2', { x: -4.2, z: -4.7 }); g.act('p2', 'stick'); g.act('p2', 'pick0'); g.act('p2', 'steer', [1, 0]); g.act('p0', 'steer', [0, 0]);
+  g.act('p0', 'steer', [1, 0, 0]); for (let i = 0; i < 10; i++) g.tick(50); const hand = y0 - c.yaw; assert.ok(hand > 0.4, 'D schwenkt nach rechts');
+  g.act('p0', 'steer', [0, 1, 0]); const f = c.fov; for (let i = 0; i < 10; i++) g.tick(50); assert.ok(c.fov < f * 0.7 && c.yaw === y0 - hand);
+  for (const bad of [null, 'x', [1], [1, 0], [NaN, 0, 0], [Infinity, 0, 0], {}]) g.act('p0', 'steer', bad); g.act('p0', 'steer', [-99, 0, 0]); assert.equal(opOf(g.s, 'p0').turn, -1);
+  g.act('p2', 'stick'); assert.ok(!opOf(g.s, 'p2')); at('p2', { x: -4.2, z: -4.7 }); g.act('p2', 'stick'); g.act('p2', 'pick0'); g.act('p2', 'steer', [1, 0, 0]); g.act('p0', 'steer', [0, 0, 0]);
   const y1 = c.yaw; g.tick(500); assert.equal(c.yaw, y1, 'gegen die Hand kommt der Joystick nicht an');
   g.act('p0', 'drop'); c.fov = 24; c.yaw = 0; g.act('p2', 'pick9'); g.tick(500); assert.ok(Math.abs(-c.yaw - 0.8 * STICK_SPEED * 0.5) < 1e-9);
   for (let i = 0; i < 400; i++) g.tick(50); assert.ok(c.yaw >= -1.36, 'mit Anschlag');

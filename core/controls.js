@@ -1,7 +1,8 @@
 // Keyboard, mouse and pointer lock for one player. No three; the DOM is only touched through the canvas and the window it is given.
 // The game decides what a key means through onKey, onUse and the callbacks; this module keeps the pressed keys and the lock state.
+// onLook(dx, dy) gets the mouse in radians, sensitivity applied. If it returns true, the view does not turn.
 export function createControls({ canvas, me, running, playing, sensitivity, soundboard, debug = false,
-                                 onUse, onKey = () => false, onBoardTap = () => {}, onLockChange = () => {} }) {
+                                 onUse, onKey = () => false, onLook = () => false, onBoardTap = () => {}, onLockChange = () => {} }) {
   const keys = new Set();
   let locked = false;
 
@@ -22,8 +23,10 @@ export function createControls({ canvas, me, running, playing, sensitivity, soun
 
   addEventListener('mousemove', (e) => {
     if (!locked || soundboard?.move(e.movementX, e.movementY)) return;
-    me.yaw -= e.movementX * 0.0022 * sensitivity() / 100;
-    me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - e.movementY * 0.0022 * sensitivity() / 100));
+    const rate = 0.0022 * sensitivity() / 100, dx = e.movementX * rate, dy = e.movementY * rate;
+    if (onLook(dx, dy)) return;
+    me.yaw -= dx;
+    me.pitch = Math.max(-1.45, Math.min(1.45, me.pitch - dy));
   });
 
   addEventListener('keydown', (e) => {

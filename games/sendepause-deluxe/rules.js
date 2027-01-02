@@ -1,7 +1,7 @@
 // Reine Spielregeln: kein Netzwerk, kein 3D. Läuft nur beim Host.
 import { TALK } from './speech/talk.js';
 import { pull, worth } from './rating.js';
-import { ANYTIME, COLORS, CURSES, hold, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
+import { ANYTIME, COLORS, CURSES, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
 import * as overtime from './overtime.js';
 import { aged, buildRundown, cleanPlan, drawRundown, FAR_OFF, moveEnd, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
@@ -21,6 +21,7 @@ import * as curtain from './curtain.js';
 import { freshInterns } from './interns.js';
 import * as doors from './doors.js';
 import * as fan from './fan.js';
+import * as punch from './punch.js';
 import * as cameras from './cameras.js';
 import * as carry from './carry.js';
 import * as host from './host.js';
@@ -38,7 +39,7 @@ export const GREEN = 0.4;          // Tonpegel zwischen -GREEN und +GREEN ist gu
 export const LOW_MOOD = 0.25;
 export const BOSS_GRACE = 1200;
 const POSTS = ['control', 'booth', 'crowd'];
-const GOOD = 7, BAD = -12, CLAP_WINDOW = 1500, FUSE_WINDOW = 2500, EAT_TIME = 13_000;
+const CLUTTER = -3, GOOD = 7, BAD = -12, CLAP_WINDOW = 1500, FUSE_WINDOW = 2500, EAT_TIME = 13_000;
 const STAGES = { cooking, shopping, clip, guest, weather, quiz: contest, outside };
 
 // events: false schaltet die zufälligen Pannen ab (für Tests)
@@ -81,7 +82,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     t: 0, rating: 50, news: [], mishaps: [], facing: 1, live: 1, level: 0, mood: 0.8,
     cams: cameras.freshCams(), field: cameras.freshField(), ops: [], host: host.freshHost(), lostFor: 0, moanAt: 0, speaker: 'host', trouble: { picture: false, sound: false, crowd: false },
     coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, laughs: 0, danceAt: 0, stage: null, seat: null, lady: null, line: null, spot: null, spots: 0, spotAt: 0, master: null,
-    standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null, handed: null, acts: null, novel: [], probes: [],
+    standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null, ...punch.freshTable(), acts: null, novel: [], probes: [],
     change: null, chef: null, interns: freshInterns(), sets: change.place(s.rundown), curtain: curtain.freshCurtain(), doors: doors.freshDoors(),
   });
   fresh();
@@ -128,6 +129,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
 
   const spawn = (type) => {
     if (!can(type) || find(type) || (s.novel.includes(type) && s.mishaps.length)) return; // eine neue Panne kommt allein
+    if (type === 'prop' && s.handed) return; // die letzte Pointe ist noch nicht vorbei
     const def = MISHAPS[type];
     met.add(type);
     const m = { id: ++counter, type, phase: def.warn ? 'warn' : 'on', left: warnOf(type) || timeFor(type) };
@@ -139,7 +141,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       const colors = shuffle(COLORS), i = Math.floor(random() * SYMBOLS.length);
       Object.assign(m, { spot: Math.floor(random() * PARCEL_SPOTS.length), symbol: SYMBOLS[i], colors, answer: colors[i] });
     }
-    if (type === 'fan') Object.assign(m, { x: EXIT.x, z: EXIT.z, node: -1, off: false, cling: false, held: 0, startled: 0, holders: [], grip: 0 });
+    if (type === 'fan') Object.assign(m, { x: EXIT.x, z: EXIT.z, node: -1, off: false, cling: false, held: 0, startled: 0, holders: [], ring: null, screams: 0 });
     if (type === 'prop') m.want = pick(PROPS).id;
     if (type === 'blackout') m.fuses = {};
     if (type === 'camera') {
@@ -186,7 +188,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s.seat = null;
     s.lady = s.line = s.spot = s.standin = null;
     s.ad = null;
-    s.handed = null;
+    Object.assign(s, punch.freshTable());
     s.phase = 'over';
     rate(); // nach der Sendung gilt der Vorschlag für die jetzige Crew
   };
@@ -377,7 +379,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         record = createRecord(); // die Probe hat nichts in die Statistik geschrieben
       }
       s.t += dt;
-      if (s.handed && s.t >= s.handed.until) s.handed = null;
+      punch.tick(s);
       const brk = !!s.ad; // die letzte Sekunde der Pause bleibt Pause, auch wenn sie jetzt endet
       // Erst die Pause: Ihr Ende sieht die Uhren so, wie sie am Ende des letzten Ticks standen. Danach das Einfrieren
       if (brk) { adbreak.tick(ctx, dt); adbreak.freeze(s, dt); nextAt += dt; }
@@ -409,6 +411,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
           nextAt = s.t + (type ? tune.every * (0.85 + random() * 0.3) : 1500);
         }
       }
+      if (!frozen && !brk) for (const item of punch.clutter(s, dt)) { score(CLUTTER * tune.bad); say('Der Tisch des Moderators sieht aus wie ein Flohmarkt.', false, 'clutter', null, item); }
       record.watch(s, dt, !frozen && !brk && !clip.offAir(s.stage));
       if (s.rating <= 0 || s.t >= showTime(s.rundown)) end();
     },
@@ -493,7 +496,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       if (name === 'goat') { const m = active('goat'); if (m && !m.holder && distance(p, m) < 3.5) m.holder = id; }
       if (name === 'host') {
         const m = active('prop');
-        if (m && p.item === m.want) { const item = p.item; p.item = null; resolve(m, true, p); hold(s, item); }
+        if (m && p.item === m.want) { const item = p.item; p.item = null; resolve(m, true, p); punch.hand(s, item); }
         else if (m && PROPS.some((x) => x.id === p.item)) { p.item = null; score(-3); say('bringt das Falsche. Der Moderator tut so, als wäre es ein Witz.', false, 'silly', p.name, 'wrongProp'); }
       }
       if (name === 'fuse' && i < 2) {
@@ -504,7 +507,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
           if ([0, 1].every((k) => s.t - (m.fuses[k] ?? -Infinity) <= window)) resolve(m, true, p);
         }
       }
-      if (name === 'fan') { const m = active('fan'); if (m && (fan.leads(m, id) || distance(p, m) < 2.8)) fan.grab(m, p); } // packen oder Griff erneuern, gelöst wird er erst an der Tür
+      if (name === 'fan') { const m = active('fan'); if (m && (fan.leads(m, id) || distance(p, m) < fan.REACH)) fan.grab(ctx, m, p, value); } // packen oder den Ring treffen, gelöst wird er erst an der Tür
       if (name === 'coffee' && clock(s) >= s.coffeeAt) { p.boost = clock(s) + 14_000; s.coffeeAt = clock(s) + 22_000; }
       if (name === 'laugh' && clock(s) >= s.laughAt) { // value misst der Rechner des Spielers: 1 genau nach der Pointe, -1 mitten im Satz
         const now = clock(s);

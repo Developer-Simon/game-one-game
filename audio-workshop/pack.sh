@@ -15,7 +15,9 @@ lines, check = json.load(open(sys.argv[1])), json.load(open("output/speech/check
 for n, l in enumerate(lines["hostCurse"], 1): l.update({k: v for k, v in check.get(f"hostCurse-{n}", {}).items() if k in ("from", "to")})  # ohne neue Aufnahme bleiben die Zeiten
 json.dump(lines, open(sys.argv[1], "w"), ensure_ascii=False, indent=2)
 PY
-# Länge jedes Redebeitrags im Interview, danach richtet sich der Sprecherwechsel in rules.js
+# Länge jedes Redebeitrags im Interview, danach richtet sich der Sprecherwechsel in rules.js. Dazu die Länge der Pointen mit Requisite für punch.js
 { echo "// Erzeugt von audio-workshop/pack.sh: je Gespräch die Sekunden von Moderator, Gast, Moderator …"; echo "export const TALK = ["
-  for d in 0 1 2; do row=; for f in hostTalk-$((d*4+1)) guest-$((d*3+1)) hostTalk-$((d*4+2)) guest-$((d*3+2)) hostTalk-$((d*4+3)) guest-$((d*3+3)) hostTalk-$((d*4+4)); do row+="$(LC_ALL=C printf %.1f "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$to/$f.mp3")"), "; done; echo "  [${row%, }],"; done; echo "];"; } > "$to/talk.js"
+  for d in 0 1 2; do row=; for f in hostTalk-$((d*4+1)) guest-$((d*3+1)) hostTalk-$((d*4+2)) guest-$((d*3+2)) hostTalk-$((d*4+3)) guest-$((d*3+3)) hostTalk-$((d*4+4)); do row+="$(LC_ALL=C printf %.1f "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$to/$f.mp3")"), "; done; echo "  [${row%, }],"; done; echo "];"
+  echo "// Dasselbe für die Pointen mit Requisite"; row=
+  for p in duck fish crown pineapple; do row+="$p: [$(for n in 1 2; do LC_ALL=C printf "%.1f " "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$to/$p-$n.mp3")"; done | sed 's/ $//; s/ /, /')], "; done; echo "export const PUNCH = { ${row%, } };"; } > "$to/talk.js"
 du -sh "$to"

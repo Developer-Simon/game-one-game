@@ -163,7 +163,7 @@ export const simulate = (n, level, skill, runs = 40, plan = null) => {
         const q = g.s.players.find((x) => x.id === id); if (!q) continue;
         const dx = L.EXIT.x - q.x, dz = L.EXIT.z - q.z, d = Math.hypot(dx, dz) || 1, k = Math.min(d, 0.25) / d;
         g.move(id, { x: q.x + dx * k, z: q.z + dz * k, yaw: 0 });
-        if (m.holders.length === 1 && m.grip < 1000) g.act(id, 'fan');
+        if (m.ring?.left <= 50 && m.ring.left > -50) g.act(id, 'fan', z() < skill ? 0 : 9999); // trifft den Ring so gut, wie er sonst arbeitet
       }
       for (const [key, j] of jobs) if ((j.left -= 100) <= 0) { jobs.delete(key); finish(j, z() < skill); if (g.s.phase !== 'running') break; }
       if (g.s.phase !== 'running') break;
