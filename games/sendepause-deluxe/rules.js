@@ -139,7 +139,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       const colors = shuffle(COLORS), i = Math.floor(random() * SYMBOLS.length);
       Object.assign(m, { spot: Math.floor(random() * PARCEL_SPOTS.length), symbol: SYMBOLS[i], colors, answer: colors[i] });
     }
-    if (type === 'fan') Object.assign(m, { x: EXIT.x, z: EXIT.z, node: -1, off: false, cling: false, held: 0, startled: 0, holders: [], grip: 0 });
+    if (type === 'fan') Object.assign(m, { x: EXIT.x, z: EXIT.z, node: -1, off: false, cling: false, held: 0, startled: 0, holders: [], ring: null, screams: 0 });
     if (type === 'prop') m.want = pick(PROPS).id;
     if (type === 'blackout') m.fuses = {};
     if (type === 'camera') {
@@ -504,7 +504,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
           if ([0, 1].every((k) => s.t - (m.fuses[k] ?? -Infinity) <= window)) resolve(m, true, p);
         }
       }
-      if (name === 'fan') { const m = active('fan'); if (m && (fan.leads(m, id) || distance(p, m) < 2.8)) fan.grab(m, p); } // packen oder Griff erneuern, gelöst wird er erst an der Tür
+      if (name === 'fan') { const m = active('fan'); if (m && (fan.leads(m, id) || distance(p, m) < 2.8)) fan.grab(ctx, m, p, value); } // packen oder den Ring treffen, gelöst wird er erst an der Tür
       if (name === 'coffee' && clock(s) >= s.coffeeAt) { p.boost = clock(s) + 14_000; s.coffeeAt = clock(s) + 22_000; }
       if (name === 'laugh' && clock(s) >= s.laughAt) { // value misst der Rechner des Spielers: 1 genau nach der Pointe, -1 mitten im Satz
         const now = clock(s);

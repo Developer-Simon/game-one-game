@@ -1270,7 +1270,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       else if (adOpen) put('adbreak', 'Notfall-Werbepause ausrufen', mid.x, 1.3, mid.z, { hold: 0.8 });
       if (on('blackout')) L.FUSES.forEach((f, i) => put(`fuse${i}`, 'Sicherung umlegen', f.x, 1.4, f.z));
       const runner = on('fan');
-      if (runner) put('fan', !(runner.holders ?? []).length ? 'Superfan fangen' : runner.holders.includes(player?.id) ? 'Superfan führen (E erneuern)' : runner.cling ? 'Superfan wegziehen' : 'Superfan mitfassen', fan.position.x, 1.1, fan.position.z, { range: 2.2, wide: true });
+      if (runner) put('fan', !(runner.holders ?? []).length ? 'Superfan fangen' : runner.cling ? 'Superfan wegziehen' : 'Superfan mitfassen', fan.position.x, 1.1, fan.position.z, { range: 2.2, wide: true });
       if (clock(v) >= v.coffeeAt) put('coffee', 'Kaffee trinken (macht schnell)', L.COFFEE.x, 1.1, L.COFFEE.z);
       if (clock(v) >= v.laughAt) put('laugh', me.funny ? 'Lacher! Jetzt!' : 'Lacher einspielen', L.LAUGH.x, 1.05, L.LAUGH.z);
       if (on('parcel')) {

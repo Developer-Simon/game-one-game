@@ -269,63 +269,8 @@ test('Superfan rennt zum Moderator, klammert sich fest und lässt sich wegziehen
   assert.ok(m.cling && clinging(g.s)); let cost = 0; grope({ s: g.s, tune: { bad: 1 }, score: (n) => { cost += n; } }, m, 1000); assert.ok(Math.abs(cost + 0.6) < 1e-9);
   g.move('p0', { x: 0, z: 3, yaw: 0 }); g.act('p0', 'fan'); assert.ok(g.s.mishaps.includes(m), 'zu weit weg');
   g.move('p0', { x: m.x, z: -3.4, yaw: 0 }); g.act('p0', 'fan'); assert.ok(m.holders.includes('p0') && !gone(g, m), 'packen reicht nicht');
-  for (let t = 0; t < 9000 && !gone(g, m); t += 50) { g.move('p0', { x: L.EXIT.x, z: L.EXIT.z, yaw: 0 }); g.tick(50); if (t % 2000 === 0) g.act('p0', 'fan'); }
+  for (let t = 0; t < 9000 && !gone(g, m); t += 50) { g.move('p0', { x: L.EXIT.x, z: L.EXIT.z, yaw: 0 }); if (m.ring?.left <= 0) g.act('p0', 'fan', 0); g.tick(50); }
   assert.ok(gone(g, m) && g.s.news[0].good, 'an der braunen Tür');
-});
-
-// Superfan im Griff: packen, führen, loslassen. Spuren neben dem Tisch, damit niemand im Weg steht
-const gripped = () => {
-  const [g, m] = only('fan'); g.s.players.forEach((p) => g.move(p.id, { x: -8, z: -3, yaw: 0 }));
-  Object.assign(m, { x: L.FAN_WAY[1].x, z: L.FAN_WAY[1].z, node: 1, off: false, startled: 0 });
-  g.move('p0', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act('p0', 'fan');
-  return [g, m];
-};
-test('Superfan: packen löst ihn nicht, gelöst wird er erst an der braunen Tür', () => {
-  const [g, m] = gripped();
-  assert.ok(!gone(g, m) && m.holders.includes('p0') && !g.s.news.some((n) => n.good && n.type === 'fan'), 'gepackt, aber nicht gelöst');
-  g.move('p0', { x: L.EXIT.x, z: L.EXIT.z, yaw: 0 });
-  for (let t = 0; t < 8000 && !gone(g, m); t += 50) { g.tick(50); if (t % 1000 === 0) g.act('p0', 'fan'); }
-  assert.ok(gone(g, m) && g.s.news[0].good && g.s.news[0].type === 'fan', 'an der Tür gelöst');
-});
-test('Superfan: allein reißt er sich nach drei Sekunden los und läuft zurück zum Moderator', () => {
-  const [g, m] = gripped();
-  g.move('p0', { x: -8, z: -3, yaw: 0 });
-  for (let t = 0; t < 2900; t += 50) g.tick(50);
-  assert.deepEqual(m.holders, ['p0'], 'noch im Griff');
-  for (let t = 0; t < 300; t += 50) g.tick(50);
-  assert.deepEqual(m.holders, [], 'gerissen');
-  const spot = near(g.s.host), d0 = L.distance(m, spot);
-  for (let t = 0; t < 4000; t += 50) g.tick(50);
-  assert.ok(!gone(g, m) && L.distance(m, spot) < d0, 'läuft zurück');
-});
-test('Superfan: wer ihn im Griff hat, erneuert ihn mit E, dann hält er', () => {
-  const [g, m] = gripped();
-  for (let i = 0; i < 8; i++) { for (let t = 0; t < 2000; t += 50) g.tick(50); g.act('p0', 'fan'); }
-  assert.deepEqual(m.holders, ['p0']); assert.ok(!gone(g, m));
-});
-test('Superfan: zu zweit reißt er sich nie los', () => {
-  const [g, m] = gripped();
-  g.move('p1', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act('p1', 'fan');
-  for (let t = 0; t < 20_000; t += 50) g.tick(50);
-  assert.deepEqual([...m.holders].sort(), ['p0', 'p1']); assert.ok(!gone(g, m));
-});
-test('Superfan: geht der Führende, lässt er los, und der Griff am Moderator löst sich', () => {
-  const [g, m] = gripped();
-  Object.assign(m, { cling: true, held: 5000 });
-  g.move('p0', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act('p0', 'fan');
-  assert.ok(!m.cling && m.held === 0 && !clinging(g.s), 'packen lässt den Moderator los');
-  g.leave('p0'); g.tick(50);
-  assert.deepEqual(m.holders, []); assert.ok(!gone(g, m));
-});
-test('Superfan: in der Werbepause reißt er sich nicht los', () => {
-  const [g, m] = gripped();
-  g.move('p0', { x: -8, z: -3, yaw: 0 });
-  g.s.ad = { phase: 'on', left: 0, total: 0, ready: [] };
-  for (let t = 0; t < 10_000; t += 50) g.tick(50);
-  assert.deepEqual(m.holders, ['p0'], 'in der Pause noch im Griff');
-  g.s.ad = null;
-  for (let t = 0; t < 3200; t += 50) g.tick(50);
-  assert.deepEqual(m.holders, [], 'danach reißt er sich los');
 });
 
 test('Superfan: er folgt dem Moderator, hält ihn fest und stutzt, wenn jemand im Weg steht', () => {

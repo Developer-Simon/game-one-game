@@ -145,6 +145,7 @@ export const SOUNDS = {
   // Umbau, Wetter, Quiz
   roll: (c, o, t) => { noise(c, o, t, { time: 0.4, freq: 210, q: 1.2, gain: 0.5, attack: 0.06, hold: 0.25 }); for (let i = 0; i < 3; i++) noise(c, o, t + i * 0.12 + rnd(0, 0.03), { time: 0.03, freq: rnd(900, 1500), q: 4, gain: 0.18 }); },
   curtain: (c, o, t) => { noise(c, o, t, { time: 0.75, freq: 1500, q: 0.7, gain: 0.35, attack: 0.12, hold: 0.35 }); for (let i = 0; i < 7; i++) noise(c, o, t + i * 0.085 + rnd(0, 0.03), { time: 0.025, freq: rnd(3200, 4600), q: 7, gain: 0.3 }); },
+  hold: (c, o, t) => { thump(c, o, t, 0.5, 210, 120, 0.1); tone(c, o, t + 0.03, { from: 520, to: 780, time: 0.12, gain: 0.18 }); }, // Superfan: der Griff sitzt
   lock: (c, o, t) => { thump(c, o, t, 0.8, 170, 70, 0.12); noise(c, o, t + 0.07, { time: 0.03, freq: 3000, q: 2, gain: 0.6 }); },
   rain: (c, o, t) => { noise(c, o, t, { time: 1.1, freq: 5200, q: 0.4, gain: 0.16, attack: 0.25, hold: 0.5 }); for (let i = 0; i < 6; i++) tone(c, o, t + rnd(0, 0.8), { from: rnd(900, 1700), to: rnd(400, 700), time: 0.04, gain: 0.06 }); },
   flakes: (c, o, t) => { for (let i = 0; i < 4; i++) noise(c, o, t + rnd(0, 0.35), { time: 0.05, freq: rnd(3500, 7000), q: 1.5, gain: 0.13 }); },

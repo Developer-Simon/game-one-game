@@ -37,7 +37,7 @@ import * as rehearsal from './rehearsal.js';
 import * as adbreak from './adbreak.js';
 import { preview } from './preview.js';
 import { render } from './paper.js';
-import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
+import { green, LEAD as FAN_LEAD, leads as leadsFan, SHOW } from './fan.js';
 import { lateText, overdue, tasks } from './overtime.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createControls } from '../../core/controls.js';
@@ -624,10 +624,33 @@ world.setQuality($('quality').checked ? 'high' : 'low');
 let target = null;
 const forward = new THREE.Vector3();
 
+// Superfan im Griff: wann der Ring in der Mitte steht, rechnet dieser Rechner. So zählt ein Treffer auch bei langsamer Leitung
+let ring = null, hits = 0;
+function fanRing(now) {
+  const m = view.mishaps.find((x) => x.type === 'fan' && x.phase === 'on' && leadsFan(x, myId));
+  if (!m) { hits = 0; ring = null; $('ring').hidden = true; return; }
+  if (m.hits > hits) { play('hold', null, 0.6); $('ring').animate?.([{ filter: 'brightness(2)' }, { filter: 'none' }], 250); }
+  hits = m.hits;
+  if (view.ad || !m.ring || view.mishaps.some((x) => x.type === 'boss' && x.phase === 'on')) ring = null;
+  else if (ring?.n !== m.ring.n || ring.id !== m.id || m.ring.left > SHOW) ring = { id: m.id, n: m.ring.n, due: receivedAt + m.ring.left };
+  const off = ring && now - ring.due, zone = green(view, m);
+  const seen = !!ring && off > -SHOW && off < zone / 2 + 120;
+  $('ring').hidden = !seen;
+  if (!seen) return;
+  const size = (ms) => 2 * Math.max(0.2, 2.6 - 3.9 * ms / SHOW); // Durchmesser in rem
+  $('ring').style.setProperty('--now', `${size(off)}rem`);
+  $('ring').style.setProperty('--outer', `${size(-zone / 2)}rem`);
+  $('ring').style.setProperty('--inner', `${size(zone / 2)}rem`);
+  $('ring').classList.toggle('good', Math.abs(off) <= zone / 2);
+  $('ring').classList.toggle('missed', m.ring.missed.includes(myId));
+}
+const ringTiming = () => (ring && !$('ring').hidden ? Math.round(performance.now() - ring.due) : null);
+
 function findTarget() {
   forward.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch));
   if (change.heldBy(view, myId)) return { id: 'letgo', label: 'Loslassen' };
   if (cameras.opOf(view, myId)) return { id: 'drop', label: 'Loslassen' };
+  if (view.mishaps.some((m) => m.type === 'fan' && m.phase === 'on' && leadsFan(m, myId))) return { id: 'fan', label: 'Festhalten, wenn der Ring im grünen Bereich ist' }; // wer ihn führt, hat keine Hand frei
   const look = { eye: world.camera.position, forward, here: L.roomOf(me.x, me.z), roomOf: L.roomOf };
   const best = pickTarget(world.targets(view, me), look);
   if (best) return best;
@@ -637,7 +660,7 @@ function findTarget() {
   return pickMate(view.players, { ...look, me: { id: myId, x: me.x, z: me.z, item: view.players.find((p) => p.id === myId)?.item }, time: view.t });
 }
 
-const PRESS_SOUNDS = { cut: 'click', quieter: 'click', louder: 'click', lever: 'lever', beep: 'beep', cable: 'snip', clap: 'clap', goat: 'goat', extinguisher: 'pickup', fire: 'spray', cam: 'rattle', fuse: 'lever', prop: 'pickup', host: 'pickup', fan: 'squeal', coffee: 'coffee', laugh: 'click', grip: 'lock', stick: 'click', drop: 'lock', table: 'lock', mic: 'pickup', shoulder: 'lock', ask: 'click', turn: 'rustle', shoo: 'click', price: 'click', film: 'lever', sit: 'seat', undesk: 'seat', sign: 'pickup', chair: 'seat', read: 'click', hide: 'pickup', pull: 'pickup', stack: 'pickup', toss: 'toss', grab: 'lock', letgo: 'lock', sun: 'click', wind: 'lever', thunder: 'click', tool: 'pickup', pour: 'pickup', desk: 'seat', answer: 'buzzer', mark: 'seat', feed: 'pickup', throw: 'plop', stir: 'stir', cool: 'click', curtain: 'pickup', stow: 'pickup' };
+const PRESS_SOUNDS = { cut: 'click', quieter: 'click', louder: 'click', lever: 'lever', beep: 'beep', cable: 'snip', clap: 'clap', goat: 'goat', extinguisher: 'pickup', fire: 'spray', cam: 'rattle', fuse: 'lever', prop: 'pickup', host: 'pickup', fan: 'click', coffee: 'coffee', laugh: 'click', grip: 'lock', stick: 'click', drop: 'lock', table: 'lock', mic: 'pickup', shoulder: 'lock', ask: 'click', turn: 'rustle', shoo: 'click', price: 'click', film: 'lever', sit: 'seat', undesk: 'seat', sign: 'pickup', chair: 'seat', read: 'click', hide: 'pickup', pull: 'pickup', stack: 'pickup', toss: 'toss', grab: 'lock', letgo: 'lock', sun: 'click', wind: 'lever', thunder: 'click', tool: 'pickup', pour: 'pickup', desk: 'seat', answer: 'buzzer', mark: 'seat', feed: 'pickup', throw: 'plop', stir: 'stir', cool: 'click', curtain: 'pickup', stow: 'pickup' };
 const sound = (id) => play(id === 'prop0' ? 'quack' : PRESS_SOUNDS[id.replace(/\d/, '')]);
 const use = createUse({
   onStart(t) {
@@ -653,7 +676,7 @@ const use = createUse({
     if (t.hold) return sendAct(t.id);
     world.press(t.id);
     if (t.id === 'beep') { beepedAt = performance.now(); bleep(); }
-    sendAct(t.id, t.id === 'beep' ? me.curse?.progress ?? 0 : t.id === 'laugh' ? laughTiming() : t.value); // Timing lokal gemessen, damit Lag nicht stört
+    sendAct(t.id, t.id === 'beep' ? me.curse?.progress ?? 0 : t.id === 'laugh' ? laughTiming() : t.id === 'fan' ? ringTiming() : t.value); // Timing lokal gemessen, damit Lag nicht stört
   },
   onEnd() { me.holding = false; $('prompt').classList.remove('down'); },
 });
@@ -675,6 +698,7 @@ const rolled = {}; // wo eine Kulisse beim letzten Bild stand
 let filmPhase = null; // damit Start und Schwarzbild nur einmal klingen
 let adWas = false; // lief eben noch die Werbepause?
 const REACH_START = 3000; // contest.js: so lange reicht der Gast ein Zeichen, bevor die Antwort fällt (REACH)
+let screamed = ''; // der letzte Schrei des Superfans
 function ambience(now) {
   const find = (type) => view.mishaps.find((m) => m.type === type), here = L.roomOf(me.x, me.z);
   const goat = find('goat'), fire = find('fire'), parcel = find('parcel'), boss = find('boss');
@@ -701,7 +725,8 @@ function ambience(now) {
   if (looks) { once('door', boss, () => play('door', STUDIO(L.EXIT), 1.3)); every('heart', 850, now, () => play('heartbeat')); }
   if (blackout?.phase === 'warn') once('flicker', blackout, () => play('flicker'));
   if (blackout?.phase === 'on') once('dark', blackout, () => play('powerdown'));
-  if (fan) every('fan', fan.phase === 'warn' ? 1300 : 2100, now, () => play('squeal', fan.phase === 'warn' ? { ...L.EXIT, room: 'flur' } : STUDIO(fan), 1.3) + 500);
+  if (fan?.phase === 'warn') every('fan', 4000, now, () => play('squeal', { ...L.EXIT, room: 'flur' }, 1.3));
+  if (fan?.screams && screamed !== `${fan.id} ${fan.screams}`) { screamed = `${fan.id} ${fan.screams}`; play('squeal', STUDIO(fan), 1.3); } // wann er schreit, entscheidet der Host
   // Kochen: Das Zischen kommt nur über die Kopfhörer in der Tonkabine, bis der Topf wirklich raucht
   const pot = view.stage?.kind === 'cooking' ? view.stage : null;
   if (pot?.hot && (L.roomOf(me.x, me.z) === 'booth' || pot.hot > cooking.SMOKE)) every('hiss', 620, now, () => play('hiss', pot.hot > cooking.SMOKE ? STUDIO(L.STOVE) : null, pot.hot > cooking.SMOKE ? 1.2 : 0.8));
@@ -954,6 +979,7 @@ function frame(now) {
     if (place === 'crowd' && (fx || fz || on('Space'))) every('stand', 400, now, () => sendAct('stand'));
     runRig(dt, now, on);
     steer(op, fx, -fz, on('KeyR'), now, dt);
+    fanRing(now);
     const boosted = (view.players.find((p) => p.id === myId)?.boost ?? 0) > view.t, mine = change.heldBy(view, myId);
     $('boost').hidden = !boosted;
     const boxes = (view.sets ?? []).filter((k) => k !== mine).map(L.setBox).concat([L.hostBox(view.host)], curtain.curtainBox(view)); // eine rollende Kulisse schiebt auch Stehende zur Seite
