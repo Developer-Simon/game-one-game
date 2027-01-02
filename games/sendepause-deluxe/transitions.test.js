@@ -22,7 +22,7 @@ const skip = (g) => g.s.players.forEach((p) => { if (!probe(g).votes.includes(p.
 // Wo alle Figuren und Kulissen gerade stehen. Wer nicht da ist, fehlt
 const spots = ({ s }) => {
   const lady = s.lady && L.guestAt(s.lady, s.t, s.lady.desk === undefined ? undefined : L.deskPath(s.lady.desk)), chef = s.stage?.chef ?? s.chef, c = chef && L.guestAt(chef, s.t, L.CHEF_PATH);
-  return { host: s.host, interns: s.interns, lady, chef: c, ...Object.fromEntries(s.sets.map((k) => ['sets:' + k.id, k])) };
+  return { host: s.host, interns: s.interns.here ? s.interns : null, lady, chef: c, ...Object.fromEntries(s.sets.map((k) => ['sets:' + k.id, k])) };
 };
 const watch = (g) => {
   let last = null;
@@ -92,6 +92,17 @@ test('Umbauprobe: erst mit geschlossenem Vorhang geschafft, und die Kulisse blei
   rope(); g.tick(DT); assert.equal(probe(g).step, 'dark');
   until(g, () => probe(g)?.id === 'cooking');
   assert.ok(next.at === 'stage' && g.s.sets.find((k) => k.id === 'kitchen').at === 'stage');
+});
+test('Praktikanten: nicht da, bis es Arbeit gibt, herein durch die Tür und nach der letzten Probe wieder hinaus', () => {
+  const s = { sets: setUp('kitchen'), interns: freshInterns(), curtain: { open: false } }, i = s.interns;
+  const run = (want, last, ms, each = () => {}) => { for (let t = 0; t < ms; t += DT) { build(s, DT, want, false, last); if (i.here) { each(); } } };
+  run('kitchen', false, 2000); assert.equal(i.here, false);
+  build(s, DT, null); assert.ok(i.here && i.x > L.GATE.x && i.z > 0, 'vor der Studiotür');
+  let door = false; run(null, false, 20_000, () => { door ||= L.distance(i, L.DOORS.studio) < 0.2; });
+  assert.ok(door && i.here && i.x > L.GATE.x && i.z < -0.5, 'durch die Tür, danach warten sie im Lager');
+  door = false; run(null, true, 10_000, () => { door ||= L.distance(i, L.DOORS.studio) < 0.2; });
+  assert.ok(door && !i.here && !s.curtain.open);
+  run(null, true, 2000); assert.equal(i.here, false, 'ohne Arbeit kommen sie nicht wieder');
 });
 test('Umbauprobe übersprungen: die Praktikanten bauen trotzdem auf', () => {
   const g = start(['cooking', 'shopping'], { seen: ['basics', 'shopping'] });

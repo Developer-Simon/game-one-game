@@ -1,17 +1,21 @@
-// Die Praktikanten: Im Vorlauf bauen sie zwischen den Proben um. Sonst stehen sie im Lager. Reine Regeln, läuft nur beim Host.
+// Die Praktikanten: Im Vorlauf bauen sie zwischen den Proben um. Sie kommen erst zur Studiotür herein, wenn es etwas zu tun gibt,
+// warten danach im Lager und gehen nach der letzten Probe wieder. Reine Regeln, läuft nur beim Host.
 import { CURTAIN, DEPOT, distance, GATE, SET_SPOT, setBox } from './layout.js';
 
 export const WALK = 2.6, ROLL = 3.6, HASTE = 1.6; // m/s, und wie viel schneller sie in Eile sind
 const PATIENCE = 3000; // so lange lassen sie jemandem aus der Crew die Kulisse, bevor sie selbst anpacken
-const HOME = { x: 14.2, z: -1.5 }, ROPE = { x: 13.7, z: CURTAIN.z }, GRIP = 1.35, LANE = -3.2;
+const HOME = { x: 14.2, z: -1.5 }, OUT = { x: 14.2, z: 0.75 }, DOOR = { x: 12.2, z: 0.75 }, ROPE = { x: 13.7, z: CURTAIN.z }, GRIP = 1.35, LANE = -3.2;
 const INSIDE = { x: 13.9, z: -4 }, OUTSIDE = { x: 11.5, z: -4 }, CORNER = { x: 9.6, z: LANE }, TURN = 14.9;
-export const freshInterns = () => ({ ...HOME, push: null, work: false, waited: 0, seen: null, to: null, way: [] });
-export const atHome = (s) => !s.interns.work && distance(s.interns, HOME) < 0.01;
+export const freshInterns = () => ({ ...OUT, here: false, push: null, work: false, waited: 0, seen: null, to: null, way: [] });
+export const gone = (s) => !s.interns.here;
 
 const stored = (p) => p.x > GATE.x;
+const hall = (p) => stored(p) && p.z > -0.4; // der Flur vor der Studiotür
 const handle = (k) => ({ x: k.x - GRIP, z: k.z });
 const around = (p) => (p.x < CORNER.x ? [CORNER, { x: p.x, z: LANE }] : []); // vorn an der Kulisse vorbei
 function route(from, to) {
+  if (hall(from)) return hall(to) ? [to] : [DOOR, ...route(DOOR, to)];
+  if (hall(to)) return [...route(from, DOOR), to];
   if (stored(from) === stored(to)) return [to];
   return stored(from) ? [INSIDE, OUTSIDE, ...around(to), to] : [...around(from).reverse(), OUTSIDE, INSIDE, to];
 }
@@ -35,16 +39,17 @@ function walk(i, to, step) {
 }
 const inGate = (k) => { const [x1, z1, x2, z2] = setBox(k); return x1 < GATE.x + 0.1 && x2 > GATE.x - 0.1 && z1 < GATE.to && z2 > GATE.from; };
 
-// want: Kulisse, die auf die Bühne gehört, oder null. Liefert true, sobald alle Kulissen stehen
-export function tick(s, dt, want, hurry = false) {
+// want: Kulisse, die auf die Bühne gehört, oder null. last: danach kommt keine Probe mehr. Liefert true, sobald alle Kulissen stehen
+export function tick(s, dt, want, hurry = false, last = false) {
   const i = s.interns, pace = (hurry ? HASTE : 1) * dt / 1000, goal = (k) => (k.id === want ? SET_SPOT : DEPOT[k.id]);
   const wrong = s.sets.filter((k) => k.at !== (k.id === want ? 'stage' : 'depot')).sort((a, b) => (a.id === want) - (b.id === want)); // erst die alte hinaus
   if (!wrong.length) {
     if (i.push) i.push = null;
-    if (i.work) { if (walk(i, ROPE, WALK * pace) && !s.sets.some(inGate)) { s.curtain.open = false; i.work = false; } } else walk(i, HOME, WALK * pace);
+    if (i.work) { if (walk(i, ROPE, WALK * pace) && !s.sets.some(inGate)) { s.curtain.open = false; i.work = false; } }
+    else if (i.here && walk(i, last ? OUT : HOME, WALK * pace) && last) Object.assign(i, { here: false, to: null });
     return true;
   }
-  i.work = true;
+  i.work = i.here = true;
   if (!i.push && !s.curtain.open) { if (walk(i, ROPE, WALK * pace)) s.curtain.open = true; return false; }
   const k = s.sets.find((q) => q.id === i.push) ?? wrong[0];
   if (!i.push) { // hält sie jemand aus der Crew, warten sie daneben, bis sich lange nichts bewegt

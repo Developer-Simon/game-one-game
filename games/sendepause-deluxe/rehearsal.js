@@ -162,11 +162,11 @@ function settle(ctx, dt, probe) {
   const { s } = ctx, want = wanted(s), last = !s.pre.queue.some((q) => playable(s, q)), h = s.host, quick = probe.since > HURRY;
   if (!stands(s, want) && !(s.change?.phase === 'on' && s.change.next === want)) ctx.openChange(want);
   ctx.changing(dt);
-  const placed = interns.tick(s, dt, want, quick);
+  const placed = interns.tick(s, dt, want, quick, last);
   ctx.hostWalks(dt);
   if (s.lady && !guestAt(s.lady, s.t, s.lady.desk === undefined ? undefined : deskPath(s.lady.desk))) s.lady = null;
   if (s.chef && !guestAt(s.chef, s.t, CHEF_PATH)) s.chef = null;
-  return placed && h.at === 'desk' && !h.way && !s.lady && !s.chef && (!last || interns.atHome(s));
+  return placed && h.at === 'desk' && !h.way && !s.lady && !s.chef && (!last || interns.gone(s));
 }
 function leave(ctx, praise) {
   const { s } = ctx, probe = s.pre.probe;

@@ -5,7 +5,7 @@ import { doorOpen as outdoors } from './outside.js';
 const REACH = 2.4, NEAR = 1.3, SWING = 2500; // ms: so lange bleibt sie für jemanden offen, dessen Weg die Regeln nicht kennen
 export const NAMES = { studio: 'Studiotür', dressing: 'Garderobe' };
 export const freshDoors = () => ({ studio: true, dressing: true, walkers: '' });
-const passing = (s, spot) => distance(s.host, spot) < NEAR || !!(s.lady && !s.lady.table && s.lady.desk === undefined && [guestAt(s.lady, s.t)].some((p) => p && distance(p, spot) < NEAR)) || !!((s.stage?.chef ?? s.chef) && [guestAt(s.stage?.chef ?? s.chef, s.t, CHEF_PATH)].some((p) => p && distance(p, spot) < NEAR));
+const passing = (s, spot) => distance(s.host, spot) < NEAR || !!(s.pre && s.interns?.here && distance(s.interns, spot) < NEAR) || !!(s.lady && !s.lady.table && s.lady.desk === undefined && [guestAt(s.lady, s.t)].some((p) => p && distance(p, spot) < NEAR)) || !!((s.stage?.chef ?? s.chef) && [guestAt(s.stage?.chef ?? s.chef, s.t, CHEF_PATH)].some((p) => p && distance(p, spot) < NEAR));
 // Bringt die Crew gerade die Ziege oder den Superfan hinaus?
 const escorting = (s) => s.mishaps.some((m) => (m.type === 'goat' && !!m.holder) || (m.type === 'fan' && !!m.holders?.length));
 const figureIn = (s) => passing(s, DOORS.studio) || s.mishaps.some((m) => m.phase === 'on' && ['goat', 'fan'].includes(m.type) && distance(m, DOORS.studio) < NEAR);

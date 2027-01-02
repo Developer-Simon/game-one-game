@@ -713,7 +713,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     chef.visible = !!at;
     // Die Praktikanten: Hilfe aus der Crew hat Vorrang, sonst bauen sie im Lauf den Umbau (v.interns)
     const helpInterns = helper?.who === 'interns' && hWay ? hWay : null;
-    const crewInterns = !helpInterns && running && v?.interns ? v.interns : null;
+    const crewInterns = !helpInterns && running && v?.pre && v.interns?.here ? v.interns : null;
     const intern = helpInterns ?? crewInterns, source = helpInterns ? 'help' : crewInterns ? 'crew' : '';
     const pushing = !helpInterns && !!crewInterns?.push; // Kulisse schieben: zu zweit an der Kulisse, Blick auf die Bühne
     if (source !== lastInterns) { for (const p of interns) p.userData.shown = false; lastInterns = source; } // die Quelle hat sie vielleicht woanders hingeschickt
@@ -723,7 +723,8 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       const side = i ? 0.35 : -0.35;
       const x = pushing ? intern.x : intern.x + side, z = pushing ? intern.z + side : intern.z;
       if (!p.userData.shown) { p.position.set(x, 0, z); p.userData.shown = true; }
-      moveModel(p, x, z, dt, pushing ? Math.PI / 2 : null);
+      const waiting = !!crewInterns && !crewInterns.way.length && x > L.GATE.x; // sie warten mit Blick ins Studio, nicht zur Wand
+      moveModel(p, x, z, dt, pushing ? Math.PI / 2 : waiting ? -Math.PI / 2 : null);
       if (pushing) { reach(p, 0, -0.2, 1.15, 0.45, { shape: 'open' }); reach(p, 1, 0.2, 1.15, 0.45, { shape: 'open' }); }
       settle(p, dt, `intern${i}${pushing}`);
       life(p, time, dt);
