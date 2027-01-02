@@ -11,9 +11,10 @@ test('Level: 50, dann 150, dann je 25 mehr', () => {
 
 test('Punkte: je Rubrik, jede weitere zählt weniger, mal Note, mal Stufe', () => {
   assert.equal(p.earned({ rubrics: 1, grade: '4', level: 'easy' }), 50);
-  assert.equal(p.earned({ rubrics: 2, grade: '6', level: 'easy' }), 35);
-  assert.equal(p.earned({ rubrics: 2, grade: '1-', level: 'hard' }), 184);
-  assert.equal(p.earned({ rubrics: 12, grade: '4', level: 'easy' }), 173);
+  assert.equal(p.earned({ rubrics: 2, grade: '6', level: 'easy' }), 42);
+  assert.equal(p.earned({ rubrics: 2, grade: '1-', level: 'hard' }), 219);
+  assert.equal(p.earned({ rubrics: 6, grade: '4', level: 'easy' }), 192);
+  assert.equal(p.earned({ rubrics: 12, grade: '4', level: 'easy' }), 322);
   assert.equal(p.earned({ rubrics: 0, grade: '5', level: 'easy' }), 0);
 });
 
@@ -23,12 +24,13 @@ test('auch die schlechteste Crew erreicht Level 10', () => {
   assert.equal(p.levelOf(state.points).level, 10);
 });
 
-test('Ohne eine 1 gibt es nie ein ganzes Level auf einmal', () => {
-  const at = (points, grade) => p.gain({ ...p.fresh(), points }, { rubrics: 12, grade, level: 'hard', met: [] }).gain;
-  assert.equal(at(0, '2+').points, 40);
-  assert.equal(at(200, '2').points, 140); // Level 3 → 4 kostet 175
-  assert.equal(at(0, '1-').points, 450);
-  assert.deepEqual(at(0, '1').unlocked.slice(0, 2), ['cooking', 'clip']);
+test('Ohne eine 1 wächst die Grenze mit der Länge der Sendung', () => {
+  assert.deepEqual([0, 1, 2, 7, 12].map((n) => +p.cap(n).toFixed(2)), [0.8, 0.8, 0.8, 1.4, 2]);
+  const at = (points, grade, rubrics) => p.gain({ ...p.fresh(), points }, { rubrics, grade, level: 'hard', met: [] }).gain;
+  assert.deepEqual([1, 2, 6, 12].map((n) => at(0, '2+', n).points), [40, 40, 64, 100]);
+  assert.deepEqual([1, 2, 6, 12].map((n) => at(0, '1-', n).points), [130, 219, 498, 838]);
+  assert.equal(at(200, '2', 12).points, 350); // Level 3 → 4 kostet 175
+  assert.deepEqual(at(0, '1', 12).unlocked.slice(0, 2), ['cooking', 'clip']);
 });
 
 test('Länge: je Level eine Rubrik mehr, ab Level 11 alle zwölf', () => {

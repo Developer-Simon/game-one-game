@@ -3,7 +3,6 @@ export const KEY = 'sendepause-deluxe-progress', MAX_FILE = 10 * 1024, MAX_LEVEL
 const TYPE = 'sendepause-deluxe-progress', VERSION = 1, SALT = 'krawuttke', GRADES_KEPT = 5;
 
 export const PER_RUBRIC = 50;
-const SHARE = 0.8; // ohne eine 1 gibt eine Sendung höchstens diesen Teil eines Level-Schritts
 export const GRADE_FACTOR = { 1: 2, 2: 1.6, 3: 1.3, 4: 1, 5: 0.7, 6: 0.5 };
 export const STUFE_FACTOR = { easy: 1, normal: 1.15, hard: 1.3 };
 const STUFEN = ['easy', 'normal', 'hard'];
@@ -41,8 +40,10 @@ export function levelOf(points) {
   while (rest >= cost(level)) rest -= cost(level++);
   return { level, into: rest, need: cost(level) };
 }
-// Jede weitere Rubrik zählt weniger (Wurzel): Zwölf bringen gut dreimal so viel wie eine, nicht zwölfmal
-export const earned = ({ rubrics, grade, level }) => Math.round(PER_RUBRIC * Math.sqrt(rubrics) * (GRADE_FACTOR[parseInt(grade, 10)] ?? 0) * (STUFE_FACTOR[level] ?? 1));
+// Jede weitere Rubrik zählt weniger (Potenz 0,75): Zwölf bringen gut sechsmal so viel wie eine, nicht zwölfmal
+export const earned = ({ rubrics, grade, level }) => Math.round(PER_RUBRIC * rubrics ** 0.75 * (GRADE_FACTOR[parseInt(grade, 10)] ?? 0) * (STUFE_FACTOR[level] ?? 1));
+// Ohne eine 1 gibt eine Sendung höchstens diesen Anteil eines Level-Schritts: linear von 0,8 (ab 2 Rubriken) bis 2 (ab 12)
+export const cap = (rubrics) => 0.8 + 1.2 * (Math.min(12, Math.max(2, rubrics)) - 2) / 10;
 
 export const fresh = () => ({ version: VERSION, points: 0, seen: [], shows: 0, grades: [] });
 const int = (x, max) => Number.isInteger(x) && x >= 0 && x <= max;
@@ -60,7 +61,8 @@ export const cleanProfile = (x) => ({ level: Number.isInteger(x?.level) && x.lev
 
 // result: { rubrics, grade, level, met }. Liefert den neuen Stand und was sich geändert hat
 export function gain(progress, result) {
-  const whole = parseInt(result.grade, 10) === 1, most = Math.round(SHARE * cost(levelOf(progress.points).level));
+  // Ohne eine 1 begrenzt cap() den Gewinn, der Anteil wächst mit der Länge der Sendung
+  const whole = parseInt(result.grade, 10) === 1, most = Math.round(cap(result.rubrics) * cost(levelOf(progress.points).level));
   const points = whole ? earned(result) : Math.min(most, earned(result)), seen = known([...progress.seen, ...result.met]);
   const next = { version: VERSION, points: progress.points + points, seen, shows: progress.shows + 1, grades: [...progress.grades, { grade: result.grade, level: result.level }].slice(-GRADES_KEPT) };
   const before = levelOf(progress.points), after = levelOf(next.points);
