@@ -188,7 +188,7 @@
   "hostProbe-2": true,
   "hostProbe-3": true,
   "hostProbe-4": true,
-  "hostProbe-5": false,
+  "hostProbe-5": true,
   "hostProbe-6": true,
   "hostProbe-7": true,
   "hostProbe-8": true,
@@ -224,11 +224,11 @@
   "hostProbe-11": true,
   "hostProbeHint-18": true,
   "hostProbeHint-19": true,
-  "hostProbeHint-20": false,
-  "hostProbeHint-21": false,
-  "hostProbeHint-22": false,
-  "hostProbeMove-1": false,
+  "hostProbeHint-20": true,
+  "hostProbeHint-21": true,
+  "hostProbeHint-22": true,
+  "hostProbeMove-1": true,
   "hostProbeMove-2": false,
-  "hostProbeMove-3": false,
-  "hostProbeMove-4": false
+  "hostProbeMove-3": true,
+  "hostProbeMove-4": true
 }
