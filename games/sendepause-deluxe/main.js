@@ -96,10 +96,12 @@ const soundboard = createSoundboard({
   volume: getMemeVolume, setVolume: setMemeVolume,
 });
 const me = { x: 5, z: 2, yaw: 0, pitch: 0, speed: 0, stride: 0, lobby: true, id: null, curse: null, y: 0, vy: 0, low: false, eye: 1.62, place: null, vx: 0, vz: 0, shove: { x: 0, z: 0 } };
+const mouse = { dx: 0, dy: 0, wheel: 0 }; // was die Maus seit dem letzten Bild für die geführte Kamera getan hat
 const controls = createControls({
   canvas: $('view'), me, debug, soundboard,
   running: () => view?.phase === 'running', playing: () => playing(), sensitivity: () => sensitivity,
   onUse: (isDown) => (isDown ? press() : release()),
+  onLook: (dx, dy) => { if (!cameras.opOf(view, myId)) return false; mouse.dx += dx; mouse.dy += dy; return true; }, // wer eine Kamera führt, schwenkt sie mit der Maus
   onKey: (code, e) => {
     if (testing && code === 'Tab') { e.preventDefault(); if (!e.repeat) { controls.clear(); release(); switchRole(e.shiftKey ? -1 : 1); } return true; }
     if (e.repeat) return false;
@@ -596,7 +598,11 @@ emoteButtons($('lobbyEmotes'), emote);
 $('resume').onclick = controls.lock;
 const playing = () => view?.phase === 'running' && (controls.locked() || debug);
 let sensitivity = Number(localStorage.getItem('sensitivity') ?? 100);
-addEventListener('wheel', (e) => { if (playing() && view.field.by === myId && e.deltaY) sendAct('zoom', -Math.sign(e.deltaY)); }, { passive: true }); // Kamera 4 auf der Schulter
+addEventListener('wheel', (e) => {
+  if (!playing() || !e.deltaY) return;
+  if (cameras.opOf(view, myId)) mouse.wheel -= Math.max(-1, Math.min(1, e.deltaY / 100));
+  else if (view.field.by === myId) sendAct('zoom', -Math.sign(e.deltaY)); // Kamera 4 auf der Schulter
+}, { passive: true });
 addEventListener('resize', () => { if (gripped !== null) world.setFinder($('finder').getBoundingClientRect()); });
 
 $('volume').value = getVolume();
@@ -863,34 +869,60 @@ function runRig(dt, now, on) {
   $('rigDot').style.left = `${50 + x * 50}%`;
 }
 
-// Kamera führen: Der Host bewegt sie, hier gehen nur die Tasten hinaus. Von Hand steht man dahinter und dreht sich mit
-let steered = '', gripped = null;
-function steer(op, turn, zoom, now) {
+// Kamera führen: Der Host entscheidet. Damit es trotzdem flüssig wirkt, läuft die geführte Kamera hier nach derselben Rechnung mit
+const AIM_STEP = 1000 / 12, SETTLED = 600; // so oft geht das Ziel der Maus hinaus, und so lange nach der letzten Bewegung gilt wieder der Host
+let led = null, gripped = null;
+function predict(op, turn, zoom, home, now, dt) {
+  const real = view.cams[op.cam], { dx, dy, wheel } = mouse;
+  Object.assign(mouse, { dx: 0, dy: 0, wheel: 0 });
+  if (led?.cam !== op.cam || led.hand !== op.hand) led = { cam: op.cam, hand: op.hand, at: { yaw: real.yaw, tilt: real.tilt, fov: real.fov }, op: { ...cameras.still(), cam: op.cam, hand: op.hand }, keys: '0 0 0', unsent: false, sentAt: 0, movedAt: now };
+  const keys = `${turn} ${zoom} ${+home}`;
+  if (keys !== led.keys) { led.keys = keys; sendAct('steer', [turn, zoom, +home]); }
+  if (real.broken || real.dirty || (!op.hand && view.ops.some((o) => o.hand && o.cam === op.cam))) { // kaputt, oder jemand führt sie von Hand
+    Object.assign(led, { at: { yaw: real.yaw, tilt: real.tilt, fov: real.fov }, unsent: false });
+    Object.assign(led.op, cameras.still());
+    return;
+  }
+  Object.assign(led.op, { turn, zoom, home });
+  if (home) led.unsent = false;
+  else if (dx || dy || wheel) { cameras.pointAt(led.at, led.op, dx, dy, wheel); led.unsent = true; }
+  cameras.drive(led.at, led.op, dt * 1000);
+  if (led.unsent && now - led.sentAt >= AIM_STEP) { const { yaw, tilt, fov } = led.op.goal; sendAct('aim', [yaw, tilt, fov]); Object.assign(led, { unsent: false, sentAt: now }); }
+  if (led.unsent || turn || zoom || home || Object.values(led.op.pull).some(Boolean)) led.movedAt = now;
+  else if (now - led.movedAt > SETTLED) {
+    led.op.goal = null;
+    for (const k of ['yaw', 'tilt', 'fov']) led.at[k] += (real[k] - led.at[k]) * (1 - Math.exp(-6 * dt));
+  }
+}
+function steer(op, turn, zoom, home, now, dt) {
+  if (op) predict(op, turn, zoom, home, now, dt); else { led = null; Object.assign(mouse, { dx: 0, dy: 0, wheel: 0 }); }
+  me.cam = led && { i: led.cam, ...led.at };
   const shoulder = view.field.by === myId, hand = op?.hand ? op.cam : null, looks = hand ?? (shoulder ? cameras.FIELD : null);
   if (looks !== gripped) {
     gripped = looks;
     $('finder').hidden = looks === null;
     $('finder').classList.toggle('free', shoulder);
     world.setFinder(looks === null ? null : $('finder').getBoundingClientRect());
-    if (hand !== null) Object.assign(me, { yaw: world.camYaw(hand), pitch: 0, camYaw: world.camYaw(hand) });
   }
-  for (const o of view.ops) if (o.turn || o.zoom) every(`servo${o.cam}`, 240, now, () => play('servo', STUDIO(L.CAMS[o.cam]), 0.5));
+  for (const o of view.ops) if (Object.values(o.id === myId && led ? led.op.pull : o.pull).some(Boolean)) every(`servo${o.cam}`, 240, now, () => play('servo', STUDIO(L.CAMS[o.cam]), 0.5));
   if (shoulder) {
     $('finder').classList.toggle('good', cameras.framed(view));
     $('finder').classList.toggle('live', view.live === cameras.FIELD);
     $('finderName').textContent = view.live === cameras.FIELD ? 'Kamera 4, auf Sendung' : 'Kamera 4';
   }
-  if (!op) return void (steered = '');
+  if (!op) return;
   if (hand !== null) {
-    const yaw = world.camYaw(hand);
-    me.yaw += yaw - me.camYaw;
-    Object.assign(me, cameras.behind(hand, yaw), { camYaw: yaw });
-    $('finder').classList.toggle('good', cameras.shows(hand, view.cams[hand], cameras.onScreen(view)));
+    const { yaw, tilt } = led.at;
+    Object.assign(me, cameras.behind(hand, yaw), { yaw, pitch: tilt - cameras.homeOf(hand).tilt });
+    $('finder').classList.toggle('good', cameras.shows(hand, { ...view.cams[hand], ...led.at }, cameras.onScreen(view)));
     $('finder').classList.toggle('live', view.live === hand);
     $('finderName').textContent = view.live === hand ? `Kamera ${hand + 1}, auf Sendung` : `Kamera ${hand + 1}`;
   }
-  const keys = `${turn} ${zoom}`;
-  if (keys !== steered) { steered = keys; sendAct('steer', [turn, zoom]); }
+  else { // am Joystick wandert der Blick auf den Monitor dieser Kamera, die Maus gehört der Kamera
+    const to = world.feedAt(op.cam), dx = to.x - me.x, dz = to.z - me.z, yaw = Math.atan2(-dx, -dz), k = 1 - Math.exp(-7 * dt);
+    me.yaw += Math.atan2(Math.sin(yaw - me.yaw), Math.cos(yaw - me.yaw)) * k;
+    me.pitch += (Math.atan2(to.y - me.eye, Math.hypot(dx, dz)) - me.pitch) * k;
+  }
 }
 
 // ---------- Hauptschleife ----------
@@ -921,7 +953,7 @@ function frame(now) {
     }
     if (place === 'crowd' && (fx || fz || on('Space'))) every('stand', 400, now, () => sendAct('stand'));
     runRig(dt, now, on);
-    steer(op, fx, -fz, now);
+    steer(op, fx, -fz, on('KeyR'), now, dt);
     const boosted = (view.players.find((p) => p.id === myId)?.boost ?? 0) > view.t, mine = change.heldBy(view, myId);
     $('boost').hidden = !boosted;
     const boxes = (view.sets ?? []).filter((k) => k !== mine).map(L.setBox).concat([L.hostBox(view.host)], curtain.curtainBox(view)); // eine rollende Kulisse schiebt auch Stehende zur Seite

@@ -244,17 +244,18 @@ export function createWorld(canvas, { looks = createLooks() } = {}) {
     const eye = new THREE.PerspectiveCamera(fov, 16 / 9, 0.1, 30);
     const target = new THREE.WebGLRenderTarget(384, 216, { type: THREE.HalfFloatType });
     // Folgt weich der Richtung und dem Zoom aus dem Spielstand
-    let yaw = freshCams()[i].yaw;
-    const aim = (st, dt) => {
-      yaw = damp(yaw, st.yaw, 9, dt);
-      if (Math.abs(eye.fov - st.fov) > 0.01) { eye.fov = damp(eye.fov, st.fov, 9, dt); eye.updateProjectionMatrix(); }
-      const l = lens(i, { yaw });
+    let { yaw, tilt } = freshCams()[i];
+    const aim = (st, dt, own) => { // own: Man führt sie selbst, dann ohne Nachlauf
+      yaw = own ? st.yaw : damp(yaw, st.yaw, 9, dt);
+      tilt = own ? st.tilt : damp(tilt, st.tilt, 9, dt);
+      if (Math.abs(eye.fov - st.fov) > 0.01) { eye.fov = own ? st.fov : damp(eye.fov, st.fov, 9, dt); eye.updateProjectionMatrix(); }
+      const l = lens(i, { yaw, tilt });
       g.rotation.y = yaw; // Objektiv zeigt nach -z
       eye.position.set(...l.eye);
       eye.lookAt(v1.set(...l.look).add(eye.position));
       return l.tilt;
     };
-    return { body, tally, goo, eye, target, aim, get yaw() { return yaw; } };
+    return { body, tally, goo, eye, target, aim };
   });
   const prompter = new THREE.Group();
   prompter.position.set(L.PROMPTER.x, 0, L.PROMPTER.z);
@@ -773,16 +774,16 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       const st = v?.cams?.[i] ?? {}, blink = Math.sin(time * 14) > 0;
       c.tally.visible = st.broken ? blink : (v?.live ?? 1) === i;
       c.goo.visible = !!st.dirty;
-      const tilt = c.aim(st.yaw === undefined ? freshCams()[i] : st, dt);
-      c.body.rotation.x = damp(c.body.rotation.x, st.broken ? 0.5 : tilt, 6, dt);
+      const own = me?.cam?.i === i, tilt = c.aim(own ? me.cam : st.yaw === undefined ? freshCams()[i] : st, dt, own);
+      c.body.rotation.x = damp(c.body.rotation.x, st.broken ? 0.5 : tilt, own ? 30 : 6, dt);
       c.body.rotation.z = damp(c.body.rotation.z, st.broken ? 0.3 : 0, 6, dt);
       feeds[i].material.map = st.broken ? noise.tex : c.target.texture;
       feeds[i].goo.visible = !!st.dirty;
       frames[i].visible = (v?.live ?? 1) === i;
       cutButtons[i].material.color.set(frames[i].visible ? '#ff2a3a' : '#7b80a0').multiplyScalar(frames[i].visible ? 2 : 0.5);
     });
-    const steers = v?.ops?.find((o) => !o.hand);
-    stick.rotation.set(damp(stick.rotation.x, -(steers?.zoom ?? 0) * 0.4, 14, dt), 0, damp(stick.rotation.z, -(steers?.turn ?? 0) * 0.4, 14, dt));
+    const pull = v?.ops?.find((o) => !o.hand)?.pull; // er neigt sich so weit, wie sich die Kamera wirklich bewegt
+    stick.rotation.set(damp(stick.rotation.x, -(pull?.tilt || pull?.zoom || 0) * 0.4, 14, dt), 0, damp(stick.rotation.z, -(pull?.turn ?? 0) * 0.4, 14, dt));
     // Werbekarte: die Zeit läuft mit der Pause. Neu gezeichnet wird höchstens 20-mal pro Sekunde, und nur während sie zu sehen ist
     if (onAd && !adWas) adTime = 0;
     adWas = onAd;
@@ -1153,7 +1154,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     press(name) { pressed[name] = 0.12; myHands.tap(); },
     setFov(f) { playerFov = f; },
     setFinder(box) { finderBox = box; },
-    camYaw: (i) => cams[i].yaw,
+    feedAt: (i) => ({ x: -7.7 + i * 1.7, y: 1.62, z: -6.92 }), // der Monitor einer Kamera in der Regie
     setQuality: (q) => studio.setQuality(q),
     // Alles, was man gerade anfassen kann
     targets(v, me) {

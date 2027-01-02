@@ -1107,10 +1107,10 @@ test('Kameras: von Hand schnell, per Joystick langsam, an der Kamera hat man Vor
   const g = crew(3, 7, 'normal', false), c = g.s.cams[0], y0 = c.yaw, at = (id, p) => g.move(id, { ...p, yaw: 0 });
   g.act('p0', 'grip0'); assert.ok(!opOf(g.s, 'p0'), 'zu weit weg');
   at('p0', behind(0, c.yaw)); g.act('p0', 'grip0'); at('p1', behind(0, c.yaw)); g.act('p1', 'grip0'); assert.ok(opOf(g.s, 'p0') && !opOf(g.s, 'p1'));
-  g.act('p0', 'steer', [1, 0]); for (let i = 0; i < 10; i++) g.tick(50); const hand = y0 - c.yaw; assert.ok(hand > 0.4, 'D schwenkt nach rechts');
-  g.act('p0', 'steer', [0, 1]); const f = c.fov; for (let i = 0; i < 10; i++) g.tick(50); assert.ok(c.fov < f * 0.7 && c.yaw === y0 - hand);
-  for (const bad of [null, 'x', [1], [NaN, 0], [Infinity, 0], {}]) g.act('p0', 'steer', bad); g.act('p0', 'steer', [-99, 0]); assert.equal(opOf(g.s, 'p0').turn, -1);
-  g.act('p2', 'stick'); assert.ok(!opOf(g.s, 'p2')); at('p2', { x: -4.2, z: -4.7 }); g.act('p2', 'stick'); g.act('p2', 'pick0'); g.act('p2', 'steer', [1, 0]); g.act('p0', 'steer', [0, 0]);
+  g.act('p0', 'steer', [1, 0, 0]); for (let i = 0; i < 10; i++) g.tick(50); const hand = y0 - c.yaw; assert.ok(hand > 0.4, 'D schwenkt nach rechts');
+  g.act('p0', 'steer', [0, 1, 0]); const f = c.fov; for (let i = 0; i < 10; i++) g.tick(50); assert.ok(c.fov < f * 0.7 && c.yaw === y0 - hand);
+  for (const bad of [null, 'x', [1], [1, 0], [NaN, 0, 0], [Infinity, 0, 0], {}]) g.act('p0', 'steer', bad); g.act('p0', 'steer', [-99, 0, 0]); assert.equal(opOf(g.s, 'p0').turn, -1);
+  g.act('p2', 'stick'); assert.ok(!opOf(g.s, 'p2')); at('p2', { x: -4.2, z: -4.7 }); g.act('p2', 'stick'); g.act('p2', 'pick0'); g.act('p2', 'steer', [1, 0, 0]); g.act('p0', 'steer', [0, 0, 0]);
   const y1 = c.yaw; g.tick(500); assert.equal(c.yaw, y1, 'gegen die Hand kommt der Joystick nicht an');
   g.act('p0', 'drop'); c.fov = 24; c.yaw = 0; g.act('p2', 'pick9'); g.tick(500); assert.ok(Math.abs(-c.yaw - 0.8 * STICK_SPEED * 0.5) < 1e-9);
   for (let i = 0; i < 400; i++) g.tick(50); assert.ok(c.yaw >= -1.36, 'mit Anschlag');
