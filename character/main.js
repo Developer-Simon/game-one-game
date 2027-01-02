@@ -11,10 +11,10 @@ import { EMOTES, VOICES } from '../core/gestures/emotes.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXT = {
-  size: 'Die Datei ist zu groß für eine Figur.',
-  type: 'Das ist keine Figur-Datei.',
+  size: 'Die Datei ist zu groß für einen Character.',
+  type: 'Das ist keine Character-Datei.',
   replaced: 'Geladen. Einzelne Teile kennt diese Version nicht und hat sie ersetzt.',
-  failed: 'Dein Browser speichert die Figur nicht. Sichere sie als Datei.',
+  failed: 'Dein Browser speichert den Character nicht. Sichere ihn als Datei.',
   noWebgl: 'Die Vorschau braucht einen Browser mit WebGL.',
   note: 'Der Raum gibt dir beim Beitritt eine Farbe. Kopfhörer und Namensschild tragen sie immer.',
 };
@@ -140,7 +140,7 @@ $('undo').addEventListener('click', () => {
 });
 
 $('remove').addEventListener('click', async () => {
-  if (!(await ask('Eigene Figur entfernen?', 'Entfernen'))) return;
+  if (!(await ask('Eigenen Character entfernen?', 'Entfernen'))) return;
   editor.remove();
   report();
   sync();
@@ -164,7 +164,7 @@ async function load(file) {
     $('message').textContent = result.error === 'size' ? TEXT.size : TEXT.type;
     return;
   }
-  if (editor.own && !(await ask('Deine aktuelle Figur ersetzen?', 'Ersetzen'))) return;
+  if (editor.own && !(await ask('Deinen aktuellen Character ersetzen?', 'Ersetzen'))) return;
   editor.replace(result.look);
   report(result.replaced ? TEXT.replaced : '');
   sync();
