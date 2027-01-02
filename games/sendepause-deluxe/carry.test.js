@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { away } from './carry.js';
+import { away, offers } from './carry.js';
 import { rescueMishap } from './mishaps.js';
 import { working } from './spot.js';
 import { crew } from './testcrew.js';
@@ -86,4 +86,18 @@ test('Im Bild: Eimer und Feuerlöscher sind nur im Wetter und bei Feuer ein Grun
   for (const item of ['can', 'bucket', 'extinguisher']) { p.item = item; assert.ok(!working(g.s, p), item); }
   g.spawn('fire'); assert.ok(working(g.s, p)); g.s.mishaps = [];
   g.s.stage = { kind: 'weather', phase: 'ask' }; p.item = 'can'; assert.ok(working(g.s, p));
+});
+test('Hinweise am Regal: nehmen, zurücklegen, Hände voll', () => {
+  const g = quiet(), [p, q] = g.s.players, at = (who, item) => offers(g.s, who).find((x) => x.item === item);
+  assert.equal(offers(g.s, p).length, 7);
+  assert.deepEqual(at(p, 'duck'), { id: 'prop0', item: 'duck', label: 'Gummiente nehmen' });
+  assert.deepEqual(at(p, 'bucket'), { id: 'tool1', item: 'bucket', label: 'Schnipsel-Eimer nehmen' });
+  g.act('p0', 'prop0');
+  assert.deepEqual(at(p, 'duck'), { id: 'stow', item: 'duck', label: 'Gummiente zurücklegen' });
+  assert.deepEqual(at(p, 'extinguisher'), { id: 'full', item: 'extinguisher', label: 'Hände voll' });
+  assert.equal(at(q, 'duck'), undefined, 'der Platz ist leer');
+  g.s.stage = { kind: 'guest', act: 'quiz', phase: 'show', step: 'ask', signs: ['Ja', 'Nein'] };
+  assert.deepEqual(at(q, 'sign:Ja'), { id: 'sign0', item: 'sign:Ja', label: 'Schild „Ja“ nehmen' });
+  q.item = 'sign:Ja'; assert.equal(at(q, 'sign:Ja').label, 'Schild „Ja“ zurücklegen');
+  q.item = null; g.s.stage.step = 'pause'; assert.equal(at(q, 'sign:Ja'), undefined, 'ohne Frage keine Schilder');
 });

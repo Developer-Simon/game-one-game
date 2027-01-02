@@ -39,3 +39,18 @@ export function act(ctx, p, name, i) {
   p.item = item;
   return true;
 }
+
+// Was p mit den Dingen am Regal, am Brett, an der Wand und an der Kulisse tun kann, nach denselben Regeln wie act. Pro Ding höchstens ein Angebot
+export function offers(s, p) {
+  if (!p) return [];
+  const list = [...PROPS.map((x, i) => ({ id: `prop${i}`, item: x.id, name: x.name })), ...TOOLS.map((x, i) => ({ id: `tool${i}`, item: x.id, name: x.name })), { id: 'extinguisher', item: 'extinguisher', name: 'Feuerlöscher' }];
+  const st = s.stage;
+  if (st?.kind === 'guest' && st.phase === 'show' && st.step === 'ask' && st.signs) st.signs.forEach((w, i) => list.push({ id: `sign${i}`, item: `sign:${w}`, name: `Schild „${w}“` }));
+  const out = [];
+  for (const { id, item, name } of list) {
+    if (p.item === item) { out.push({ id: 'stow', item, label: `${name} zurücklegen` }); continue; }
+    if (s.players.some((q) => q.item === item) || away(s).includes(item)) continue;
+    out.push(p.item ? { id: 'full', item, label: 'Hände voll' } : { id, item, label: `${name} nehmen` });
+  }
+  return out;
+}
