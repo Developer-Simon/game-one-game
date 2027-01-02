@@ -9,7 +9,7 @@ import * as L from './layout.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 
 const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs'), SETS = Object.keys(L.DEPOT), DT = 50;
-const LIMIT = { host: 2.6, sets: ROLL * HASTE, interns: (WALK + ROLL) * HASTE, lady: 2.4, chef: 2.4 };
+const LIMIT = { host: 2.6, sets: ROLL * HASTE, interns: (WALK + ROLL) * HASTE, mate: (WALK * 1.35 + ROLL) * HASTE, lady: 2.4, chef: 2.4 };
 const start = (ids, { n = 4, seen = ['basics', 'change'], list = ids.flatMap((id, i) => (i ? ['change', id] : [id])) } = {}) => {
   const g = createGame(rng(5), { pre: true, events: false, rundown: ['intro', ...list, 'finale'] });
   for (let i = 0; i < n; i++) g.join('p' + i, 'P' + i, { level: 11, seen });
@@ -22,7 +22,7 @@ const skip = (g) => g.s.players.forEach((p) => { if (!probe(g).votes.includes(p.
 // Wo alle Figuren und Kulissen gerade stehen. Wer nicht da ist, fehlt
 const spots = ({ s }) => {
   const lady = s.lady && L.guestAt(s.lady, s.t, s.lady.desk === undefined ? undefined : L.deskPath(s.lady.desk)), chef = s.stage?.chef ?? s.chef, c = chef && L.guestAt(chef, s.t, L.CHEF_PATH);
-  return { host: s.host, interns: s.interns.here ? s.interns : null, lady, chef: c, ...Object.fromEntries(s.sets.map((k) => ['sets:' + k.id, k])) };
+  return { host: s.host, interns: s.interns.here ? s.interns : null, mate: s.interns.here ? s.interns.mate : null, lady, chef: c, ...Object.fromEntries(s.sets.map((k) => ['sets:' + k.id, k])) };
 };
 const watch = (g) => {
   let last = null;
@@ -104,21 +104,30 @@ test('Praktikanten: nicht da, bis es Arbeit gibt, herein durch die Tür und nach
   assert.ok(door && !i.here && !s.curtain.open);
   run(null, true, 2000); assert.equal(i.here, false, 'ohne Arbeit kommen sie nicht wieder');
 });
-test('Praktikanten: einer an jeder Seite, geschoben wird erst, wenn der zweite herum ist, und im Lager passt er neben die Kulisse', () => {
+test('Praktikanten: einer an jeder Seite, der zweite geht zu Fuß hin und zurück, und im Lager passt er neben die Kulisse', () => {
   for (const p of Object.values(L.DEPOT)) assert.ok(p.x + GRIP + 0.25 <= 18.21, 'nicht in der Wand');
   const s = { sets: setUp('kitchen'), interns: freshInterns(), curtain: { open: true } }, i = s.interns, k = s.sets.find((q) => q.id === 'kitchen');
-  for (let t = 0; t < 10_000 && !i.grip; t += DT) build(s, DT, null);
-  assert.ok(i.grip === 'kitchen' && !i.push && Math.abs(i.x + GRIP - k.x) < 0.01);
-  let t = 0; for (; !i.push; t += DT) build(s, DT, null);
-  assert.ok(t >= 800 && i.grip === 'kitchen', `${t} ms`);
-  for (let n = 0; n < 400 && i.push; n++) build(s, DT, null);
+  const mate = () => ({ x: i.mate.x, z: i.mate.z });
+  let was = mate();
+  const step = () => {
+    build(s, DT, null);
+    assert.ok(L.distance(was, mate()) <= WALK * 1.35 * DT / 1000 + 0.01 || i.push, 'der zweite springt');
+    const q = s.sets.find((x) => x.id === i.grip);
+    if (q) assert.ok(Math.abs(i.mate.x - q.x) > 0.9 || Math.abs(i.mate.z - q.z) > 0.45, 'der zweite läuft durch seine Kulisse');
+    was = mate();
+  };
+  for (let t = 0; t < 10_000 && !i.push; t += DT) step();
+  assert.ok(i.push === 'kitchen' && Math.abs(i.mate.x - GRIP - k.x) < 0.2 && Math.abs(i.mate.z - k.z) < 0.01, 'rechts, bevor es losgeht');
+  assert.ok(Math.abs(i.x + GRIP - k.x) < 0.2, 'der erste links');
+  for (let n = 0; n < 400 && i.push; n++) step();
   assert.equal(i.grip, null);
+  for (let n = 0; n < 400; n++) step();
 });
 test('Praktikanten: nie durch den geschlossenen Vorhang, und beim Hinausgehen schließen sie ihn von draußen', () => {
   const inside = (p) => p.x > L.GATE.x && p.z < -0.4;
   for (const from of [undefined, ...SETS]) for (const to of [null, ...SETS]) for (const last of [false, true]) {
     const s = { sets: setUp(from), interns: freshInterns(), curtain: { open: false } }, i = s.interns;
-    const run = (l, ms) => { for (let t = 0; t < ms; t += DT) { const was = inside(i); build(s, DT, to, false, l); if (inside(i) !== was) assert.ok(s.curtain.open, `${from} → ${to} ${l}: durch den Vorhang`); } };
+    const run = (l, ms) => { for (let t = 0; t < ms; t += DT) { const was = [inside(i), inside(i.mate)]; build(s, DT, to, false, l); if (inside(i) !== was[0] || inside(i.mate) !== was[1]) assert.ok(s.curtain.open, `${from} → ${to} ${l}: durch den Vorhang`); } };
     run(last, 25_000);
     run(true, 15_000); // die letzte Probe ist vorbei, auch wenn sie schon bei zugezogenem Vorhang warten
     assert.ok(!i.here && !s.curtain.open, `${from} → ${to} ${last}`);

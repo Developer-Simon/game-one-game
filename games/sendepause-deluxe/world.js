@@ -1,7 +1,6 @@
 // Die 3D-Welt: baut das Studio einmal auf und zeigt danach nur noch den Spielstand an.
 import * as THREE from 'three';
 import * as L from './layout.js';
-import { GRIP } from './interns.js';
 import { COLORS, PROPS } from './mishaps.js';
 import { segmentAt } from './rundown.js';
 import { HAIRS, life, mat, mesh, person, rbox, reach, settle, sit, SKINS, walk } from '../../core/figure.js';
@@ -717,21 +716,18 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     const crewInterns = !helpInterns && running && v?.pre && v.interns?.here ? v.interns : null;
     const intern = helpInterns ?? crewInterns, source = helpInterns ? 'help' : crewInterns ? 'crew' : '';
     const pushing = !helpInterns && !!crewInterns?.push; // Kulisse schieben: einer links, einer rechts, Blick zueinander
-    const split = !helpInterns && !!(crewInterns?.grip || crewInterns?.push); // an der Kulisse: der zweite geht vorne herum
-    if (source !== lastInterns) { for (const p of interns) { p.userData.shown = false; p.userData.around = null; } lastInterns = source; } // die Quelle hat sie vielleicht woanders hingeschickt
+    const split = !helpInterns && !!(crewInterns?.grip || crewInterns?.push); // an der Kulisse: jeder genau an seinem Platz
+    if (source !== lastInterns) { for (const p of interns) p.userData.shown = false; lastInterns = source; } // die Quelle hat sie vielleicht woanders hingeschickt
     interns.forEach((p, i) => {
       p.visible = !!intern;
       if (!intern) return;
-      const far = i === 1 && split;
-      let x = split ? intern.x + (far ? 2 * GRIP : 0) : intern.x + (i ? 0.35 : -0.35), z = intern.z;
+      const at = i && crewInterns ? crewInterns.mate : intern; // der zweite läuft seinen eigenen Weg
+      const x = split ? at.x : at.x + (i ? 0.35 : -0.35), z = at.z;
       if (!p.userData.shown) { p.position.set(x, 0, z); p.userData.shown = true; }
-      if (far) p.userData.around = intern.z; // an dieser Kulisse vorbei geht es hin und wieder zurück
-      const front = p.userData.around, across = front !== null && front !== undefined && (far ? p.position.x < x - 0.3 : p.position.x > x + 0.5);
-      if (across) { if (p.position.z < front + 0.8) x = p.position.x; z = front + 0.95; } else if (!far) p.userData.around = null;
-      const waiting = !!crewInterns && !split && !across && !crewInterns.way.length && x > L.GATE.x; // sie warten mit Blick ins Studio, nicht zur Wand
-      const face = pushing && !across ? (i ? -1 : 1) * Math.PI / 2 : waiting ? -Math.PI / 2 : null;
-      moveModel(p, x, z, dt, face);
-      if (pushing && !across) { reach(p, 0, -0.2, 1.15, 0.45, { shape: 'open' }); reach(p, 1, 0.2, 1.15, 0.45, { shape: 'open' }); }
+      const still = !!crewInterns && !at.way.length, atSet = split && still;
+      const waiting = still && !split && x > L.GATE.x; // sie warten mit Blick ins Studio, nicht zur Wand
+      moveModel(p, x, z, dt, pushing || atSet ? (i ? -1 : 1) * Math.PI / 2 : waiting ? -Math.PI / 2 : null);
+      if (pushing) { reach(p, 0, -0.2, 1.15, 0.45, { shape: 'open' }); reach(p, 1, 0.2, 1.15, 0.45, { shape: 'open' }); }
       settle(p, dt, `intern${i}${pushing}`);
       life(p, time, dt);
     });
