@@ -107,6 +107,8 @@ export const SOUNDS = {
   spray: (c, o, t) => { noise(c, o, t, { time: 1.4, freq: 5200, to: 2600, q: 0.5, gain: 0.55, attack: 0.04, hold: 0.9 }); noise(c, o, t, { time: 1.4, freq: 600, q: 0.7, gain: 0.3, attack: 0.05, hold: 0.8 }); },
   coffee: (c, o, t) => { noise(c, o, t, { time: 0.7, freq: 5200, q: 1, gain: 0.25, attack: 0.1, hold: 0.4 }); for (let i = 0; i < 9; i++) tone(c, o, t + 0.25 + i * 0.07, { from: rnd(260, 420), to: rnd(520, 800), time: 0.06, gain: 0.16 }); bell(c, o, t + 1, 1760, 0.1, 0.6); },
 
+  deny: (c, o, t) => { tone(c, o, t, { from: 494, time: 0.09, type: 'triangle', gain: 0.24, attack: 0.008, hold: 0.03, lowpass: 1800 }); tone(c, o, t + 0.11, { from: 370, to: 355, time: 0.15, type: 'triangle', gain: 0.24, attack: 0.008, hold: 0.04, lowpass: 1400 }); }, // Hände voll
+
   // Pannen
   phrase: (c, o, t) => hum(c, o, t, { base: 147, notes: melody(6, 10), gain: 0.2 }),
   mumble: (c, o, t) => hum(c, o, t, { base: 156, notes: melody(3, 4), beat: 0.13, gain: 0.2 }),
