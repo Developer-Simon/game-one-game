@@ -107,7 +107,7 @@ Kameras führt man von Hand (E an der Kamera) oder am Joystick in der Regie, dor
 Beim Kochen kennt nur die Regie das Rezept, das Studio bringt die Zutaten, und der Ton hört, wenn der Topf zu heiß wird. Ab vier Leuten kocht jemand aus der Crew.
 Manchmal geht der Moderator beleidigt hinaus. Dann stellt sich jemand hinter den Tisch (E) und macht mit 1 bis 6 die Gesten, die nur die Regie kennt.
 Der Außenreporter meldet sich von der Straße. Kamera 4 wartet auf einem Wagen in der Regie, das Mikro liegt in der Tonkabine, beides muss mit hinaus. E hält das Mikro hin oder zurück, wer Kamera 4 trägt, zoomt mit dem Mausrad. Wen er befragen soll, weiß nur die Regie, und wenn ein Bus kommt, regelt der Ton den Pegel.
-Im Quiz sagt der Rest der Crew mit den Emotes vor. Welches gerade stimmt, weiß nur die Regie.
+Im Quiz sieht nur der Kandidat, welches Emote zu welcher Antwort gehört. Das richtige Emote kennt nur die Regie, und der Rest der Crew zeigt es ihm heimlich. Beim Wetter nennt der Moderator den Ort nur mündlich und wiederholt ihn etwa alle zwölf Sekunden.
 
 Über „Sendung“ in der Lobby stellt der Host ein, wie lang sie wird (2 bis 12 Rubriken) und was vorkommen darf. Ohne Auswahl ist alles zufällig.
 
