@@ -228,7 +228,7 @@
   "hostProbeHint-21": true,
   "hostProbeHint-22": true,
   "hostProbeMove-1": true,
-  "hostProbeMove-2": false,
+  "hostProbeMove-2": true,
   "hostProbeMove-3": true,
   "hostProbeMove-4": true
 }
