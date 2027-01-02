@@ -705,7 +705,7 @@ function ambience(now) {
   if (inner !== rolled.inner) { if (rolled.inner !== undefined) play('doorbrown', { ...L.DOORS.dressing, room: 'flur' }, 0.8); rolled.inner = inner; }
   if (here === 'flur') every('hallway', 4200, now, () => { play('hallway', null, 0.7); }); // überlappt, damit keine Lücke entsteht
   // Straße: hört, wer draußen ist, und alle anderen über die Sendung oder die offene Tür
-  if (outside.doorOpen(view) || door || ['flur', 'street'].includes(here)) {
+  if (outside.doorOpen(view) || ['flur', 'street'].includes(here)) {
     every('street', 1900, now, () => play('street', here === 'street' ? null : { ...L.WAY_OUT, room: 'street' }, 0.8));
     if (view.stage?.bus && view.t < view.stage.bus.until) once('bus', { id: view.stage.bus.from }, () => play('bus', here === 'street' || here === 'booth' ? null : { ...L.WAY_OUT, room: 'street' }));
   }

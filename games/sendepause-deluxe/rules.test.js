@@ -1412,7 +1412,8 @@ test('Außenreporter: Die offene Tür führt auf die Straße, und alle Plätze d
   assert.ok(doorOpen(g.s));
   g.s.stage = null; assert.ok(!doorOpen(g.s));
   const out = { x: 14, z: 0.75 }, barred = () => L.distance(L.collide({ x: 13.1, z: 0.75 }, 0.3, [], openDoors(g.s)), { x: 13.1, z: 0.75 }) > 0.1;
-  Object.assign(g.s.host, L.HOST); go(g, 'p0', out); assert.ok(barred()); g.act('p0', 'doorstudio'); assert.ok(!barred(), 'niemand wird ausgesperrt');
+  Object.assign(g.s.host, L.HOST); go(g, 'p0', { x: 12, z: 0.75 }); g.act('p0', 'doorstudio'); assert.ok(barred());
+  go(g, 'p0', out); g.act('p0', 'doorstudio'); assert.ok(!barred(), 'niemand wird ausgesperrt');
   go(g, 'p0', { x: 13.1, z: 0.75 }); g.act('p0', 'doorstudio'); assert.ok(g.s.doors.studio, 'nicht, solange jemand in der Tür steht');
   go(g, 'p0', { x: 5, z: 0 }); g.act('p0', 'doorstudio'); assert.ok(g.s.doors.studio, 'zu weit weg');
   go(g, 'p0', { x: 12, z: 0.75 }); g.act('p0', 'doorstudio'); assert.ok(barred());
@@ -1608,7 +1609,7 @@ test('Vorlauf: Die Crew beginnt in der Garderobe, der Moderator geht ihr voraus 
   };
   assert.equal(new Set(g.s.players.map((p) => `${p.x}/${p.z}`)).size, 8);
   for (const p of g.s.players) { assert.ok(p.z > 1.8 && L.isHall(p.x, p.z) && L.distance(L.collide({ x: p.x, z: p.z }), p) < 0.01); assert.ok(walk([p.x, p.z]).some(([x, z]) => L.distance({ x, z }, L.HOST) < 3), `${p.id} kommt ins Studio`); }
-  assert.ok(L.isHall(g.s.host.x, g.s.host.z) && openDoors(g.s).includes('studio') && !g.s.doors.dressing);
+  assert.ok(L.isHall(g.s.host.x, g.s.host.z) && openDoors(g.s).includes('studio') && g.s.doors.dressing);
   for (let i = 0; i < 240; i++) { g.tick(50); const p = g.s.host; if (p.x > 12.6 && p.x < 13.6) continue; assert.ok(L.distance(L.collide({ x: p.x, z: p.z }, 0.25, [], ['studio', 'dressing']), p) < 1e-6, `stößt an bei ${p.x.toFixed(1)}/${p.z.toFixed(1)}`); }
   assert.ok(!g.s.host.moving && L.distance(g.s.host, L.HOST) < 0.01);
   while (g.s.pre) g.tick(50);

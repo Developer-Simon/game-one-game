@@ -970,7 +970,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     }
     settle(boss, dt, bossSpeed);
     life(boss, time, dt);
-    const open = coming || theBoss?.phase === 'on' || on('goat') || (goat.visible && !theGoat) || (fan.visible && (!theFan || theFan.left > theFan.total - 2500)) || boss.visible || (guest.visible && guest.position.x > 11.8) || host.position.x > 11.6 || (running && isOpen(v, 'studio'));
+    const open = running ? isOpen(v, 'studio') : (coming || theBoss?.phase === 'on' || on('goat') || (goat.visible && !theGoat) || (fan.visible && (!theFan || theFan.left > theFan.total - 2500)) || boss.visible || (guest.visible && guest.position.x > 11.8) || host.position.x > 11.6);
     doorWide = open;
     door.rotation.y = damp(door.rotation.y, open ? 1.5 : 0, 5, dt);
     street.update(running ? v : null, dt, time, { open: open || door.rotation.y > 0.03 || (running && ['flur', 'street'].includes(L.roomOf(me?.x ?? 0, me?.z ?? 0))), inner: running && isOpen(v, 'dressing'), rep: running ? reporter(v) : null, mine: running && stageNow?.rep === me?.id });
