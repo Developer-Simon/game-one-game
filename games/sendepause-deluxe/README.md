@@ -58,6 +58,8 @@ Kein Build-Schritt.
 | `outside.js` | Außenreporter: Mikro, Kamera 4, Interviews, Bus und Störenfried, reine Regeln |
 | `street.js` | Die Straße vor der Tür in 3D |
 | `fan.js` | Der Superfan: Weg zum Moderator, Belästigung, Packen, der Ring im richtigen Moment und Führen zur Tür |
+| `punch.js` | Pointe mit Requisite: wie lange der Moderator sie hält und was auf seinem Tisch liegt |
+| `pointe.js` | Die Gesten dazu, je Requisite eine |
 | `weather.js` | Wetter: Orte, Effekte und wer sie auslöst, reine Regeln |
 | `contest.js` | Quiz: Kandidaten, Fragen, Vorsagen, reine Regeln |
 | `carry.js` | Gegenstände nehmen, zurücklegen und was gerade wo steckt |
@@ -104,6 +106,8 @@ Gegenstände nimmt man jederzeit mit E und legt sie mit E an ihrem leeren Platz 
 Leertaste springt, C duckt sich, solange man C gedrückt hält. Im Publikum gibt es einen freien Platz. Wer dort sitzt, fällt dem Senderchef nicht auf.
 Beim Umbau packt E eine Kulisse an und lässt sie wieder los. Zu zweit rollt sie fast doppelt so schnell. Vorher muss der Vorhang vor dem Requisitenraum auf (E am Seil neben dem Tor), danach wieder zu: Ist der offene Raum auf Sendung, kostet das Quote.
 Den Superfan packt E. Danach schrumpft immer wieder ein Ring: E im grünen Bereich hält den Griff, daneben reißt er sich los. Zu zweit ist der Bereich größer, und ein Treffer reicht.
+
+Die Requisite liegt nach der Pointe auf dem Tisch des Moderators. Von dort holt man sie für die nächste Pointe oder bringt sie zurück ins Regal.
 
 Kameras führt man von Hand (E an der Kamera) oder am Joystick in der Regie, dort wählen 1 bis 3 die Kamera. Die Maus schwenkt und neigt, das Mausrad zoomt. A und D schwenken, W und S zoomen auch. R halten fährt zurück auf Anfang, E lässt los. Der Joystick ist deutlich träger und nur für den Notfall da.
 Beim Kochen kennt nur die Regie das Rezept, das Studio bringt die Zutaten, und der Ton hört, wenn der Topf zu heiß wird. Ab vier Leuten kocht jemand aus der Crew.

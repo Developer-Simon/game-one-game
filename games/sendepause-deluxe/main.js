@@ -26,6 +26,7 @@ import { CLIP } from './music.js';
 import { aimMouth, beat, bleep, getMemeVolume, getMusic, getVolume, hush, hushMemes, playMeme, setMemeVolume, lineOf, listen, loadSounds, LOBBY, play, rewind, say, setMusic, setMusicVolume, setRush, setVolume, shout, unlock } from './sounds.js';
 import { createRig } from './rig.js';
 import * as cameras from './cameras.js';
+import * as carry from './carry.js';
 import * as cooking from './cooking.js';
 import * as shopping from './shopping.js';
 import { card as actorCard, onMark } from './actor.js';
@@ -38,6 +39,7 @@ import * as adbreak from './adbreak.js';
 import { preview } from './preview.js';
 import { render } from './paper.js';
 import { green, LEAD as FAN_LEAD, leads as leadsFan, SHOW } from './fan.js';
+import { DUCK_PRESS, progress } from './punch.js';
 import { lateText, overdue, tasks } from './overtime.js';
 import { createSoundboard } from '../../core/soundboard/ui.js';
 import { createControls } from '../../core/controls.js';
@@ -512,7 +514,7 @@ function renderHud() {
     if (special === 'cheer') cheer(); else if (special) play(special, special === 'sneeze' ? STUDIO(v.host) : null, special === 'sneeze' ? 1.8 : 1);
     if (special === 'sneeze') pauseTalk(1200);
     if (special === 'ovation') cheeredAt = performance.now() + 4000; // danach erst mal Ruhe im Saal
-    if (e.item) { punch = { pool: e.type === 'prop' && !e.good ? 'noProp' : e.item, good: e.good }; pauseTalk(400); }
+    if (e.item) { punch = { pool: e.type === 'prop' && !e.good ? 'noProp' : e.item, good: e.good, i: e.type === 'prop' && e.good ? v.handed?.i : undefined }; pauseTalk(400); }
     if (e.type === 'curse' && e.good && performance.now() - beepedAt > 1500) { play('beep', { x: v.host.x, z: v.host.z, room: 'studio' }); bleep(); } // ein Kollege hat gepiept
     if (!special || !e.good) setTimeout(() => play(e.good ? 'good' : 'bad'), special ? 700 : 0);
     if (!e.good && e.type !== 'silly') play('gasp', AUDIENCE, 1.2);
@@ -535,7 +537,7 @@ function renderHud() {
   if (v.speaker === 'guest' && here === 'control') { const on = cameras.shooting(v, 'guest')[0]; if (on !== undefined) cards.push({ key: 'guest', text: `Der Studiogast redet. Schalte auf Kamera ${on + 1}!` }); }
   const st = v.stage, held = v.players.find((p) => p.id === myId)?.item, bar = st?.total ? Math.max(0, st.left / st.total) : undefined;
   // Jede Karte hängt an ihrer Uhr: Ist die Uhr abgelaufen, steht die Überziehung auf der Karte
-  for (const [c, clock] of [[standin.card(v, myId, here), 'standin'], [outside.card(v, myId, here), 'stage'], [cameras.card(v, myId, here), null], [curtain.card(v, myId, here), null], [change.card(v, myId, here), 'change'], [actorCard(v, myId), 'stage'], [cooking.card(v, myId, here), 'stage'], [shopping.card(v, myId, here), 'stage'], [weather.card(v, myId, here), 'stage'], [contest.card(v, myId, here), 'stage'], [spotCard(v, myId), null], [guestShow.card(v, myId, here), 'stage']]) if (c) cards.unshift({ ...c, clock });
+  for (const [c, clock] of [[standin.card(v, myId, here), 'standin'], [outside.card(v, myId, here), 'stage'], [cameras.card(v, myId, here), null], [carry.card(v, myId, here), null], [curtain.card(v, myId, here), null], [change.card(v, myId, here), 'change'], [actorCard(v, myId), 'stage'], [cooking.card(v, myId, here), 'stage'], [shopping.card(v, myId, here), 'stage'], [weather.card(v, myId, here), 'stage'], [contest.card(v, myId, here), 'stage'], [spotCard(v, myId), null], [guestShow.card(v, myId, here), 'stage']]) if (c) cards.unshift({ ...c, clock });
   const shot = v.players.find((p) => p.id === myId)?.shot ?? 0;
   $('edge').style.opacity = v.spot?.who === myId ? 1 : Math.min(1, shot / LEVELS[v.difficulty].caught);
   // Im Testraum hört man auch, was Regie und Ton sagen würden
@@ -698,7 +700,7 @@ const rolled = {}; // wo eine Kulisse beim letzten Bild stand
 let filmPhase = null; // damit Start und Schwarzbild nur einmal klingen
 let adWas = false; // lief eben noch die Werbepause?
 const REACH_START = 3000; // contest.js: so lange reicht der Gast ein Zeichen, bevor die Antwort fällt (REACH)
-let screamed = ''; // der letzte Schrei des Superfans
+let screamed = '', squeezed = null; // der letzte Schrei des Superfans, wie weit die Pointe mit der Ente beim letzten Bild war
 function ambience(now) {
   const find = (type) => view.mishaps.find((m) => m.type === type), here = L.roomOf(me.x, me.z);
   const goat = find('goat'), fire = find('fire'), parcel = find('parcel'), boss = find('boss');
@@ -727,6 +729,10 @@ function ambience(now) {
   if (blackout?.phase === 'on') once('dark', blackout, () => play('powerdown'));
   if (fan?.phase === 'warn') every('fan', 4000, now, () => play('squeal', { ...L.EXIT, room: 'flur' }, 1.3));
   if (fan?.screams && screamed !== `${fan.id} ${fan.screams}`) { screamed = `${fan.id} ${fan.screams}`; play('squeal', STUDIO(fan), 1.3); } // wann er schreit, entscheidet der Host
+  // Die Ente quakt, wenn der Moderator sie drückt
+  const quack = view.handed?.item === 'duck' ? progress(view.handed, view.t + now - receivedAt) : null;
+  if (quack !== null && squeezed !== null) for (const at of DUCK_PRESS) if (squeezed < at && quack >= at) play('quack', STUDIO(view.host));
+  squeezed = quack;
   // Kochen: Das Zischen kommt nur über die Kopfhörer in der Tonkabine, bis der Topf wirklich raucht
   const pot = view.stage?.kind === 'cooking' ? view.stage : null;
   if (pot?.hot && (L.roomOf(me.x, me.z) === 'booth' || pot.hot > cooking.SMOKE)) every('hiss', 620, now, () => play('hiss', pot.hot > cooking.SMOKE ? STUDIO(L.STOVE) : null, pot.hot > cooking.SMOKE ? 1.2 : 0.8));
@@ -843,7 +849,7 @@ function talk(now, find, silent) {
   const remark = !guest && !punch && view.mishaps.find((m) => REMARKS[m.type] && m.phase === 'on' && !remarked.has(m.id));
   const pool = punch ? punch.pool : guest ? 'guest' : remark ? REMARKS[remark.type] : spoken.hostHello ? part.lines : 'hostHello';
   if (dark && chatting && !remark) return; // sonst bleibt es still, bis das Licht da ist
-  const line = next(pool, pool === 'hostHello' ? view.round : undefined);
+  const line = punch?.i !== undefined ? lineOf(pool, punch.i) : next(pool, pool === 'hostHello' ? view.round : undefined); // zur Geste gehört genau dieser Satz
   if (part?.guest && view.lady && !punch && !(dark && remark) && line && (turn.n < 3 || view.t + line.buffer.duration * 1000 > part.until)) return; // erst nach dem Gespräch ist Platz für anderes
   if (remark) remarked.add(remark.id);
   spoken[pool] = (spoken[pool] ?? 0) + 1;

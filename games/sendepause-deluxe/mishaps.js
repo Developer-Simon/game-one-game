@@ -1,4 +1,5 @@
 // Pannen und Schwierigkeit. Zeiten in ms. Das Verhalten der Pannen steht in rules.js.
+import { lay } from './punch.js';
 import { CAMS, FUSES, SHELF } from './layout.js';
 export const ANYTIME = ['curse', 'sneeze', 'camera', 'fan', 'prop', 'blackout']; // wenn der Teil keine eigenen Pannen mehr hat
 
@@ -141,10 +142,6 @@ export const MISHAPS = {
   },
 };
 
-// Die Requisite, die der Moderator in der freien Hand hält, bevor sie zurück ins Regal geht
-export const HAND_TIME = 8000;
-export const hold = (s, id) => { s.handed = { item: id, until: s.t + HAND_TIME }; };
-
 // Rettung in der Werbepause für die Pannen, die bleiben, bis jemand sie behebt: Kosten, wer einspringt, wo er steht
 export const HELP = {
   camera: { cost: 12, who: 'lady', text: 'Einmal draufhauen!', at: (m) => CAMS[m.cam] },
@@ -152,7 +149,7 @@ export const HELP = {
   prop: { cost: 12, who: 'lady', text: 'Bitte schön.', at: () => SHELF },
   fan: { cost: 12, who: 'lady', text: 'Raus mit Ihnen!', at: (m) => m },
 };
-// Die Panne ist weg, die Kosten zählen, und die Requisiten kommen zurück ins Regal
+// Die Panne ist weg, die Kosten zählen, und die Requisite liegt auf dem Tisch
 export function rescueMishap(ctx, m) {
   const { s } = ctx, def = MISHAPS[m.type], h = HELP[m.type], at = h.at(m);
   s.mishaps = s.mishaps.filter((x) => x !== m);
@@ -160,6 +157,6 @@ export function rescueMishap(ctx, m) {
   ctx.fail(def.review);
   ctx.say(def.bad, false, m.type, null, m.want);
   if (m.type === 'camera') s.cams[m.cam].broken = false;
-  if (m.type === 'prop') { s.players.forEach((p) => { if (p.item === m.want) p.item = null; }); hold(s, m.want); }
+  if (m.type === 'prop') { s.players.forEach((p) => { if (p.item === m.want) p.item = null; }); lay(s, m.want); } // er hat schon ohne sie weitergeredet
   return { who: h.who, x: at.x, z: at.z, text: h.text };
 }

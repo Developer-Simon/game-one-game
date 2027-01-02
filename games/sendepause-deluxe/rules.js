@@ -1,7 +1,7 @@
 // Reine Spielregeln: kein Netzwerk, kein 3D. Läuft nur beim Host.
 import { TALK } from './speech/talk.js';
 import { pull, worth } from './rating.js';
-import { ANYTIME, COLORS, CURSES, hold, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
+import { ANYTIME, COLORS, CURSES, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning } from './mishaps.js';
 import * as overtime from './overtime.js';
 import { aged, buildRundown, cleanPlan, drawRundown, FAR_OFF, moveEnd, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
@@ -21,6 +21,7 @@ import * as curtain from './curtain.js';
 import { freshInterns } from './interns.js';
 import * as doors from './doors.js';
 import * as fan from './fan.js';
+import * as punch from './punch.js';
 import * as cameras from './cameras.js';
 import * as carry from './carry.js';
 import * as host from './host.js';
@@ -81,7 +82,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     t: 0, rating: 50, news: [], mishaps: [], facing: 1, live: 1, level: 0, mood: 0.8,
     cams: cameras.freshCams(), field: cameras.freshField(), ops: [], host: host.freshHost(), lostFor: 0, moanAt: 0, speaker: 'host', trouble: { picture: false, sound: false, crowd: false },
     coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, laughs: 0, danceAt: 0, stage: null, seat: null, lady: null, line: null, spot: null, spots: 0, spotAt: 0, master: null,
-    standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null, handed: null, acts: null, novel: [], probes: [],
+    standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null, ...punch.freshTable(), acts: null, novel: [], probes: [],
     change: null, chef: null, interns: freshInterns(), sets: change.place(s.rundown), curtain: curtain.freshCurtain(), doors: doors.freshDoors(),
   });
   fresh();
@@ -128,6 +129,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
 
   const spawn = (type) => {
     if (!can(type) || find(type) || (s.novel.includes(type) && s.mishaps.length)) return; // eine neue Panne kommt allein
+    if (type === 'prop' && s.handed) return; // die letzte Pointe ist noch nicht vorbei
     const def = MISHAPS[type];
     met.add(type);
     const m = { id: ++counter, type, phase: def.warn ? 'warn' : 'on', left: warnOf(type) || timeFor(type) };
@@ -186,7 +188,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     s.seat = null;
     s.lady = s.line = s.spot = s.standin = null;
     s.ad = null;
-    s.handed = null;
+    Object.assign(s, punch.freshTable());
     s.phase = 'over';
     rate(); // nach der Sendung gilt der Vorschlag für die jetzige Crew
   };
@@ -377,7 +379,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         record = createRecord(); // die Probe hat nichts in die Statistik geschrieben
       }
       s.t += dt;
-      if (s.handed && s.t >= s.handed.until) s.handed = null;
+      punch.tick(s);
       const brk = !!s.ad; // die letzte Sekunde der Pause bleibt Pause, auch wenn sie jetzt endet
       // Erst die Pause: Ihr Ende sieht die Uhren so, wie sie am Ende des letzten Ticks standen. Danach das Einfrieren
       if (brk) { adbreak.tick(ctx, dt); adbreak.freeze(s, dt); nextAt += dt; }
@@ -493,7 +495,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       if (name === 'goat') { const m = active('goat'); if (m && !m.holder && distance(p, m) < 3.5) m.holder = id; }
       if (name === 'host') {
         const m = active('prop');
-        if (m && p.item === m.want) { const item = p.item; p.item = null; resolve(m, true, p); hold(s, item); }
+        if (m && p.item === m.want) { const item = p.item; p.item = null; resolve(m, true, p); punch.hand(s, item); }
         else if (m && PROPS.some((x) => x.id === p.item)) { p.item = null; score(-3); say('bringt das Falsche. Der Moderator tut so, als wäre es ein Witz.', false, 'silly', p.name, 'wrongProp'); }
       }
       if (name === 'fuse' && i < 2) {

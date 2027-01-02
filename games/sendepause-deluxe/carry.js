@@ -1,6 +1,7 @@
 // Requisiten, Werkzeug und Feuerlöscher: holen, zurücklegen, und was gerade woanders gebraucht wird. away = Dinge, die in Gebrauch sind, aber in keiner Hand und auf keinem Platz liegen
 import { PROPS } from './mishaps.js';
 import { TOOLS } from './weather.js';
+import { carried, remove } from './punch.js';
 
 export const isProp = (item) => PROPS.some((x) => x.id === item);
 export const nameOf = (id) => PROPS.find((x) => x.id === id)?.name;
@@ -16,7 +17,7 @@ export const itemOf = (name, i) => {
 
 export function away(s) {
   const st = s.stage, out = [];
-  if (s.handed?.item) out.push(s.handed.item);
+  if (s.handed && !carried(s)) out.push(s.handed.item);
   if (st?.kind === 'shopping' && st.phase === 'offer' && st.delivered) out.push(st.want);
   if (st?.kind === 'guest' && st.phase === 'show') {
     out.push(...(st.tower ?? []), ...(st.air ?? []));
@@ -26,7 +27,7 @@ export function away(s) {
   return out;
 }
 
-export function claim(s, item) { s.players.forEach((p) => { if (p.item === item) p.item = null; }); }
+export function claim(s, item) { remove(s, item); s.players.forEach((p) => { if (p.item === item) p.item = null; }); }
 export function letGo(s) { s.players.forEach((p) => { if (p.item && !stays(p.item)) p.item = null; }); }
 
 // Gibt true zurück, wenn die Taste verbraucht ist. Volle Hände nehmen nichts Zweites, doppelt gedrückt bleibt es in der Hand
@@ -36,6 +37,7 @@ export function act(ctx, p, name, i) {
   const item = itemOf(name, i);
   if (!item) return false;
   if (p.item === item || p.item || s.players.some((q) => q.item === item) || away(s).includes(item)) return true;
+  remove(s, item); // lag sie auf dem Tisch oder trug er sie noch, kommt sie von dort
   p.item = item;
   return true;
 }
@@ -50,7 +52,16 @@ export function offers(s, p) {
   for (const { id, item, name } of list) {
     if (p.item === item) { out.push({ id: 'stow', item, label: `${name} zurücklegen` }); continue; }
     if (s.players.some((q) => q.item === item) || away(s).includes(item)) continue;
-    out.push(p.item ? { id: 'full', item, label: 'Hände voll' } : { id, item, label: `${name} nehmen` });
+    const at = s.table.includes(item) ? 'table' : carried(s) === item ? 'host' : null; // sonst an ihrem festen Platz
+    out.push({ ...(p.item ? { id: 'full', item, label: 'Hände voll' } : { id, item, label: at === 'table' ? `${name} vom Tisch nehmen` : at ? `${name} abnehmen` : `${name} nehmen` }), ...(at && { at }) });
   }
   return out;
+}
+// Wird gerade eine Requisite gebraucht, steht hier, welche nicht im Regal liegt. Welche die richtige ist, verrät die Karte nicht
+export function card(v, id, here) {
+  const st = v.stage, asks = v.mishaps.some((m) => m.type === 'prop' && m.phase === 'on') || (st?.kind === 'shopping' && st.phase === 'offer' && !st.delivered) || (st?.kind === 'cooking' && st.phase === 'step') || (st?.kind === 'guest' && st.phase === 'show' && st.act !== 'quiz');
+  const held = carried(v);
+  if (!asks || !['studio', 'control'].includes(here) || !(v.table.length || held)) return null;
+  const parts = [v.table.length && `Auf dem Tisch des Moderators liegt noch: ${v.table.map(nameOf).join(', ')}.`, held && `Der Moderator hat noch in der Hand: ${nameOf(held)}.`].filter(Boolean);
+  return { key: 'table', text: parts.join(' ') };
 }

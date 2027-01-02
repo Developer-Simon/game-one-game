@@ -9,7 +9,7 @@ import * as L from './layout.js';
 const PROP_IDS = ['duck', 'fish', 'crown', 'pineapple'];
 const THINGS = [...PROP_IDS.map((id, i) => ['prop' + i, id]), ['tool0', 'can'], ['tool1', 'bucket'], ['extinguisher', 'extinguisher']];
 const quiet = (n = 3) => { const g = crew(n, 7, 'normal', false, ['intro', 'finale']); g.tick(50); return g; };
-const count = (g, item) => g.s.players.filter((p) => p.item === item).length + away(g.s).filter((x) => x === item).length;
+const count = (g, item) => g.s.players.filter((p) => p.item === item).length + away(g.s).filter((x) => x === item).length + g.s.table.filter((x) => x === item).length;
 const until = (g, cond) => { for (let i = 0; i < 4000 && !cond(); i++) { g.tick(50); g.s.rating = 50; } assert.ok(cond()); };
 const grabAll = (g) => PROP_IDS.forEach((_, i) => g.act('p' + i, 'prop' + i));
 // Der Gast steht vor dem Sessel. before läuft noch in der Begrüßung
