@@ -24,7 +24,7 @@ import { CALL as MARK_CALL, front, onMark } from './actor.js';
 import { card as standCard, hurt, presenter, WHY } from './standin.js';
 import { openDoors } from './doors.js';
 import { callOf } from './juggle.js';
-import { ANSWERS, answerOf, card as outCard, doorOpen, PEOPLE, QUESTIONS as STREET_QUESTIONS, wanted } from './outside.js';
+import { ANSWERS, answerOf, board as streetBoard, card as outCard, doorOpen, PEOPLE, QUESTIONS as STREET_QUESTIONS, wanted } from './outside.js';
 import * as sandbox from './sandbox.js';
 import { overdue } from './overtime.js';
 import { createRig } from './rig.js';
@@ -1382,6 +1382,19 @@ const beside = (i) => ({ x: L.PASSERS[i].x - 0.85, z: L.PASSERS[i].z - 0.3 });
 const stop = (g, i = wanted(g.s.stage)) => { go(g, g.s.stage.rep, beside(i)); g.act(g.s.stage.rep, 'ask' + i); };
 // Die Kameraperson stellt sich passend hin
 const aimAt = (g) => { const st = g.s.stage, at = L.PASSERS[st.asked ?? wanted(st)]; if (st.op) { go(g, st.op, { x: at.x - 0.4, z: 1.4 }, Math.PI); g.s.field.yaw = Math.PI; } };
+
+test('Außenreporter: Die Tafel in der Regie zeigt, wer gesucht wird und was er gefragt wird', () => {
+  const g = street(5), st = g.s.stage;
+  assert.deepEqual(streetBoard(st), { title: 'Gleich: Außenreporter', lines: [] });
+  gearUp(g);
+  assert.equal(st.phase, 'find');
+  assert.deepEqual(streetBoard(st), { title: `Interview 1 von ${st.rounds}`, lines: [`Gesucht: ${PEOPLE[st.people[st.order[0]]].text}`, `Frage: ${STREET_QUESTIONS[st.questions[0]]}`] });
+  for (const phase of ['home', 'done']) assert.equal(streetBoard({ ...st, phase }), null);
+  for (const other of [null, undefined, { kind: 'weather', phase: 'ask' }]) assert.equal(streetBoard(other), null);
+  assert.match(outCard(g.s, 'x', 'control').text, /Schalte auf Kamera 4/);
+  g.act('p0', 'cut3');
+  assert.match(outCard(g.s, 'x', 'control').text, /Tafel/);
+});
 
 test('Außenreporter: Die offene Tür führt auf die Straße, und alle Plätze dort sind erreichbar', () => {
   const free = (x, z) => { const p = L.collide({ x, z }, 0.3, [], ['studio', 'dressing']); return Math.hypot(p.x - x, p.z - z) < 0.01; };

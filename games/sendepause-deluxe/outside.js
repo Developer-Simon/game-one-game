@@ -228,6 +228,13 @@ export function bubbles(v) {
   const a = answerOf(st);
   return st.turn === 'passer' ? { rep: '', passer: ANSWERS[Math.floor(a / 3)][a % 3], at: st.asked } : { rep: QUESTIONS[a % 3], passer: '' };
 }
+// Die Tafel in der Regie: wer gesucht wird und was er gefragt wird
+export const board = (st) => {
+  if (st?.kind !== 'outside') return null;
+  if (st.phase === 'call') return { title: 'Gleich: Außenreporter', lines: [] };
+  if (!['find', 'talk', 'pause'].includes(st.phase)) return null;
+  return { title: `Interview ${st.n} von ${st.rounds}`, lines: [`Gesucht: ${PEOPLE[st.people[wanted(st)]].text}`, `Frage: ${QUESTIONS[st.questions[st.n - 1]]}`] };
+};
 export function card(v, id, here) {
   const st = st0(v);
   if (!st || st.phase === 'done') return null;
@@ -241,8 +248,8 @@ export function card(v, id, here) {
   if (st.phase === 'home') return here === 'control' ? { key: 'outHome', kind: 'freeze', bar, text: 'Das war die Straße. Zurück auf eine Studiokamera!' } : rep || op ? { key: 'outHome', text: 'Geschafft! Komm wieder herein.' } : null;
   if (here === 'control') {
     if (v.live !== FIELD) return { key: 'outCut', kind: 'freeze', text: 'Die Straße wartet! Schalte auf Kamera 4!' };
-    const text = PEOPLE[st.people[wanted(st)]].text;
-    return { key: `out${st.n}${st.phase}`, bar: st.phase === 'pause' ? undefined : bar, text: st.phase === 'pause' ? (st.reply ? 'Der Moderator antwortet. Bleib auf Kamera 4, gleich kommt der Nächste.' : 'Gleich kommt der Nächste.') : st.phase === 'talk' ? 'Das Interview läuft. Sag Bescheid, wenn man die beiden nicht gut sieht!' : st.rep === LADY ? 'Frau Krawuttke sucht sich selbst jemanden.' : `Sag ${name(st.rep)}, wer dran ist: ${text}!` };
+    const text = PEOPLE[st.people[wanted(st)]].text, tafel = st.phase === 'find' ? ' Es steht auch auf der Tafel.' : '';
+    return { key: `out${st.n}${st.phase}`, bar: st.phase === 'pause' ? undefined : bar, text: st.phase === 'pause' ? (st.reply ? 'Der Moderator antwortet. Bleib auf Kamera 4, gleich kommt der Nächste.' : 'Gleich kommt der Nächste.') : st.phase === 'talk' ? 'Das Interview läuft. Sag Bescheid, wenn man die beiden nicht gut sieht!' : st.rep === LADY ? `Frau Krawuttke sucht sich selbst jemanden.${tafel}` : `Sag ${name(st.rep)}, wer dran ist: ${text}!${tafel}` };
   }
   if (here === 'booth') return st.bus ? { key: `bus${v.t < st.bus.until}`, kind: 'freeze', text: v.t < st.bus.until ? 'Draußen fährt ein Bus vorbei! Pegel runter!' : 'Der Bus ist weg. Pegel wieder hoch!' } : { key: 'outBooth', text: 'Die Straße ist laut. Wenn ein Bus kommt, muss der Pegel runter und danach wieder hoch.' };
   if (rep) {

@@ -17,7 +17,7 @@ import { createCinema } from './cinema.js';
 import { lineNow, presenter, prompted, WHY } from './standin.js';
 import { offAir } from './clip.js';
 import { createStreet } from './street.js';
-import { LADY as REPORTER_LADY, onAir, reporter } from './outside.js';
+import { board as streetBoard, LADY as REPORTER_LADY, onAir, reporter } from './outside.js';
 import { held, isOpen } from './doors.js';
 import { callOf } from './juggle.js';
 import { clock } from './rules.js';
@@ -857,7 +857,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       f.material.opacity = (1 - k) * (hot > SMOKE ? 0.5 : 0.22);
     });
     const selling = stageNow?.kind === 'shopping' && stageNow.phase === 'offer';
-    const plan = cookBoard(stageNow) ?? guestBoard(stageNow) ?? weatherBoard(stageNow) ?? quizBoard(stageNow);
+    const plan = cookBoard(stageNow) ?? guestBoard(stageNow) ?? weatherBoard(stageNow) ?? quizBoard(stageNow) ?? streetBoard(stageNow);
     const signs = stageNow?.kind === 'guest' && stageNow.phase === 'show' && stageNow.step === 'ask' ? stageNow.signs : null;
     signHooks.forEach(({ g, face }, i) => { g.visible = !!signs && !v.players.some((p) => p.item === `sign:${signs[i]}`); if (g.visible) face.material = signFace(signs[i]); });
     const priceReady = selling && stageNow.delivered && v.t >= stageNow.lockedUntil, clipReady = stageNow?.kind === 'clip' && stageNow.phase !== 'back';
