@@ -2,7 +2,7 @@
 
 **[Spielen](https://developer-simon.github.io/game-one-game/)**
 
-Ein Spiel in mehreren Spielen: Koop für den Browser mit einer gemeinsamen Figur. Ohne Installation und ohne Build-Schritt.
+**Viele Games, one Game.** Turn the Game on(e). Koop für den Browser mit einer gemeinsamen Figur. Ohne Installation und ohne Build-Schritt.
 
 ![Startseite von Game One Game mit der eigenen Figur und den Spielen](images/game-one-game.jpg)
 
