@@ -632,7 +632,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     onCreate(a) { grounded(a); a.userData.hold = makeHand(a, 0.17, 1.02, 0.44); },
   });
 
-  let time = 0, frame = 0, crowdCheer = 0, lastMood = 1, lastNews = 0, hostTurn = 0, shake = 0, power = 1, lastDt = 0, lastChef = null, adTime = 0, adWas = false;
+  let time = 0, frame = 0, crowdCheer = 0, lastMood = 1, lastNews = 0, hostTurn = 0, shake = 0, power = 1, lastDt = 0, lastChef = null, lastInterns = '', adTime = 0, adWas = false;
   const pressed = {};
   const dummy = new THREE.Object3D();
 
@@ -711,18 +711,23 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       life(chef, time, dt);
     }
     chef.visible = !!at;
-    // Die Praktikanten stehen zu zweit nebeneinander, sobald sie den Umbau übernommen haben
+    // Die Praktikanten: Hilfe aus der Crew hat Vorrang, sonst bauen sie im Lauf den Umbau (v.interns)
     const helpInterns = helper?.who === 'interns' && hWay ? hWay : null;
+    const crewInterns = !helpInterns && running && v?.interns ? v.interns : null;
+    const intern = helpInterns ?? crewInterns, source = helpInterns ? 'help' : crewInterns ? 'crew' : '';
+    const pushing = !helpInterns && !!crewInterns?.push; // Kulisse schieben: zu zweit an der Kulisse, Blick auf die Bühne
+    if (source !== lastInterns) { for (const p of interns) p.userData.shown = false; lastInterns = source; } // die Quelle hat sie vielleicht woanders hingeschickt
     interns.forEach((p, i) => {
-      p.visible = !!helpInterns;
-      if (!helpInterns) return;
-      const x = helpInterns.x + (i ? 0.35 : -0.35), z = helpInterns.z;
+      p.visible = !!intern;
+      if (!intern) return;
+      const side = i ? 0.35 : -0.35;
+      const x = pushing ? intern.x : intern.x + side, z = pushing ? intern.z + side : intern.z;
       if (!p.userData.shown) { p.position.set(x, 0, z); p.userData.shown = true; }
-      moveModel(p, x, z, dt, null);
-      settle(p, dt, `intern${i}`);
+      moveModel(p, x, z, dt, pushing ? Math.PI / 2 : null);
+      if (pushing) { reach(p, 0, -0.2, 1.15, 0.45, { shape: 'open' }); reach(p, 1, 0.2, 1.15, 0.45, { shape: 'open' }); }
+      settle(p, dt, `intern${i}${pushing}`);
       life(p, time, dt);
     });
-    if (!helpInterns) interns.forEach((p) => { p.userData.shown = false; });
     const away = v?.standin, hostTalks = !quiet && !onAd && (!v?.pre || v.pre.at < v.pre.talk) && (!onAir(v) || (stageNow.phase === 'pause' && stageNow.reply && stageNow.left > 1200)) && (!away || away.phase === 'back') && !offAir(stageNow) && (!guestTalks || curse);
     const greets = quiet && find('boss').total - find('boss').left < 3000; // die Begrüßung für den Chef
     h.mouth.scale.y = hostTalks || greets ? talking : 0.2;
