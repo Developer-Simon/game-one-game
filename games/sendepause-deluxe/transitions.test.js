@@ -114,6 +114,16 @@ test('Praktikanten: einer an jeder Seite, geschoben wird erst, wenn der zweite h
   for (let n = 0; n < 400 && i.push; n++) build(s, DT, null);
   assert.equal(i.grip, null);
 });
+test('Praktikanten: nie durch den geschlossenen Vorhang, und beim Hinausgehen schließen sie ihn von draußen', () => {
+  const inside = (p) => p.x > L.GATE.x && p.z < -0.4;
+  for (const from of [undefined, ...SETS]) for (const to of [null, ...SETS]) for (const last of [false, true]) {
+    const s = { sets: setUp(from), interns: freshInterns(), curtain: { open: false } }, i = s.interns;
+    const run = (l, ms) => { for (let t = 0; t < ms; t += DT) { const was = inside(i); build(s, DT, to, false, l); if (inside(i) !== was) assert.ok(s.curtain.open, `${from} → ${to} ${l}: durch den Vorhang`); } };
+    run(last, 25_000);
+    run(true, 15_000); // die letzte Probe ist vorbei, auch wenn sie schon bei zugezogenem Vorhang warten
+    assert.ok(!i.here && !s.curtain.open, `${from} → ${to} ${last}`);
+  }
+});
 test('Umbauprobe übersprungen: die Praktikanten bauen trotzdem auf', () => {
   const g = start(['cooking', 'shopping'], { seen: ['basics', 'shopping'] });
   until(g, () => probe(g)?.step === 'try'); skip(g);
