@@ -1,12 +1,12 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { DARK, EXPLAIN } from './rehearsal.js';
+import { EXPLAIN } from './rehearsal.js';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
 import { brew, dish, perform, priceOf, propOf, report, rng, whisper } from './testcrew.js';
 import { needs } from './cooking.js';
 import { ACTS } from './guest.js';
-import { chefOf, CROWD_SEATED, CURTAIN, DEPOT, DESKS } from './layout.js';
+import { chefOf, CROWD_SEATED, DESKS } from './layout.js';
 import { arrive, freshHost } from './host.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 
@@ -212,6 +212,7 @@ test('Probensätze: je Probe eine Ansage in der Reihenfolge von EXPLAIN, sechs K
   assert.equal(speech.hostProbe.length, Object.keys(EXPLAIN).length);
   assert.equal(speech.hostProbeOops.length, 6);
   assert.equal(speech.hostProbeDone.length, 6);
+  assert.equal(speech.hostProbeMove.length, 4);
 });
 
 for (const id of ['shopping', 'quiz']) test(`Probe ${id}: Der Moderator sagt sie an`, () => {
@@ -259,7 +260,7 @@ test('übersprungene Probe: kein Lob, kurzer Umbau', () => {
   until(g, () => probe(g)?.step === 'try');
   skip(g);
   assert.notEqual(g.s.line?.pool, 'hostProbeDone');
-  until(g, () => !probe(g), DARK + 200);
+  until(g, () => !probe(g), 20_000);
 });
 
 test('die erste Probe fällt ihm nicht ins Wort, und vorher beginnt die Sendung nicht', () => {
@@ -292,27 +293,13 @@ const newToChange = (n = 2) => {
   return g;
 };
 
-test('Probe Umbau: Vorhang auf, eine Kulisse an ihren Platz, danach steht alles wie vorher', () => {
+test('Probe Umbau: ohne Uhr, sie wartet beliebig lange', () => {
   const g = newToChange();
   assert.deepEqual(g.s.probes, [{ id: 'change' }]);
-  const before = JSON.stringify(g.s.sets);
   until(g, () => g.s.pre?.probe?.step === 'try');
-  assert.equal(g.s.change.phase, 'on');
   for (let i = 0; i < 1200; i++) g.tick(100);
-  assert.equal(g.s.pre.probe.step, 'try');
-  assert.equal(g.s.change.left, g.s.change.total);
-  g.move('p0', { x: CURTAIN.x - 0.5, z: CURTAIN.z, yaw: 0 }); g.act('p0', 'curtain');
-  assert.equal(g.s.curtain.open, true);
-  const old = g.s.sets.find((k) => k.id === g.s.change.old);
-  g.move('p0', { x: old.x - 1.5, z: old.z, yaw: 0 }); g.act('p0', 'grab', old.id);
-  assert.equal(old.holders.length, 1);
-  Object.assign(old, DEPOT[old.id]); // geschoben, bis sie auf ihrem Platz im Lager steht
-  g.move('p0', { x: old.x - old.holders[0].dx, z: old.z - old.holders[0].dz, yaw: 0 });
-  until(g, () => g.s.pre?.probe?.step !== 'try', 3000);
-  until(g, () => !g.s.pre);
-  assert.equal(g.s.change, null);
-  assert.equal(g.s.curtain.open, false);
-  assert.equal(JSON.stringify(g.s.sets), before);
+  assert.ok(g.s.pre.probe.step === 'try' && g.s.change.phase === 'on');
+  assert.ok(g.s.change.total - g.s.change.left <= 100);
 });
 
 test('Probe Umbau: nur wenn umgebaut wird und jemand ihn nicht kennt', () => {

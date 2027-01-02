@@ -391,7 +391,7 @@
     "Kochprobe. Die Regie hat das Rezept, ihr die Zutaten. Der Koch hat wie immer nichts.",
     "Verkauf, na schön. Was wir loswerden, weiß nur die Regie. Der Preis klebt wenigstens dran.",
     "Das Wetter macht ihr selbst. Was dort los ist, weiß die Regie. Ich weiß wie immer nichts.",
-    "Quiz. Zwei ans Pult, der Rest hält heimlich Schilder hoch. Welches stimmt, weiß die Regie.",
+    "Quiz. Zwei ans Pult. Das richtige Zeichen weiß die Regie, ihr zeigt es, und am Pult steht, was es heißt.",
     "Außendreh. Einer nimmt das Mikro, einer die Kamera, und die Regie sagt, wen ihr fragt.",
     "Kreuzverhör. Ich frage. Die Regie weiß die Antwort, ihr haltet das Schild. So die Theorie.",
     "Zaubern. Der Gast lenkt ab, ihr schmuggelt. Geduckt, Leute. Ich sehe euch jetzt schon.",
@@ -434,6 +434,15 @@
     "Der Turm ist noch sehr flach. Regie, was kommt als Nächstes?",
     "Er jongliert mit Luft. Werft ihm was zu.",
     "Der Vorhang ist noch zu. Am Seil neben dem Tor ziehen, bitte.",
-    "Die Kulisse steht noch. Anpacken und schieben, von allein rollt hier nichts."
+    "Die Kulisse steht noch. Anpacken und schieben, von allein rollt hier nichts.",
+    "Die zwei am Pult raten nur. Fragt die Regie nach dem Zeichen!",
+    "Zeigt es dem Kandidaten! Den Buchstaben liest er am Pult ab.",
+    "Die Kulissen stehen. Jetzt noch der Vorhang. Am Seil ziehen, bitte."
+  ],
+  "hostProbeMove": [
+    "Moment, hier wird noch geschoben.",
+    "Die Praktikanten bauen um. Bitte kurz Platz machen.",
+    "Kleine Pause. Die Möbel sind noch nicht so weit.",
+    "Gleich. Erst müssen hier noch ein paar Wände laufen."
   ]
 }

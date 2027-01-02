@@ -13,10 +13,12 @@ const WHOM = { kitchen: 'die Küche', stand: 'den Verkaufsstand', weather: 'die 
 
 const slots = (rundown) => rundown.filter((g) => RUBRICS[g.id].slot);
 // Zu Beginn steht die Kulisse der ersten wechselnden Rubrik auf der Bühne, alles andere im Lager
-export function place(rundown) {
-  const first = RUBRICS[slots(rundown)[0]?.id]?.set;
+export const place = (rundown) => setUp(RUBRICS[slots(rundown)[0]?.id]?.set);
+export function setUp(first) {
   return Object.keys(DEPOT).map((id) => ({ id, ...(id === first ? SET_SPOT : DEPOT[id]), at: id === first ? 'stage' : 'depot', holders: [] }));
 }
+export const onStage = (s) => s.sets.find((k) => k.at === 'stage')?.id ?? null;
+export const firstSet = (rundown) => RUBRICS[slots(rundown).find((g) => RUBRICS[g.id].set)?.id]?.set ?? null;
 export const heldBy = (s, id) => s.sets?.find((k) => k.holders.some((h) => h.id === id));
 
 const goalOf = (c, id) => (id === c.next ? SET_SPOT : DEPOT[id]);

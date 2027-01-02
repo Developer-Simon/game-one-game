@@ -15,7 +15,7 @@ export const BOSS_SPOT = { x: 11.5, z: 0.75 };
 export const STOVE = { x: 8.3, z: -4.5 };
 // Kulissen auf Rollen: alle gleich groß, ein Platz auf der Bühne, im Lager hat jede ihren eigenen
 export const SET_SPOT = { ...STOVE };
-export const DEPOT = { kitchen: { x: 16.9, z: -6.3 }, stand: { x: 16.9, z: -4.9 }, weather: { x: 16.9, z: -3.5 }, desk: { x: 16.9, z: -2.1 } };
+export const DEPOT = { kitchen: { x: 16.6, z: -6.3 }, stand: { x: 16.6, z: -4.9 }, weather: { x: 16.6, z: -3.5 }, desk: { x: 16.6, z: -2.1 } };
 export const GATE = { x: 13.1, from: -5.4, to: -2.6 };
 export const CURTAIN = { x: GATE.x, z: GATE.to + 0.3 }; // Seil des Vorhangs, hängt auf beiden Seiten der Wand
 export const setBox = ({ x, z }) => [x - 0.93, z - 0.5, x + 0.93, z + 0.5];
@@ -88,6 +88,12 @@ export function guestAt({ from, until }, t, path = GUEST_PATH) {
   return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, seated: false };
 }
 
+// Schickt jemanden zur Zeit t hinaus, von dort, wo er gerade ist, auch wenn er noch nicht angekommen war
+export function sendOff(visit, t, path = GUEST_PATH) {
+  const all = path.slice(1).reduce((sum, p, i) => sum + distance(path[i], p), 0), way = Math.min(all, (t - visit.from) * 0.0023);
+  return { ...visit, until: t - (all - way) / 0.0023 };
+}
+
 // Das Publikum: zwei Reihen mit je zwölf Plätzen, einer davon (SEAT) bleibt frei. Zuerst kommt die hintere Reihe, sie geht links außen herum
 const crowdRow = (row) => Array.from({ length: 12 }, (_, k) => ({ i: k - 2, row, x: 1.1 + (k - 2) * 1.1 + row * 0.12, y: row * 0.45, z: SEAT.z + row * 1.25 }));
 export const CROWD = [...crowdRow(1).reverse(), ...crowdRow(0).filter((c) => c.x !== SEAT.x)];
@@ -140,7 +146,7 @@ export function collide(p, radius = 0.3, sets = [], open = []) {
 
 // Welchen Kantinenkoch zeigt das Bild noch? Nach dem Kochen geht er zur Tür (seine until-Zeit).
 // Im Vorlauf nicht: Die Probe baut die Bühne einfach ab, er hätte nie eine until-Zeit und bliebe stehen
-export const chefOf = (last, v) => (v?.stage?.kind === 'cooking' && v.stage.chef) || (v?.phase === 'running' && !v.pre ? last : null);
+export const chefOf = (last, v) => (v?.stage?.kind === 'cooking' && v.stage.chef) || v?.chef || (v?.phase === 'running' && !v.pre ? last : null);
 
 // Jubelt der Saal jetzt? Nur in dem Moment, in dem die Stimmung oben ankommt: Im Vorlauf sinkt sie nicht, sonst hörte er nie auf
 export const roars = (before, mood) => mood > 0.97 && before <= 0.97;

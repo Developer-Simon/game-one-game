@@ -21,9 +21,11 @@ export const QUESTIONS = [
   { text: 'Was passiert, wenn man im Fahrstuhl springt?', answers: ['Er springt zurück', 'Es wird Montag', 'Man muss bezahlen'] },
   { text: 'Wer wohnt im Kühlschrank und macht das Licht aus?', answers: ['Jürgen', 'Ein Beamter', 'Die Butter'] },
 ];
-export const LADY = 'lady', CALL = 12_000, SHOWN = 2500, FAR = 9, AHEAD = 0.45;
+export const LADY = 'lady', CALL = 12_000;
 export const DESK_NAMES = ['blaue', 'orange'];
 const PAUSE = 2500, REACH = 3000, LETTERS = ['A', 'B', 'C'];
+const THUMBS = EMOTES.findIndex((e) => e.id === 'thumbs');
+const explaining = (s) => s.pre?.probe?.quiet > s.t; // in der Probe wartet die nächste Frage, bis er ausgeredet hat
 const nameOf = (s, id) => (id === LADY ? 'Frau Krawuttke' : s.players.find((p) => p.id === id)?.name ?? 'Niemand');
 const isOn = (st) => st?.kind === 'contest' && st.phase !== 'done';
 
@@ -51,17 +53,24 @@ function replace(ctx, k) {
   if (free) s.lady = { from: s.t, until: FAR_OFF, desk: k };
   if (st.phase === 'ask' && !free) { st.out = st.out.map((o, i) => o || i === k); if (st.out.every(Boolean)) rest(ctx, null); }
 }
-function sign(ctx) { const st = ctx.s.stage; st.sign = ctx.pick(EMOTES.map((_, i) => i).filter((i) => i !== st.sign)); st.shows = []; }
+// signs: Je Antwort ein Emote, neu gemischt. Nur die Kandidaten sehen sie, die Regie kennt nur das richtige (sign)
+function mix(ctx) {
+  const { s } = ctx, st = s.stage, all = EMOTES.map((_, i) => i).filter((i) => !s.pre || i !== THUMBS); // in der Probe heißt Daumen hoch: überspringen
+  st.sign = ctx.pick(all.filter((i) => i !== st.sign));
+  st.signs = ctx.shuffle(all.filter((i) => i !== st.sign)).slice(0, 2);
+  st.signs.splice(st.right, 0, st.sign);
+  st.by = null;
+}
 function ask(ctx) {
   const st = ctx.s.stage;
-  Object.assign(st, { q: st.order[st.n], n: st.n + 1, phase: 'ask', left: st.time, total: st.time, right: Math.floor(ctx.random() * 3), lit: [null, null], by: [null, null], out: st.who.map((w) => !w), result: null, reach: REACH });
+  Object.assign(st, { q: st.order[st.n % st.order.length], n: st.n + 1, phase: 'ask', left: st.time, total: st.time, right: Math.floor(ctx.random() * 3), out: st.who.map((w) => !w), result: null, reach: REACH });
   ctx.s.asked = [...(ctx.s.asked ?? []).filter((i) => i !== st.q), st.q]; // fragt erst alles andere, bevor sie wiederkommt
-  sign(ctx);
+  mix(ctx);
   ctx.speak('hostContest', st.q);
 }
 function rest(ctx, k) {
   const st = ctx.s.stage;
-  Object.assign(st, { phase: 'pause', left: PAUSE, total: PAUSE, result: k, shows: [] });
+  Object.assign(st, { phase: 'pause', left: PAUSE, total: PAUSE, result: k });
   if (k !== null) return ctx.speak('hostRight', Math.floor(ctx.random() * 3));
   ctx.missed();
   ctx.score(-9 * ctx.tune.bad);
@@ -74,7 +83,7 @@ function reply(ctx, k, i) {
   if (i === st.right) {
     st.points = st.points.map((n, j) => n + (j === k));
     ctx.score(lady ? 2 : 7);
-    if (!lady) { ctx.credit(st.who[k]); if (st.by[k]) ctx.credit(st.by[k]); }
+    if (!lady) { ctx.credit(st.who[k]); if (st.by) ctx.credit(st.by); }
     ctx.say(`weiß es: ${QUESTIONS[st.q].answers[i]}. Woher, will keiner wissen.`, true, 'quiz', name);
     return rest(ctx, k);
   }
@@ -109,35 +118,14 @@ function finish(ctx) {
   ctx.say(best ? 'ist Quizmeister!' : 'Gleichstand! Damit gewinnt die Ziege.', true, 'quiz', best && nameOf(s, best));
 }
 
-const sees = (p, q) => {
-  const d = distance(p, q), off = Math.atan2(p.x - q.x, p.z - q.z) - p.yaw; // yaw 0 schaut nach -z
-  return d <= FAR && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= AHEAD;
-};
-// Wer einem Vorsager zusieht, bekommt eine Antwort auf sein Pult. Ob sie stimmt, sieht er nicht
-function whisper(ctx) {
-  const { s } = ctx, st = s.stage;
-  st.shows = st.shows.filter((x) => x.until > s.t && s.players.some((p) => p.id === x.id));
-  st.who.forEach((id, k) => {
-    const p = s.players.find((q) => q.id === id);
-    if (!p || st.out[k]) return;
-    for (const x of st.shows) {
-      if (x.seen.includes(k) || !sees(p, s.players.find((q) => q.id === x.id))) continue;
-      x.seen = [...x.seen, k];
-      const good = x.emote === st.sign;
-      st.lit = st.lit.map((l, j) => (j === k ? (good ? st.right : ctx.pick([0, 1, 2].filter((i) => i !== st.right))) : l));
-      st.by = st.by.map((b, j) => (j === k ? (good ? x.id : null) : b));
-    }
-  });
-}
 export function tick(ctx, dt, frozen) {
   const { s } = ctx, st = s.stage;
   if (st.phase === 'done') return;
   st.who.forEach((id, k) => { if (id && id !== LADY && !s.players.some((p) => p.id === id)) replace(ctx, k); }); // er hat das Spiel verlassen
-  if (frozen) { for (const x of st.shows ?? []) x.until += dt; return; }
+  if (frozen) return;
   st.left -= dt;
-  if (st.phase === 'call') { if (st.who.every((id, k) => !id || st.ready[k])) ask(ctx); return; } // wartet, bis alle am Pult stehen
-  if (st.phase === 'pause') { if (st.left <= 0) { if (st.n < st.count) ask(ctx); else finish(ctx); } return; }
-  whisper(ctx);
+  if (st.phase === 'call') { if (!explaining(s) && st.who.every((id, k) => !id || st.ready[k])) ask(ctx); return; } // wartet, bis alle am Pult stehen
+  if (st.phase === 'pause') { if (st.left <= 0 && !explaining(s)) { if (s.pre || st.n < st.count) ask(ctx); else finish(ctx); } return; } // die Probe fragt weiter, bis es jemand weiß
   const k = st.who.indexOf(LADY);
   if (k >= 0 && !st.out[k]) {
     if (!s.ad && (st.left <= 0 || humansOut(st))) st.reach -= dt; // in der Werbepause antwortet niemand
@@ -147,12 +135,13 @@ export function tick(ctx, dt, frozen) {
 export function act(ctx, p, name, i) {
   const st = ctx.s.stage, k = st.who.indexOf(p.id);
   if (name === 'desk') {
-    if (st.phase === 'call' && k >= 0 && !st.ready[k] && distance(p, DESKS[k]) < 2.2) {
+    if ((st.phase === 'call' || ctx.s.pre) && k >= 0 && !st.ready[k] && distance(p, DESKS[k]) < 2.2) {
       st.ready = st.ready.map((r, j) => r || j === k);
       Object.assign(p, DESKS[k], { y: 0, low: false, item: null });
     }
     return true;
   }
+  if (name === 'undesk') { if (ctx.s.pre && k >= 0) st.ready = st.ready.map((r, j) => r && j !== k); return true; }
   if (name !== 'answer') return false;
   if (st.phase === 'ask' && k >= 0 && st.ready[k] && !st.out[k] && [0, 1, 2].includes(i)) reply(ctx, k, i);
   return true;
@@ -163,9 +152,9 @@ export function emoted(ctx, p, emote) {
   if (!p.low && inShot(s, p)) {
     ctx.score(-4);
     ctx.say('sagt vor, und zwar im Bild. Die Regie bekommt ein neues Zeichen.', false, 'silly', p.name);
-    return sign(ctx);
+    return mix(ctx);
   }
-  st.shows = [...st.shows.filter((x) => x.id !== p.id), { id: p.id, emote, until: s.t + SHOWN, seen: [] }];
+  if (emote === st.sign) st.by = p.id;
 }
 // Nur aufräumen, ohne Punkte
 export function end({ s }) {
@@ -183,6 +172,7 @@ export function task({ stage: st }) {
 }
 
 // ---------- Texte für die Anzeige ----------
+export const signOf = (st, i) => `${EMOTES[st.signs[i]].icon} ${EMOTES[st.signs[i]].name}`;
 export function card(v, id, here) {
   const st = v.stage;
   if (!isOn(st)) return null;
@@ -195,11 +185,11 @@ export function card(v, id, here) {
   const key = `contest${st.n}`, { text, answers } = QUESTIONS[st.q];
   if (st.phase === 'pause') return { key, text: `Richtig war ${LETTERS[st.right]}: ${answers[st.right]}. Es steht ${st.points.join(' zu ')}.`, bar };
   if (k >= 0) {
-    const hint = st.out[k] ? 'Leider falsch, du bist raus für diese Frage.' : st.lit[k] === null ? 'Schau dich um: Wer gibt dir ein Zeichen?' : `Auf deinem Pult leuchtet ${LETTERS[st.lit[k]]}.`;
-    return { key, text: `${text} ${answers.map((a, i) => `${LETTERS[i]}: ${a}`).join(', ')}. ${hint}`, bar };
+    const hint = st.out[k] ? 'Leider falsch, du bist raus für diese Frage.' : 'Schau ins Studio: Wer zeigt dir ein Zeichen? Drück die Antwort, die danebensteht!';
+    return { key, text: [text, ...answers.map((a, i) => `${LETTERS[i]}: ${a} ${signOf(st, i)}`), hint].join('\n'), bar };
   }
   const e = EMOTES[st.sign];
   return { key, bar, text: here === 'control' ? `Das richtige Zeichen ist ${e.icon} ${e.name}. Ruf es ins Studio und halte die Kamera von den Vorsagern weg!`
-    : 'Frag die Regie nach dem Zeichen und zeig es einem Kandidaten, der dich ansieht. Nicht im laufenden Bild, oder geduckt (C)!' };
+    : 'Frag die Regie nach dem Zeichen und zeig es den Kandidaten. Nicht im laufenden Bild, oder geduckt (C)!' };
 }
 export const board = (st) => (isOn(st) && st.phase === 'ask' ? { title: 'Quiz: Vorsagen', lines: [`Zeichen: ${EMOTES[st.sign].name}`, `Taste ${st.sign + 1}`] } : null);

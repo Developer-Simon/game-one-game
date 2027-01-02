@@ -57,14 +57,13 @@ export const brew = (g, p, needs) => {
     p.item = null; g.act(p.id, 'tool' + i); g.move(p.id, { x: 5, z: -3, yaw: 0, low: true }); g.act(p.id, 'pour'); p.item = null; g.move(p.id, home);
   }
 };
-// Der Vorsager zeigt das Zeichen einem Kandidaten, der hinschaut und danach antwortet
-export const look = (p, q) => Math.atan2(p.x - q.x, p.z - q.z);
+// Der Vorsager zeigt das Zeichen, der Kandidat liest am Pult ab, wofür es steht
 export const whisper = (g, p, ok) => {
   const st = g.s.stage, c = st?.kind === 'contest' && st.phase === 'ask' && g.s.players.find((q) => st.who.some((w, k) => w === q.id && !st.out[k]));
   if (!c) return;
   if (!ok) return g.act(c.id, 'answer' + (st.right + 1) % 3);
-  g.move(p.id, { x: 5, z: 2.8, yaw: 0 }); g.move(c.id, { ...c, yaw: look(c, p) }); g.act(p.id, 'emote', st.sign); g.tick(50);
-  if (st.phase === 'ask') g.act(c.id, 'answer' + st.lit[st.who.indexOf(c.id)]);
+  g.move(p.id, { x: 5, z: 2.8, yaw: 0 }); g.act(p.id, 'emote', st.sign); g.tick(50);
+  if (st.phase === 'ask') g.act(c.id, 'answer' + st.signs.indexOf(st.sign));
 };
 // Schiebt eine Kulisse bis kurz vors Ziel, einrasten muss sie von selbst
 const haul = (g, p, id) => {

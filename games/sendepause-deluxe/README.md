@@ -43,6 +43,7 @@ Kein Build-Schritt.
 | `guest.js` | Mitspieler als Studiogast: Aufruf, Sessel, Ersatz |
 | `quiz.js`, `magic.js`, `tower.js`, `juggle.js` | Die vier Auftritte des Gasts, reine Regeln |
 | `change.js` | Umbau: Kulissen schieben, zwischen zwei Rubriken |
+| `interns.js` | Die Praktikanten: bauen im Vorlauf zwischen den Proben um, reine Regeln |
 | `cameras.js` | Kameras: Schwenk, Zoom, wer sie führt und was sie zeigen |
 | `host.js` | Der Moderator läuft zur Kulisse und zurück |
 | `curtain.js` | Vorhang vor dem Requisitenraum, offen darf er nicht auf Sendung sein |
@@ -106,7 +107,7 @@ Kameras führt man von Hand (E an der Kamera) oder am Joystick in der Regie, dor
 Beim Kochen kennt nur die Regie das Rezept, das Studio bringt die Zutaten, und der Ton hört, wenn der Topf zu heiß wird. Ab vier Leuten kocht jemand aus der Crew.
 Manchmal geht der Moderator beleidigt hinaus. Dann stellt sich jemand hinter den Tisch (E) und macht mit 1 bis 6 die Gesten, die nur die Regie kennt.
 Der Außenreporter meldet sich von der Straße. Kamera 4 wartet auf einem Wagen in der Regie, das Mikro liegt in der Tonkabine, beides muss mit hinaus. E hält das Mikro hin oder zurück, wer Kamera 4 trägt, zoomt mit dem Mausrad. Wen er befragen soll, weiß nur die Regie, und wenn ein Bus kommt, regelt der Ton den Pegel.
-Im Quiz sagt der Rest der Crew mit den Emotes vor. Welches gerade stimmt, weiß nur die Regie.
+Im Quiz sieht nur der Kandidat, welches Emote zu welcher Antwort gehört. Das richtige Emote kennt nur die Regie, und der Rest der Crew zeigt es ihm heimlich. Beim Wetter nennt der Moderator den Ort nur mündlich und wiederholt ihn etwa alle zwölf Sekunden.
 
 Über „Sendung“ in der Lobby stellt der Host ein, wie lang sie wird (2 bis 12 Rubriken) und was vorkommen darf. Ohne Auswahl ist alles zufällig.
 
@@ -115,7 +116,7 @@ Bleiben Aufgaben offen, nachdem die Zeit abgelaufen ist, kostet das Quote, und z
 
 Den Schwierigkeitsgrad stellt der Host in der Lobby ein. Wie oft Pannen kommen, hängt zusätzlich von der Spielerzahl ab (`tuning` in `mishaps.js`).
 
-Erfahrung: Jede gespielte Rubrik bringt Punkte, abhängig von Note und Stufe (Praktikum, Vorabend, Primetime). Abgesetzte Sendungen zählen nur die fertigen Rubriken, wer vorher geht, bekommt nichts. Damit steigt das Level und schaltet neue Rubriken und Pannen frei. Längere Sendungen bringen mehr, und ohne eine 1 begrenzt eine Obergrenze den Gewinn, die mit der Länge der Sendung wächst. Der Host wählt in der Lobby die Komplexität, vorgeschlagen wird das niedrigste Level der Crew plus eins. Neue Rubriken lernt die Crew im Vorlauf: Eine Probe läuft ohne Uhr, Quote und Pannen, Fehler kosten nichts. Höchstens zwei Rubrikproben pro Sendung, dazu beim ersten Mal die Grundlagen und der Umbau, und alle Daumen hoch überspringt sie. Eine neue Panne kommt allein, mit einem erklärenden Satz und doppelter Zeit. Der Spielstand liegt im Browser. Die Sicherung auf der Startseite lädt eine Datei mit allem, also Name, Character und Fortschritt aller Spiele, und stellt sie von dort wieder her. Der Character im Editor hat eine eigene Datei ohne Erfahrung.
+Erfahrung: Jede gespielte Rubrik bringt Punkte, abhängig von Note und Stufe (Praktikum, Vorabend, Primetime). Abgesetzte Sendungen zählen nur die fertigen Rubriken, wer vorher geht, bekommt nichts. Damit steigt das Level und schaltet neue Rubriken und Pannen frei. Längere Sendungen bringen mehr, und ohne eine 1 begrenzt eine Obergrenze den Gewinn, die mit der Länge der Sendung wächst. Der Host wählt in der Lobby die Komplexität, vorgeschlagen wird das niedrigste Level der Crew plus eins. Neue Rubriken lernt die Crew im Vorlauf: Eine Probe läuft ohne Uhr, Quote und Pannen, Fehler kosten nichts. Höchstens zwei Rubrikproben pro Sendung, dazu beim ersten Mal die Grundlagen und der Umbau, und alle Daumen hoch überspringt sie. Den Umbau probt die Crew einmal ganz, mit Vorhang auf und zu. Danach bauen im Vorlauf die Praktikanten um, und wer will, packt mit an. Eine neue Panne kommt allein, mit einem erklärenden Satz und doppelter Zeit. Der Spielstand liegt im Browser. Die Sicherung auf der Startseite lädt eine Datei mit allem, also Name, Character und Fortschritt aller Spiele, und stellt sie von dort wieder her. Der Character im Editor hat eine eigene Datei ohne Erfahrung.
 
 Die Quote startet bei 50 Prozent: Gelungenes hebt sie, Pannen und liegengebliebene Aufgaben senken sie, und ohne Störung zieht sie zur Mitte zurück. Fällt sie auf null, ist die Sendung abgesetzt. Danach liegt ein Kreisblatt mit Gesamtnote (1+ bis 6), Quotenverlauf, Höhepunkten, Noten für Rubriken, Pannen, Bild und Ton und Pünktlichkeit sowie einem Preis für jede Person. Der Host kommt über „Zurück in die Lobby“ wieder zurück, damit Spätankömmlinge für die nächste Sendung beitreten können.
 

@@ -3,11 +3,11 @@ import * as L from './layout.js';
 import { MISHAPS } from './mishaps.js';
 import { buildRundown, moveEnd, RUBRICS } from './rundown.js';
 import { ACT_NAMES } from './guest.js';
-import { place } from './change.js';
+import { place, setUp } from './change.js';
 import { FIELD } from './cameras.js';
 import * as preshow from './preshow.js';
 import { arrive } from './host.js';
-import { titleOf } from './rehearsal.js';
+import { opening, titleOf } from './rehearsal.js';
 import { EMOTES } from '../../core/gestures/emotes.js';
 import { GRIP } from './fan.js';
 
@@ -50,7 +50,7 @@ export function launch(game, scene) {
   s.pre = null;
   mates.forEach((p, i) => { const at = HOMES[i] ?? SPOTS.aside; game.move(p.id, { ...at, x: at.x + Math.max(0, i - 2) * 0.8 }); });
   if (scene?.id === 'pre') preshow.begin(s);
-  if (scene?.probe) { preshow.begin(s); Object.assign(s.pre, { at: L.CROWD_SEATED, said: 4, clap: true, queue: [scene.probe] }); arrive(s.host, L.CROWD_SEATED); s.t = 0; } // der Vorlauf wird übersprungen, also steht er schon da
+  if (scene?.probe) { s.probes = [scene.probe]; s.sets = setUp(opening(s)); preshow.begin(s); Object.assign(s.pre, { at: L.CROWD_SEATED, said: 4, clap: true, queue: [scene.probe] }); arrive(s.host, L.CROWD_SEATED); s.t = 0; } // der Vorlauf wird übersprungen, also steht er schon da
   const seg = s.rundown.find((g) => g.id === id);
   s.t = s.pre ? 0 : id === 'intro' ? 6100 : seg.from; // davor redet der Moderator nur
   if (scene?.id === 'standin') s.leaving = { why: 'mood', at: 0 };

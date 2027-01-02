@@ -25,7 +25,7 @@ import { canCall, onBreak } from './adbreak.js';
 import { drawAdCard } from './adcard.js';
 import { board as guestBoard, onChair } from './guest.js';
 import { board as weatherBoard, isTool, POUR, running as blowing, TOOLS } from './weather.js';
-import { board as quizBoard, deskOf } from './contest.js';
+import { board as quizBoard, deskOf, signOf } from './contest.js';
 import { heldBy, NAMES } from './change.js';
 import { offers } from './carry.js';
 import { FIELD, freshCams, lens, opOf } from './cameras.js';
@@ -632,7 +632,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     onCreate(a) { grounded(a); a.userData.hold = makeHand(a, 0.17, 1.02, 0.44); },
   });
 
-  let time = 0, frame = 0, crowdCheer = 0, lastMood = 1, lastNews = 0, hostTurn = 0, shake = 0, power = 1, lastDt = 0, lastChef = null, adTime = 0, adWas = false;
+  let time = 0, frame = 0, crowdCheer = 0, lastMood = 1, lastNews = 0, hostTurn = 0, shake = 0, power = 1, lastDt = 0, lastChef = null, lastInterns = '', adTime = 0, adWas = false;
   const pressed = {};
   const dummy = new THREE.Object3D();
 
@@ -711,18 +711,26 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
       life(chef, time, dt);
     }
     chef.visible = !!at;
-    // Die Praktikanten stehen zu zweit nebeneinander, sobald sie den Umbau übernommen haben
+    // Die Praktikanten: Hilfe aus der Crew hat Vorrang, sonst bauen sie im Lauf den Umbau (v.interns)
     const helpInterns = helper?.who === 'interns' && hWay ? hWay : null;
+    const crewInterns = !helpInterns && running && v?.pre && v.interns?.here ? v.interns : null;
+    const intern = helpInterns ?? crewInterns, source = helpInterns ? 'help' : crewInterns ? 'crew' : '';
+    const pushing = !helpInterns && !!crewInterns?.push; // Kulisse schieben: einer links, einer rechts, Blick zueinander
+    const split = !helpInterns && !!(crewInterns?.grip || crewInterns?.push); // an der Kulisse: jeder genau an seinem Platz
+    if (source !== lastInterns) { for (const p of interns) p.userData.shown = false; lastInterns = source; } // die Quelle hat sie vielleicht woanders hingeschickt
     interns.forEach((p, i) => {
-      p.visible = !!helpInterns;
-      if (!helpInterns) return;
-      const x = helpInterns.x + (i ? 0.35 : -0.35), z = helpInterns.z;
+      p.visible = !!intern;
+      if (!intern) return;
+      const at = i && crewInterns ? crewInterns.mate : intern; // der zweite läuft seinen eigenen Weg
+      const x = split ? at.x : at.x + (i ? 0.35 : -0.35), z = at.z;
       if (!p.userData.shown) { p.position.set(x, 0, z); p.userData.shown = true; }
-      moveModel(p, x, z, dt, null);
-      settle(p, dt, `intern${i}`);
+      const still = !!crewInterns && !at.way.length, atSet = split && still;
+      const waiting = still && !split && x > L.GATE.x; // sie warten mit Blick ins Studio, nicht zur Wand
+      moveModel(p, x, z, dt, pushing || atSet ? (i ? -1 : 1) * Math.PI / 2 : waiting ? -Math.PI / 2 : null);
+      if (pushing) { reach(p, 0, -0.2, 1.15, 0.45, { shape: 'open' }); reach(p, 1, 0.2, 1.15, 0.45, { shape: 'open' }); }
+      settle(p, dt, `intern${i}${pushing}`);
       life(p, time, dt);
     });
-    if (!helpInterns) interns.forEach((p) => { p.userData.shown = false; });
     const away = v?.standin, hostTalks = !quiet && !onAd && (!v?.pre || v.pre.at < v.pre.talk) && (!onAir(v) || (stageNow.phase === 'pause' && stageNow.reply && stageNow.left > 1200)) && (!away || away.phase === 'back') && !offAir(stageNow) && (!guestTalks || curse);
     const greets = quiet && find('boss').total - find('boss').left < 3000; // die Begrüßung für den Chef
     h.mouth.scale.y = hostTalks || greets ? talking : 0.2;
@@ -745,7 +753,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     settle(host, dt, `${!!sneeze}${!!curse}${quiet}`);
     life(host, time, dt);
     faceMaterial.color.lerp(curse ? ANGRY : CALM, 1 - Math.exp(-4 * dt));
-    const text = helper?.who === 'host' && helpSays ? helpSays : sneeze ? 'Ha … haa … haaa …' : curse ? 'Verd… also … grrr!' : on('goat') && theGoat.eaten > 0.15 ? 'Äh … ähm … tja …' : on('boss') ? 'Guten Abend, Chef!' : called ? 'Und wer sind Sie?' : away?.phase === 'call' ? WHY[away.why] : '';
+    const text = helper?.who === 'host' && helpSays ? helpSays : sneeze ? 'Ha … haa … haaa …' : curse ? 'Verd… also … grrr!' : on('goat') && theGoat.eaten > 0.15 ? 'Äh … ähm … tja …' : on('boss') ? 'Guten Abend, Chef!' : called ? 'Und wer sind Sie?' : away?.phase === 'call' ? WHY[away.why] : me?.caption ?? '';
     bubble.update(text, text);
     bubbleSprite.visible = !!text;
     const helpFig = helper?.who === 'host' ? host : helper?.who === 'lady' ? guest : helper?.who === 'chef' ? chef : null;
@@ -1177,7 +1185,8 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
         else if (cook.chef) put('cool', 'Hitze herunterdrehen', sx + HEAT, 1.05, sz + 0.3, { wide: true });
       }
       if (at >= 0) { // am Quizpult: nur die eigenen drei Knöpfe
-        if (st.phase === 'ask' && !st.out[at]) ['A', 'B', 'C'].forEach((letter, i) => put(`answer${i}`, `${letter} drücken`, L.DESKS[at].x + (1 - i) * 0.24, 1.08, L.SET_SPOT.z - 0.27, { tight: true }));
+        if (st.phase === 'ask' && !st.out[at]) ['A', 'B', 'C'].forEach((letter, i) => put(`answer${i}`, `${letter} drücken (${signOf(st, i)})`, L.DESKS[at].x + (1 - i) * 0.24, 1.08, L.SET_SPOT.z - 0.27, { tight: true }));
+        if (v.pre) put('undesk', 'Pult verlassen', L.DESKS[at].x, 0.8, L.SET_SPOT.z - 0.27, { tight: true });
         return list;
       }
       // Was man mit den Dingen am Regal, am Brett, an der Wand und an der Kulisse tun kann. Das Zurücklegen bleibt auch dann, wenn das Ding gerade fliegt
@@ -1192,7 +1201,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
         const { at: where, seen, tight } = spotOf(o.item);
         if (seen || o.id === 'stow') put(o.id, o.label, where.x, where.y, where.z, { tight });
       }
-      if (st?.kind === 'contest' && st.phase === 'call' && st.who.includes(me.id)) { const d = L.DESKS[st.who.indexOf(me.id)]; put('desk', 'Ans Pult stellen', d.x, 1, d.z, { range: 2.2, wide: true }); }
+      if (st?.kind === 'contest' && (st.phase === 'call' || v.pre) && st.who.includes(me.id) && !st.ready[st.who.indexOf(me.id)]) { const d = L.DESKS[st.who.indexOf(me.id)]; put('desk', 'Ans Pult stellen', d.x, 1, d.z, { range: 2.2, wide: true }); }
       if (st?.kind === 'weather' && st.phase === 'ask') {
         const now = blowing(st, v.t);
         if (!now.includes('sun')) put('sun', 'Sonne an', L.SUN.x, 1.3, L.SUN.z);
