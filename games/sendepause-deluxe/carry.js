@@ -1,7 +1,7 @@
 // Requisiten, Werkzeug und Feuerlöscher: holen, zurücklegen, und was gerade woanders gebraucht wird. away = Dinge, die in Gebrauch sind, aber in keiner Hand und auf keinem Platz liegen
 import { PROPS } from './mishaps.js';
 import { TOOLS } from './weather.js';
-import { carried, remove } from './punch.js';
+import { carried, late, remove } from './punch.js';
 
 export const isProp = (item) => PROPS.some((x) => x.id === item);
 export const nameOf = (id) => PROPS.find((x) => x.id === id)?.name;
@@ -59,6 +59,8 @@ export function offers(s, p) {
 }
 // Wird gerade eine Requisite gebraucht, steht hier, welche nicht im Regal liegt. Welche die richtige ist, verrät die Karte nicht
 export function card(v, id, here) {
+  const old = late(v);
+  if (old.length && here === 'studio') return { key: 'clutter', text: `Auf dem Tisch des Moderators liegt zu lange: ${old.map(nameOf).join(', ')}. Räum das weg, sonst kostet es weiter Quote!` };
   const st = v.stage, asks = v.mishaps.some((m) => m.type === 'prop' && m.phase === 'on') || (st?.kind === 'shopping' && st.phase === 'offer' && !st.delivered) || (st?.kind === 'cooking' && st.phase === 'step') || (st?.kind === 'guest' && st.phase === 'show' && st.act !== 'quiz');
   const held = carried(v);
   if (!asks || !['studio', 'control'].includes(here) || !(v.table.length || held)) return null;

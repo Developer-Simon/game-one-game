@@ -635,7 +635,7 @@ function fanRing(now) {
   hits = m.hits;
   if (view.ad || !m.ring || view.mishaps.some((x) => x.type === 'boss' && x.phase === 'on')) ring = null;
   else if (ring?.n !== m.ring.n || ring.id !== m.id || m.ring.left > SHOW) ring = { id: m.id, n: m.ring.n, due: receivedAt + m.ring.left };
-  const off = ring && now - ring.due, zone = green(view, m);
+  const off = ring && now - ring.due, zone = green(view);
   const seen = !!ring && off > -SHOW && off < zone / 2 + 120;
   $('ring').hidden = !seen;
   if (!seen) return;
@@ -652,7 +652,8 @@ function findTarget() {
   forward.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch));
   if (change.heldBy(view, myId)) return { id: 'letgo', label: 'Loslassen' };
   if (cameras.opOf(view, myId)) return { id: 'drop', label: 'Loslassen' };
-  if (view.mishaps.some((m) => m.type === 'fan' && m.phase === 'on' && leadsFan(m, myId))) return { id: 'fan', label: 'Festhalten, wenn der Ring im grünen Bereich ist' }; // wer ihn führt, hat keine Hand frei
+  const held = view.mishaps.find((m) => m.type === 'fan' && m.phase === 'on' && leadsFan(m, myId));
+  if (held) return { id: 'fan', label: held.holders.length > 1 ? 'Ihr habt ihn zu zweit' : 'Festhalten, wenn der Ring im grünen Bereich ist' }; // wer ihn führt, hat keine Hand frei
   const look = { eye: world.camera.position, forward, here: L.roomOf(me.x, me.z), roomOf: L.roomOf };
   const best = pickTarget(world.targets(view, me), look);
   if (best) return best;

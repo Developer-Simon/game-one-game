@@ -24,12 +24,11 @@ test('Ring: ein Treffer hält ihn, der nächste kommt im Abstand der Stufe, und 
     assert.ok(gaps.size > 6 && m.hits === 12 && m.holders.length === 1);
   }
 });
-test('Ring: genau der grüne Bereich zählt, zu zweit ist er größer', () => {
-  for (const level of ['easy', 'normal', 'hard']) for (const two of [false, true]) for (const side of [-1, 1]) for (const ok of [true, false]) {
-    const [g, m] = gripped(level); if (two) grab(g, m, 'p1');
-    middle(g, m); const half = RINGS[level][two ? 'pair' : 'alone'] / 2;
-    for (const id of [...m.holders]) g.act(id, 'fan', side * (half + (ok ? -1 : 1)));
-    assert.equal(m.holders.length, ok ? 1 + two : 0, `${level} ${two} ${side} ${ok}`);
+test('Ring: genau der grüne Bereich zählt', () => {
+  for (const level of ['easy', 'normal', 'hard']) for (const side of [-1, 1]) for (const ok of [true, false]) {
+    const [g, m] = gripped(level); middle(g, m);
+    g.act('p0', 'fan', side * (RINGS[level].alone / 2 + (ok ? -1 : 1)));
+    assert.equal(m.holders.length, ok ? 1 : 0, `${level} ${side} ${ok}`);
   }
 });
 test('Zu früh, zu spät oder gar nicht: er reißt sich los und läuft zum Moderator', () => {
@@ -41,18 +40,20 @@ test('Zu früh, zu spät oder gar nicht: er reißt sich los und läuft zum Moder
     assert.ok(L.distance(m, near(g.s.host)) < from && g.s.mishaps.includes(m));
   }
 });
-test('Zu zweit reicht ein Treffer, auch wenn der andere danebendrückt', () => {
-  for (const order of [['p0', 'p1'], ['p1', 'p0']]) {
-    const [g, m] = gripped(); grab(g, m, 'p1'); middle(g, m);
-    g.act(order[0], 'fan', 9999); assert.equal(m.holders.length, 2); g.act(order[1], 'fan', 0);
-    g.act(order[0], 'fan', 0); assert.ok(m.holders.length === 2 && m.ring.n === 2 && m.hits === 1, 'der zweite Druck kurz danach zählt nicht');
-  }
+test('Zu zweit braucht es keinen Ring: Drücken schadet nicht, und er bleibt im Griff', () => {
+  const [g, m] = gripped(); grab(g, m, 'p1'); assert.equal(m.ring, null);
+  for (let t = 0; t < 10_000; t += DT) { g.tick(DT); g.act('p0', 'fan', 9999); g.act('p1', 'fan', null); }
+  assert.ok(m.holders.length === 2 && m.ring === null);
+});
+test('Lässt von zweien einer los, kommt der Ring zurück, und ein Reflexdruck zählt nicht sofort', () => {
+  const [g, m] = gripped(); grab(g, m, 'p1'); g.tick(DT); g.leave('p1'); g.tick(DT);
+  assert.ok(m.ring.left > SHOW); g.act('p0', 'fan', null); assert.deepEqual(m.holders, ['p0']);
 });
 test('Hämmern auf E bringt ihn nicht zur Tür, und er kreischt höchstens alle vier Sekunden', () => {
-  for (const pair of [false, true]) for (let seed = 1; seed <= 5; seed++) {
+  for (let seed = 1; seed <= 5; seed++) {
     const [g, m] = gripped('easy', seed), screams = []; let count = 0;
     for (let t = 0; t < 30_000; t += DT) {
-      if (t % 150 === 0) for (const id of pair ? ['p0', 'p1'] : ['p0']) { const p = g.s.players.find((q) => q.id === id), d = L.distance(p, L.EXIT) || 1, k = m.holders.includes(id) ? Math.min(1, 0.39 / d) : 0; g.move(id, k ? { x: p.x + (L.EXIT.x - p.x) * k, z: p.z + (L.EXIT.z - p.z) * k, yaw: 0 } : { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act(id, 'fan', m.ring && m.ring.left <= SHOW ? m.ring.left : null); }
+      if (t % 150 === 0) for (const id of ['p0']) { const p = g.s.players.find((q) => q.id === id), d = L.distance(p, L.EXIT) || 1, k = m.holders.includes(id) ? Math.min(1, 0.39 / d) : 0; g.move(id, k ? { x: p.x + (L.EXIT.x - p.x) * k, z: p.z + (L.EXIT.z - p.z) * k, yaw: 0 } : { x: m.x, z: m.z + 0.5, yaw: 0 }); g.act(id, 'fan', m.ring && m.ring.left <= SHOW ? m.ring.left : null); }
       g.tick(DT); if (m.screams > count) { count = m.screams; screams.push(g.s.t); }
     }
     assert.ok(g.s.mishaps.includes(m), 'noch da');
@@ -62,6 +63,16 @@ test('Hämmern auf E bringt ihn nicht zur Tür, und er kreischt höchstens alle 
 test('Nach dem Losreißen ist er kurz nicht zu fassen', () => {
   const [g, m] = gripped(); middle(g, m); g.act('p0', 'fan', 9999); grab(g, m, 'p0'); assert.equal(m.holders.length, 0);
   for (let t = 0; t <= WILD; t += DT) g.tick(DT); grab(g, m, 'p0'); assert.deepEqual(m.holders, ['p0']);
+});
+test('Ein Druck kurz nach dem Losreißen geht nicht verloren: Er wird gepackt, sobald er wieder zu fassen ist', () => {
+  const [g, m] = gripped(); middle(g, m); g.act('p0', 'fan', 9999); g.tick(DT); grab(g, m, 'p0'); assert.equal(m.holders.length, 0);
+  for (let t = 0; t <= WILD && !m.holders.length; t += DT) { g.move('p0', { x: m.x, z: m.z + 0.5, yaw: 0 }); g.tick(DT); }
+  assert.deepEqual(m.holders, ['p0']);
+});
+test('Ist er bis dahin außer Reichweite, verfällt der Druck', () => {
+  const [g, m] = gripped(); middle(g, m); g.act('p0', 'fan', 9999); grab(g, m, 'p0'); g.move('p0', AWAY);
+  for (let t = 0; t <= WILD + 200; t += DT) g.tick(DT);
+  assert.deepEqual(m.holders, []);
 });
 test('Gelöst wird er erst an der braunen Tür', () => {
   const [g, m] = gripped(); assert.ok(!g.s.news.some((n) => n.type === 'fan' && n.good));

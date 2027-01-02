@@ -3,14 +3,15 @@ import { distance, EXIT, FAN_WAY } from './layout.js';
 import { HANGS, hurt } from './standin.js';
 
 export const SPEED = 3.4, STARTLED = 1100, DRAIN = 0.6; // m/s, ms, Quote je Sekunde
-// Im Griff kommt immer wieder ein Ring, der schrumpft. every: Abstand in ms, alone und pair: grüner Bereich in ms
+// Wer ihn allein hält, bekommt immer wieder einen Ring, der schrumpft. Zu zweit hält er auch so. every: Abstand in ms, alone: grüner Bereich in ms
 export const RINGS = {
-  easy: { every: [2500, 4000], alone: 600, pair: 900 },
-  normal: { every: [2000, 3500], alone: 450, pair: 700 },
-  hard: { every: [1500, 3000], alone: 350, pair: 500 },
+  easy: { every: [2500, 4000], alone: 600 },
+  normal: { every: [2000, 3500], alone: 450 },
+  hard: { every: [1500, 3000], alone: 350 },
 };
 export const SHOW = 1200, LAG = 400, SCREAM = 4000; // so lange schrumpft er, so spät darf ein Treffer übers Netz noch ankommen, Abstand der Schreie
 export const WILD = 1500; // ms nach dem Losreißen, in denen ihn niemand packen kann. Sonst hülfe Hämmern doch
+export const REACH = 2.8; // so nah muss man zum Packen sein
 const CALM = { grab: 600, hit: 400 }; // so lange zählt kein Druck, damit Packen und Doppelklick nicht gleich losreißen
 export const LEAD = 0.6; // Tempo des Führenden, solange er den Superfan im Griff hat (Faktor auf das normale Gehtempo)
 const STOP = 0.9, DOOR = 1.5; // Abstand zu den Händen beim Führen, ab wann er an der Tür ist
@@ -24,7 +25,7 @@ export const clinging = (s) => s.mishaps.some((m) => m.type === 'fan' && m.phase
 export const holding = (m) => (m.holders ?? []).length > 0;
 export const leads = (m, id) => (m.holders ?? []).includes(id);
 
-export const green = (s, m) => RINGS[s.difficulty][(m.holders ?? []).length > 1 ? 'pair' : 'alone'];
+export const green = (s) => RINGS[s.difficulty].alone;
 const ring = ({ s, random }, n) => { const [a, b] = RINGS[s.difficulty].every; return { n, left: Math.round(a + random() * (b - a)), missed: [] }; };
 // Er kreischt beim Packen und beim Losreißen, höchstens alle vier Sekunden
 function scream(s, m) { if (s.t - (m.screamAt ?? -Infinity) >= SCREAM) Object.assign(m, { screamAt: s.t, screams: (m.screams ?? 0) + 1 }); }
@@ -33,24 +34,24 @@ function scream(s, m) { if (s.t - (m.screamAt ?? -Infinity) >= SCREAM) Object.as
 export function grab(ctx, m, p, off) {
   const held = m.holders ?? [];
   if (held.includes(p.id)) return press(ctx, m, p, off);
-  if (m.wild > 0) return;
+  if (m.wild > 0) return void (m.next = p.id); // gemerkt: Er ist dran, sobald der Fan wieder zu fassen ist
   m.holders = [...held, p.id];
   Object.assign(m, { cling: false, held: 0 });
-  if (held.length) return;
+  if (held.length) return void (m.ring = null);
   Object.assign(m, { ring: ring(ctx, 1), calm: CALM.grab, hits: 0 });
   scream(ctx.s, m);
 }
 function press(ctx, m, p, off) {
   const { s } = ctx, r = m.ring;
   if (s.ad || !r || m.calm > 0 || r.missed.includes(p.id)) return;
-  if (Number.isFinite(off) && r.left <= SHOW + LAG && Math.abs(off) <= green(s, m) / 2) {
+  if (Number.isFinite(off) && r.left <= SHOW + LAG && Math.abs(off) <= green(s) / 2) {
     m.hits++;
     return void Object.assign(m, { ring: ring(ctx, r.n + 1), calm: CALM.hit });
   }
   r.missed.push(p.id); // daneben, für diesen Ring zählt er nicht mehr
-  if (m.holders.every((id) => r.missed.includes(id))) tear(s, m);
+  tear(s, m); // einen Ring gibt es nur allein
 }
-function tear(s, m) { m.holders = []; m.wild = WILD; scream(s, m); free(m); }
+function tear(s, m) { m.holders = []; m.next = null; m.wild = WILD; scream(s, m); free(m); }
 
 // Losgelassen: Er läuft vom nächsten Wegpunkt aus weiter zum Moderator
 function free(m) {
@@ -68,6 +69,11 @@ export function tick(ctx, m, dt) {
   if (before && !m.holders.length) free(m);
   if (m.holders.length) return lead(ctx, m, dt);
   m.wild = Math.max(0, (m.wild ?? 0) - dt);
+  if (!m.wild && m.next) {
+    const p = s.players.find((q) => q.id === m.next);
+    m.next = null;
+    if (p && distance(p, m) < REACH) return void grab(ctx, m, p);
+  }
   if (m.cling && distance(m, spot) < 0.3) {
     if (s.ad) return; // in der Werbepause hängt er nur, und das zählt nicht gegen die Sendung
     if (m.left >= 0) ctx.score(-DRAIN * ctx.tune.bad * dt / 1000); // überzogen kostet die Überziehung, nicht das Kleben
@@ -89,14 +95,14 @@ export function tick(ctx, m, dt) {
   m.off = false;
 }
 
-// Der Superfan hängt an den Händen: Er folgt dem Schwerpunkt der Griffe. Verpassen alle den Ring, reißt er sich los. In der Werbepause hält er, und danach beginnt ein neuer
+// Der Superfan hängt an den Händen: Er folgt dem Schwerpunkt der Griffe. Wer allein ist und den Ring verpasst, dem reißt er sich los. In der Werbepause hält er, und danach beginnt ein neuer
 function lead(ctx, m, dt) {
   const { s } = ctx, who = s.players.filter((p) => m.holders.includes(p.id));
   Object.assign(m, { cling: false, held: 0 });
   m.calm = Math.max(0, (m.calm ?? 0) - dt);
-  if (s.ad) m.ring = null;
-  else if (!m.ring) m.ring = ring(ctx, 1);
-  else if ((m.ring.left -= dt) < -green(s, m) / 2 - LAG) return void tear(s, m);
+  if (s.ad || m.holders.length > 1) m.ring = null;
+  else if (!m.ring) Object.assign(m, { ring: ring(ctx, 1), calm: CALM.grab });
+  else if ((m.ring.left -= dt) < -green(s) / 2 - LAG) return void tear(s, m);
   const c = { x: who.reduce((a, p) => a + p.x, 0) / who.length, z: who.reduce((a, p) => a + p.z, 0) / who.length };
   const d = distance(m, c);
   if (d > STOP) { const k = Math.min(d - STOP, SPEED * dt / 1000) / d; m.x += (c.x - m.x) * k; m.z += (c.z - m.z) * k; }

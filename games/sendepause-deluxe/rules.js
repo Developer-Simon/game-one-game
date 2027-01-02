@@ -39,7 +39,7 @@ export const GREEN = 0.4;          // Tonpegel zwischen -GREEN und +GREEN ist gu
 export const LOW_MOOD = 0.25;
 export const BOSS_GRACE = 1200;
 const POSTS = ['control', 'booth', 'crowd'];
-const GOOD = 7, BAD = -12, CLAP_WINDOW = 1500, FUSE_WINDOW = 2500, EAT_TIME = 13_000;
+const CLUTTER = -3, GOOD = 7, BAD = -12, CLAP_WINDOW = 1500, FUSE_WINDOW = 2500, EAT_TIME = 13_000;
 const STAGES = { cooking, shopping, clip, guest, weather, quiz: contest, outside };
 
 // events: false schaltet die zufälligen Pannen ab (für Tests)
@@ -411,6 +411,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
           nextAt = s.t + (type ? tune.every * (0.85 + random() * 0.3) : 1500);
         }
       }
+      if (!frozen && !brk) for (const item of punch.clutter(s, dt)) { score(CLUTTER * tune.bad); say('Der Tisch des Moderators sieht aus wie ein Flohmarkt.', false, 'clutter', null, item); }
       record.watch(s, dt, !frozen && !brk && !clip.offAir(s.stage));
       if (s.rating <= 0 || s.t >= showTime(s.rundown)) end();
     },
@@ -506,7 +507,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
           if ([0, 1].every((k) => s.t - (m.fuses[k] ?? -Infinity) <= window)) resolve(m, true, p);
         }
       }
-      if (name === 'fan') { const m = active('fan'); if (m && (fan.leads(m, id) || distance(p, m) < 2.8)) fan.grab(ctx, m, p, value); } // packen oder den Ring treffen, gelöst wird er erst an der Tür
+      if (name === 'fan') { const m = active('fan'); if (m && (fan.leads(m, id) || distance(p, m) < fan.REACH)) fan.grab(ctx, m, p, value); } // packen oder den Ring treffen, gelöst wird er erst an der Tür
       if (name === 'coffee' && clock(s) >= s.coffeeAt) { p.boost = clock(s) + 14_000; s.coffeeAt = clock(s) + 22_000; }
       if (name === 'laugh' && clock(s) >= s.laughAt) { // value misst der Rechner des Spielers: 1 genau nach der Pointe, -1 mitten im Satz
         const now = clock(s);

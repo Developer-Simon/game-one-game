@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { card, offers } from './carry.js';
 import { PROPS, rescueMishap } from './mishaps.js';
-import { carried, progress } from './punch.js';
+import { carried, progress, TIDY } from './punch.js';
 import { PUNCH } from './speech/talk.js';
 import { crew } from './testcrew.js';
 import * as L from './layout.js';
@@ -58,4 +58,24 @@ test('Rettung in der Werbepause: Frau Krawuttke legt sie auf den Tisch, denn die
   const g = quiet(); g.spawn('prop'); const m = g.s.mishaps.find((x) => x.type === 'prop');
   rescueMishap({ s: g.s, score() {}, fail() {}, say() {}, tune: { bad: 1 } }, m);
   assert.ok(g.s.handed === null && g.s.table.includes(m.want));
+});
+const cost = (g, ms) => { let n = 0; const seen = new Set(g.s.news.map((x) => x.id)); for (let t = 0; t < ms; t += DT) { g.s.rating = 50; g.tick(DT); for (const x of g.s.news) if (!seen.has(x.id)) { seen.add(x.id); if (x.type === 'clutter') n++; } } return n; };
+test('Liegen lassen: nach 30 s kostet es Quote, danach alle 30 s wieder, und die Karte sagt es', () => {
+  const g = quiet(); g.s.table = ['duck'];
+  assert.equal(cost(g, TIDY - 100), 0);
+  assert.equal(card(g.view(), 'p0', 'studio'), null);
+  assert.equal(cost(g, 200), 1);
+  assert.match(card(g.view(), 'p0', 'studio').text, /Gummiente/);
+  assert.equal(cost(g, TIDY), 1);
+});
+test('Liegen lassen: der Abzug trifft die Quote', () => {
+  const a = quiet(), b = quiet(); b.s.table = ['duck'];
+  for (let t = 0; t <= TIDY; t += DT) { a.tick(DT); b.tick(DT); }
+  assert.ok(a.s.rating - b.s.rating > 2, `${a.s.rating} ${b.s.rating}`);
+});
+test('Liegen lassen: wer abräumt, setzt die Uhr zurück, und in der Werbepause steht sie', () => {
+  const g = quiet(); g.s.table = ['duck']; cost(g, TIDY - 1000);
+  g.act('p0', 'prop' + PROPS.findIndex((p) => p.id === 'duck')); assert.deepEqual(g.s.table, []);
+  g.act('p0', 'stow'); g.s.table = ['duck']; assert.equal(cost(g, TIDY - 1000), 0);
+  g.s.ad = { phase: 'on', left: 90_000, total: 90_000, ready: [] }; assert.equal(cost(g, 5000), 0);
 });
