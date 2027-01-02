@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
-import { openDoors } from './doors.js';
+import { card, openDoors } from './doors.js';
 import { crew, rng } from './testcrew.js';
 import * as L from './layout.js';
 
@@ -33,4 +33,15 @@ test('Türen: Figuren öffnen eine geschlossene Tür, danach bleibt sie offen', 
   use(g, 'studio'); assert.equal(g.s.doors.studio, false);
   g.s.lady = { from: g.s.t, until: g.s.t + 60_000, talk: 0 }; g.tick(50);
   assert.equal(g.s.doors.studio, true, 'Frau Krawuttke');
+});
+test('Türen: Wer für das Studio zuständig ist, bekommt in der Sendung einen Hinweis zur offenen Studiotür', () => {
+  const g = calm(), studio = g.s.players.find((p) => p.posts.includes('crowd')), other = g.s.players.find((p) => !p.posts.includes('crowd'));
+  assert.deepEqual(card(g.view(), studio.id), { key: 'studioDoor', text: 'Die Studiotür steht offen. Mach sie zu!' });
+  assert.equal(card(g.view(), other.id), null);
+  assert.equal(card({ ...g.view(), pre: {} }, studio.id), null, 'im Vorlauf geht die Crew hindurch');
+  assert.equal(card({ ...g.view(), stage: { kind: 'outside' } }, studio.id), null, 'die Straße braucht die offene Tür');
+  Object.assign(g.s.host, { x: L.DOORS.studio.x, z: L.DOORS.studio.z });
+  assert.equal(card(g.view(), studio.id), null, 'solange jemand durchgeht, kann man sie nicht schließen');
+  Object.assign(g.s.host, L.HOST); use(g, 'studio');
+  assert.equal(card(g.view(), studio.id), null);
 });

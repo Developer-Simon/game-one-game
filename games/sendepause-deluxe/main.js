@@ -55,7 +55,7 @@ const said = (icon) => floatIcon($('said'), icon);
 const POSTS = {
   control: ['Regie', 'Im Regieraum (links hinten): Schalte immer auf die Kamera, in die der Moderator schaut.'],
   booth: ['Ton', 'In der Tonkabine (links vorn): Halte den Pegel im grünen Bereich und piepe Flüche weg.'],
-  crowd: ['Publikum', 'Im Studio: Zieh am roten Hebel, bevor das Publikum einschläft.'],
+  crowd: ['Studio', 'Im Studio: Zieh am roten Hebel, bevor das Publikum einschläft, und halte die Studiotür zu.'],
 };
 const STEP = 1000 / 12; // so oft gehen Positionen und Spielstand übers Netz
 const ROOM_PREFIX = 'sendepause-';
@@ -484,8 +484,12 @@ function renderHud() {
   const part = segmentAt(v.rundown, v.t), now = part.n;
   $('segment').textContent = v.pre?.probe ? `Probe: ${rehearsal.titleOf(v.pre.probe)}` : v.pre ? 'Vorlauf' : adbreak.onBreak(v) ? 'Werbepause' : part.name;
   const next = preview(v);
-  $('next').textContent = next?.text ?? '';
+  $('next').hidden = !next;
   $('next').classList.toggle('soon', !!next?.soon);
+  if (next && $('nextName').textContent !== next.text) {
+    $('nextName').textContent = next.text;
+    $('next').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' }); // nur Überblenden, das geht auch bei reduzierter Bewegung
+  }
   const clock = Object.fromEntries(tasks(v).map((t) => [t.key, t.left])), late = overdue(v).length > 0; // jede Uhr, die gerade läuft
   const rundown = shown(v);
   [...$('rundown').children].forEach((li, i) => {
@@ -547,6 +551,8 @@ function renderHud() {
       black: control ? 'Schwarzbild! Mittlerer Knopf an der Wand!' : 'Schwarzbild! Die Regie muss zurückschalten!',
     }[st.phase] });
   }
+  const door = doors.card(v, myId);
+  if (door) cards.push(door);
   cards.unshift(...adbreak.cards(v, myId, here)); // die Werbepause steht oben
   if (v.pre && !v.pre.probe) { // vor der Sendung zählt nur die Absprache
     const jobs = v.players.find((p) => p.id === myId)?.posts ?? [];
@@ -630,7 +636,8 @@ const sound = (id) => play(id === 'prop0' ? 'quack' : PRESS_SOUNDS[id.replace(/\
 const use = createUse({
   onStart(t) {
     $('prompt').classList.add('down');
-    if (t.mate || t.id === 'full') return; // Hände voll: kein Ton, nichts wird geschickt
+    if (t.id === 'full') return play('deny'); // Hände voll: nur die Absage, nichts wird geschickt
+    if (t.mate) return;
     sound(t.tap ?? t.id); // mit tap klingt der Knopf wie die Tat, die er bei kurzem Drücken auslöst
     me.holding = !!t.hold;
   },

@@ -20,10 +20,10 @@ export function preview(v) {
   const rundown = v.pre?.rundown ?? v.rundown;
   if (v.pre) {
     const probe = (v.pre.queue ?? []).find((q) => q.id !== 'guest' || v.players.length >= 3);
-    if (probe) return { text: `Danach: Probe ${titleOf(probe)}`, soon: false };
-    return { text: `Danach: ${join(upcoming(rundown))}`, soon: false };
+    if (probe) return { text: `Probe ${titleOf(probe)}`, soon: false };
+    return { text: `${join(upcoming(rundown))}`, soon: false };
   }
   const seg = segmentAt(rundown, v.t), names = upcoming(rundown.filter((g) => g.n > seg.n));
   if (!names.length) return null;
-  return { text: `Danach: ${join(names)}`, soon: seg.until - v.t <= SOON };
+  return { text: `${join(names)}`, soon: seg.until - v.t <= SOON };
 }

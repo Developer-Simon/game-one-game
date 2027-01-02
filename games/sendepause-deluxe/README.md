@@ -49,7 +49,7 @@ Kein Build-Schritt.
 | `standin.js` | Einspringen: Der Moderator geht hinaus, jemand übernimmt, die Regie souffliert |
 | `doors.js` | Türen von Studio und Garderobe |
 | `preshow.js` | Vorlauf vor der Sendung: Einlass, Absprache, Klatschprobe, Countdown |
-| `preview.js` | Vorschau unter der Leiste: was nach der aktuellen Rubrik kommt, reine Regeln |
+| `preview.js` | Vorschau hinter dem Namen der Rubrik: was nach der aktuellen Rubrik kommt, reine Regeln |
 | `rehearsal.js` | Proben im Vorlauf: ein Schritt einer neuen Rubrik ohne Uhr, Quote und Pannen, reine Regeln |
 | `progress.js` | Erfahrung, Punkte, Level, Freischaltungen und der gesicherte Stand, reine Regeln |
 | `career.js` | Erfahrung im Browser: Stand lesen und schreiben, Gewinn aufs Kreisblatt, Sicherungsdatei |

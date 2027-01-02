@@ -11,7 +11,7 @@ export const ACTS = { quiz, magic, tower, juggle };
 export const ACT_NAMES = { quiz: 'Kreuzverhör', magic: 'Zaubertrick', tower: 'Turm bauen', juggle: 'Jonglieren' };
 export const CALL = 15_000;
 const CLOSING = 5000; // so lange vor Schluss ist der Auftritt vorbei
-const DUTY = { control: 'die Regie', booth: 'den Ton', crowd: 'das Publikum' };
+const DUTY = { control: 'die Regie', booth: 'den Ton', crowd: 'das Studio' };
 export const onChair = (s) => (s?.stage?.kind === 'guest' && s.stage.seated ? s.stage.who : null);
 
 export function start(ctx, seg) {

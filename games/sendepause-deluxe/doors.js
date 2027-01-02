@@ -18,6 +18,13 @@ export function tick(s) {
   if (key !== s.doors.walkers) { s.doors.walkers = key; s.doors.studio = true; }
 }
 
+// Hinweis fürs Studio: in der Sendung die offene Tür schließen, außer sie lässt sich gerade nicht schließen
+export function card(v, id) {
+  const p = v.players.find((q) => q.id === id);
+  if (v.pre || !p?.posts.includes('crowd') || !isOpen(v, 'studio') || held(v, 'studio') || outdoors(v)) return null;
+  return { key: 'studioDoor', text: 'Die Studiotür steht offen. Mach sie zu!' };
+}
+
 export function act(ctx, p, name) {
   const id = Object.keys(DOORS).find((x) => name === `door${x}`), { s } = ctx;
   if (!id) return false;

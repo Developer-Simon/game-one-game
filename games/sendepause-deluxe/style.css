@@ -54,7 +54,7 @@
 .paper #toLobby { width: 100%; background: #ddd3ba; color: #1d1a14; }
 
 /* ---------- Anzeige während der Sendung ---------- */
-#status { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 6.2rem minmax(11rem, 20rem) auto auto; align-items: center; gap: 1.4rem; padding: .7rem 1.4rem; border-radius: 1.6rem; max-width: calc(100vw - 2rem); }
+#status { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 6.2rem minmax(11rem, 23rem) auto auto; align-items: center; gap: 1.4rem; padding: .7rem 1.4rem; border-radius: 1.6rem; width: max-content; max-width: calc(100vw - 2rem); }
 #status small { display: block; font-size: .75rem; font-weight: 600; letter-spacing: .015em; color: var(--soft); line-height: 1.2; }
 #status strong { font-size: 1.5rem; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .bar, #rundown li { height: .3rem; border-radius: .2rem; background: rgba(255, 255, 255, .22); overflow: hidden; }
@@ -66,9 +66,15 @@
 #rundown li.now.late { background: #ff5a72; animation: late 1s ease-in-out infinite; }
 @keyframes late { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { #rundown li.now.late { animation: none; } }
-#status #segment { font-size: 1.0625rem; font-weight: 700; color: #fff; letter-spacing: -.01em; margin-bottom: .45rem; }
-#status #next { margin-top: .4rem; min-height: 1.2em; }
+/* Kopfzeile: jetzt groß und weiß, dahinter leiser, was kommt. Wird es eng, rutscht das Kommende darunter */
+.plan .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .6rem; margin-bottom: .45rem; }
+#status #segment { font-size: 1.0625rem; font-weight: 700; color: #fff; letter-spacing: -.01em; }
+#status #next { display: flex; align-items: center; gap: .4rem; font-size: .8125rem; letter-spacing: .005em; transition: color .3s; }
+#status #next[hidden] { display: none; }
+#next svg { flex: none; width: 1rem; height: .75rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 #status #next.soon { color: #ffc23d; }
+.hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#status .time strong { white-space: nowrap; }
 #trouble { display: flex; gap: .4rem; }
 #trouble li { white-space: nowrap; font-size: .8125rem; font-weight: 700; padding: .3rem .7rem; border-radius: 1rem; background: #1f7a45; transition: background .25s; }
 #trouble li.bad { background: #c9213c; }
