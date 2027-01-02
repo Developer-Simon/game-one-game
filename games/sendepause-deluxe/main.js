@@ -35,6 +35,7 @@ import * as sandbox from './sandbox.js';
 import * as preshow from './preshow.js';
 import * as rehearsal from './rehearsal.js';
 import * as adbreak from './adbreak.js';
+import { preview } from './preview.js';
 import { render } from './paper.js';
 import { LEAD as FAN_LEAD, leads as leadsFan } from './fan.js';
 import { lateText, overdue, tasks } from './overtime.js';
@@ -482,6 +483,9 @@ function renderHud() {
   for (const li of $('trouble').children) li.classList.toggle('bad', v.trouble[li.dataset.key]);
   const part = segmentAt(v.rundown, v.t), now = part.n;
   $('segment').textContent = v.pre?.probe ? `Probe: ${rehearsal.titleOf(v.pre.probe)}` : v.pre ? 'Vorlauf' : adbreak.onBreak(v) ? 'Werbepause' : part.name;
+  const next = preview(v);
+  $('next').textContent = next?.text ?? '';
+  $('next').classList.toggle('soon', !!next?.soon);
   const clock = Object.fromEntries(tasks(v).map((t) => [t.key, t.left])), late = overdue(v).length > 0; // jede Uhr, die gerade läuft
   const rundown = shown(v);
   [...$('rundown').children].forEach((li, i) => {

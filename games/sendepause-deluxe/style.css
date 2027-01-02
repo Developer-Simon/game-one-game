@@ -67,6 +67,8 @@
 @keyframes late { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { #rundown li.now.late { animation: none; } }
 #status #segment { font-size: 1.0625rem; font-weight: 700; color: #fff; letter-spacing: -.01em; margin-bottom: .45rem; }
+#status #next { margin-top: .4rem; min-height: 1.2em; }
+#status #next.soon { color: #ffc23d; }
 #trouble { display: flex; gap: .4rem; }
 #trouble li { white-space: nowrap; font-size: .8125rem; font-weight: 700; padding: .3rem .7rem; border-radius: 1rem; background: #1f7a45; transition: background .25s; }
 #trouble li.bad { background: #c9213c; }
