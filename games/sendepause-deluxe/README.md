@@ -99,7 +99,7 @@ Wem eine Datei fehlt, der hört eine nachgesprochene Fassung in der Stimme des C
 Der Ordner `lokal/` ist nicht im Git. Er enthält die Originale (`lokal/memes/`), die fertigen Schnipsel zum Teilen (`lokal/schnipsel/`) und den Schnittplatz (`lokal/schnittplatz/`). Liegt er da, bedient `npm run soundlab` zusätzlich http://localhost:8090/schnittplatz/. Ein Ordner an anderer Stelle geht mit `LOKAL=/pfad npm run soundlab`.
 
 Ein High five klappt nur, wenn beide kurz nacheinander drücken, und macht beide kurz schneller.
-Gegenstände nimmt man jederzeit mit E und legt sie mit E an ihrem leeren Platz wieder ab. Türen bleiben offen, bis jemand sie schließt.
+Gegenstände nimmt man jederzeit mit E und legt sie mit E an ihrem leeren Platz wieder ab. Türen bleiben offen, bis jemand sie schließt. In der Sendung macht, wer als Figur durch die Studiotür kommt oder geht, hinter sich zu, außer die Crew bringt gerade die Ziege oder den Superfan hinaus.
 Leertaste springt, C duckt sich, solange man C gedrückt hält. Im Publikum gibt es einen freien Platz. Wer dort sitzt, fällt dem Senderchef nicht auf.
 Beim Umbau packt E eine Kulisse an und lässt sie wieder los. Zu zweit rollt sie fast doppelt so schnell. Vorher muss der Vorhang vor dem Requisitenraum auf (E am Seil neben dem Tor), danach wieder zu: Ist der offene Raum auf Sendung, kostet das Quote.
 Kameras führt man von Hand (E an der Kamera) oder am Joystick in der Regie, dort wählen 1 bis 3 die Kamera. A und D schwenken, W und S zoomen, E lässt los. Von Hand geht es schneller.
