@@ -169,6 +169,7 @@ h1 em { display: block; font-style: normal; font-size: .5em; letter-spacing: 0; 
 #finder.live span { background: #c8102e; }
 #hud:has(#finder:not([hidden], .free)) :is(#prompt, #crosshair) { display: none; } /* E steht schon auf der Hinweiskarte */
 #hud:has(#finder:not([hidden])) #hints { width: min(22rem, calc(50vw - min(13rem, 22vw) - 2.5rem)); } /* neben dem Sucher bleibt Platz */
+#hints li span { white-space: pre-line; }
 
 /* Testraum */
 #sandbox > * + * { margin-top: 1rem; }

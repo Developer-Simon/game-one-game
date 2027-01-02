@@ -25,7 +25,7 @@ import { canCall, onBreak } from './adbreak.js';
 import { drawAdCard } from './adcard.js';
 import { board as guestBoard, onChair } from './guest.js';
 import { board as weatherBoard, isTool, POUR, running as blowing, TOOLS } from './weather.js';
-import { board as quizBoard, deskOf } from './contest.js';
+import { board as quizBoard, deskOf, signOf } from './contest.js';
 import { heldBy, NAMES } from './change.js';
 import { offers } from './carry.js';
 import { FIELD, freshCams, lens, opOf } from './cameras.js';
@@ -753,7 +753,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
     settle(host, dt, `${!!sneeze}${!!curse}${quiet}`);
     life(host, time, dt);
     faceMaterial.color.lerp(curse ? ANGRY : CALM, 1 - Math.exp(-4 * dt));
-    const text = helper?.who === 'host' && helpSays ? helpSays : sneeze ? 'Ha … haa … haaa …' : curse ? 'Verd… also … grrr!' : on('goat') && theGoat.eaten > 0.15 ? 'Äh … ähm … tja …' : on('boss') ? 'Guten Abend, Chef!' : called ? 'Und wer sind Sie?' : away?.phase === 'call' ? WHY[away.why] : '';
+    const text = helper?.who === 'host' && helpSays ? helpSays : sneeze ? 'Ha … haa … haaa …' : curse ? 'Verd… also … grrr!' : on('goat') && theGoat.eaten > 0.15 ? 'Äh … ähm … tja …' : on('boss') ? 'Guten Abend, Chef!' : called ? 'Und wer sind Sie?' : away?.phase === 'call' ? WHY[away.why] : me?.caption ?? '';
     bubble.update(text, text);
     bubbleSprite.visible = !!text;
     const helpFig = helper?.who === 'host' ? host : helper?.who === 'lady' ? guest : helper?.who === 'chef' ? chef : null;
@@ -1185,7 +1185,8 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
         else if (cook.chef) put('cool', 'Hitze herunterdrehen', sx + HEAT, 1.05, sz + 0.3, { wide: true });
       }
       if (at >= 0) { // am Quizpult: nur die eigenen drei Knöpfe
-        if (st.phase === 'ask' && !st.out[at]) ['A', 'B', 'C'].forEach((letter, i) => put(`answer${i}`, `${letter} drücken`, L.DESKS[at].x + (1 - i) * 0.24, 1.08, L.SET_SPOT.z - 0.27, { tight: true }));
+        if (st.phase === 'ask' && !st.out[at]) ['A', 'B', 'C'].forEach((letter, i) => put(`answer${i}`, `${letter} drücken (${signOf(st, i)})`, L.DESKS[at].x + (1 - i) * 0.24, 1.08, L.SET_SPOT.z - 0.27, { tight: true }));
+        if (v.pre) put('undesk', 'Pult verlassen', L.DESKS[at].x, 0.8, L.SET_SPOT.z - 0.27, { tight: true });
         return list;
       }
       // Was man mit den Dingen am Regal, am Brett, an der Wand und an der Kulisse tun kann. Das Zurücklegen bleibt auch dann, wenn das Ding gerade fliegt
@@ -1200,7 +1201,7 @@ const handProps = PROPS.map(({ id }) => { const p = item(id); p.position.set(0, 
         const { at: where, seen, tight } = spotOf(o.item);
         if (seen || o.id === 'stow') put(o.id, o.label, where.x, where.y, where.z, { tight });
       }
-      if (st?.kind === 'contest' && st.phase === 'call' && st.who.includes(me.id)) { const d = L.DESKS[st.who.indexOf(me.id)]; put('desk', 'Ans Pult stellen', d.x, 1, d.z, { range: 2.2, wide: true }); }
+      if (st?.kind === 'contest' && (st.phase === 'call' || v.pre) && st.who.includes(me.id) && !st.ready[st.who.indexOf(me.id)]) { const d = L.DESKS[st.who.indexOf(me.id)]; put('desk', 'Ans Pult stellen', d.x, 1, d.z, { range: 2.2, wide: true }); }
       if (st?.kind === 'weather' && st.phase === 'ask') {
         const now = blowing(st, v.t);
         if (!now.includes('sun')) put('sun', 'Sonne an', L.SUN.x, 1.3, L.SUN.z);
