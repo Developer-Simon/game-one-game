@@ -1,6 +1,7 @@
 // Studiogast aus der Crew: Aufruf, Sessel, Auftritt. Frau Krawuttke kommt bei kleiner Crew und springt sonst ein. Reine Regeln.
 import { distance, GUEST, GUEST_OUT } from './layout.js';
 import { cast } from './cast.js';
+import { letGo } from './carry.js';
 import * as quiz from './quiz.js';
 import * as magic from './magic.js';
 import * as tower from './tower.js';
@@ -28,7 +29,7 @@ export function start(ctx, seg) {
 function finish({ s }) {
   const st = s.stage, p = s.players.find((q) => q.id === st.who);
   if (st.seated && p) Object.assign(p, GUEST_OUT);
-  s.players.forEach((q) => { if (q.item !== 'extinguisher') q.item = null; });
+  letGo(s);
   Object.assign(st, { phase: 'done', seated: false, who: null, speaker: 'host' });
 }
 export function tick(ctx, dt, frozen) {
@@ -69,7 +70,7 @@ export function act(ctx, p, name, i, value) {
   if (name === 'chair') {
     if (st.phase !== 'call' || p.id !== st.who || distance(p, GUEST) > 2.4) return true;
     Object.assign(st, { phase: 'show', seated: true });
-    Object.assign(p, { x: GUEST.x, z: GUEST.z + 0.17, y: 0, low: false });
+    Object.assign(p, { x: GUEST.x, z: GUEST.z + 0.17, y: 0, low: false, item: null });
     ACTS[st.act].start(ctx);
     return true;
   }

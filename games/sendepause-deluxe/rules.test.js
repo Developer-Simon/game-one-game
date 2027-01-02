@@ -424,8 +424,8 @@ test('Teleshopping: richtiges Produkt, richtiger Preis', () => {
   assert.equal(g.s.stage.count, 3); assert.equal(g.s.stage.total, 22_100);
   assert.equal(new Set(g.s.stage.options).size, 3);
   g.act('p1', priceOf(g)); assert.equal(g.s.stage.phase, 'offer', 'erst das Produkt');
-  g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.stage.carrier, 'p0');
-  g.act('p0', 'host'); assert.ok(g.s.stage.delivered && !g.s.players[0].item);
+  g.act('p0', propOf(g.s.stage.want)); assert.equal(g.s.stage.carrier, null, 'erst beim Übergeben');
+  g.act('p0', 'host'); assert.ok(g.s.stage.delivered && g.s.stage.carrier === 'p0' && !g.s.players[0].item);
   const before = g.s.rating; g.act('p1', priceOf(g));
   assert.ok(Math.abs(g.s.rating - before - 7) < 1e-9 && g.s.news[0].good && g.s.stage.phase === 'pause');
   const first = g.s.stage.want;
@@ -744,7 +744,7 @@ test('Kreuzverhör: Schild holen, hochhalten, vorlesen', () => {
   g.act(a, 'sign' + right); assert.equal(holder.item, 'sign:' + st.right);
   g.act(b, 'sign' + right); assert.equal(g.s.players.find((p) => p.id === b).item, null, 'jedes Schild gibt es einmal');
   g.move(a, { x: -2.4, z: 6, yaw: 0 }); g.act(who, 'read', a); assert.equal(st.step, 'ask', 'zu weit weg');
-  g.act(a, 'sign' + wrong); g.move(a, { x: 1, z: 1, yaw: 0 }); let r = g.s.rating;
+  g.act(a, 'stow'); g.act(a, 'sign' + wrong); g.move(a, { x: 1, z: 1, yaw: 0 }); let r = g.s.rating;
   g.act(who, 'read', a); assert.ok(g.s.rating === r - 3 && st.step === 'ask' && holder.item === null);
   g.act(a, 'sign' + right); r = g.s.rating; g.act(b, 'read', a); assert.equal(st.step, 'ask', 'nur der Gast liest');
   g.act(who, 'read', a); assert.ok(g.s.rating === r + 7 && st.step === 'pause' && holder.item === null);
@@ -808,7 +808,7 @@ test('Im Bild: Sprung fällt sofort auf, Nichtstun kostet, Weggehen beendet es',
 
 test('Im Bild: Arbeit wird nicht bestraft', () => {
   const calm = (change, rundown) => { const g = onAir(3, rundown); change(g); g.move('p0', IN); for (let i = 0; i < 120; i++) { change(g); g.tick(50); g.s.rating = 50; } assert.ok(!g.s.spot, change.toString()); };
-  calm((g) => { g.s.players[0].item = 'extinguisher'; });
+  calm((g) => { if (!g.s.mishaps.length) g.spawn('fire'); Object.assign(g.s.mishaps[0], { phase: 'on', left: 9000 }); g.s.players[0].item = 'extinguisher'; });
   calm((g) => { if (!g.s.mishaps.length) g.spawn('fire'); g.s.mishaps[0].phase = 'on'; g.s.mishaps[0].left = 9000; });
   calm((g) => { if (g.s.stage) { g.s.stage.phase = 'offer'; g.s.stage.left = 9000; } g.s.players[0].item = 'duck'; }, ['shopping', 'finale']);
 });
@@ -935,7 +935,8 @@ test('Umbau: Loslassen, Weglaufen, Verlassen, Feuer', () => {
   grab('p0'); g.move('p0', { x: 0, z: 3, yaw: 0 }); g.tick(50); assert.equal(k.holders.length, 0, 'losgerissen');
   grab('p0'); g.leave('p0'); g.tick(50); assert.equal(k.holders.length, 0);
   g.spawn('fire'); grab('p1'); assert.equal(k.holders.length, 0, 'erst löschen');
-  g.s.mishaps = []; g.s.players[0].item = 'extinguisher'; grab('p1'); assert.equal(k.holders.length, 0);
+  const p1 = () => g.s.players.find((q) => q.id === 'p1');
+  g.s.mishaps = []; p1().item = 'extinguisher'; grab('p1'); assert.equal(k.holders.length, 1); assert.equal(p1().item, null);
   g.act('p1', 'grab', 'quatsch'); g.act('p1', 'grab'); g.act('p1', 'letgo');
 });
 
@@ -1007,7 +1008,7 @@ test('Wetter: Gießkanne und Eimer holen, am Tisch ausleeren, Ducken lohnt sich'
   g.act('p0', 'pour'); assert.equal(g.s.rating, 48, 'nur einmal je Ort');
   pass(g, 6000, true); assert.ok(p.shot === 0 && !g.s.spot, 'niemand holt ihn auf die Bühne');
   const h = sky(); h.s.stage.needs = ['rain', 'snow']; h.act('p0', 'tool1'); h.act('p0', 'cut1'); h.move('p0', { x: 5, z: -2.9, yaw: 0, low: true }); h.act('p0', 'pour'); assert.equal(h.s.rating, 50);
-  while (h.s.stage) { catchUp(h); h.s.rating = 50; h.tick(50); } assert.equal(h.s.players[0].item, null);
+  while (h.s.stage) { catchUp(h); h.s.rating = 50; h.tick(50); } assert.equal(h.s.players[0].item, 'bucket', 'die Hand behält den Eimer über den Wechsel');
 });
 
 test('Wetter: allein immer nur ein Effekt, Stufen und Unsinn', () => {

@@ -26,6 +26,8 @@ for (const id of RUBRICS) test(`Probe ${id}: wartet ohne Uhr und Kosten, lässt 
   const g = start(id), real = JSON.stringify(g.s.rundown.map((x) => [x.id, x.from, x.until]));
   until(g, () => g.s.pre?.probe?.step === 'try');
   assert.equal(g.s.stage.kind, id === 'quiz' ? 'contest' : id);
+  const hand = g.s.players.find((p) => ![g.s.stage.who].flat().includes(p.id));
+  g.act(hand.id, 'tool0'); assert.equal(hand.item, 'can');
   for (let i = 0; i < 1200; i++) g.tick(100);
   assert.equal(g.s.pre.probe.step, 'try');
   assert.equal(g.s.rating, 50);

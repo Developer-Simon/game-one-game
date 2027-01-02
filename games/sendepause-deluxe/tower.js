@@ -1,7 +1,7 @@
 // Turm: Die Regie kennt die Reihenfolge, das Studio bringt die Requisiten, der Gast hält das Gleichgewicht (rig.js). Reine Regeln.
 import { distance, GUEST } from './layout.js';
 import { PROPS, steps } from './mishaps.js';
-import { back, isProp, nameOf, take } from './carry.js';
+import { back, isProp, nameOf } from './carry.js';
 
 const HOLD = 4000, SHOW = 45_000; // so lang dauert der Auftritt
 const NUMBER = { 3: 'Drei', 4: 'Vier' }; // Stückzahl je Stufe, siehe steps
@@ -33,8 +33,7 @@ export function rescue(ctx) {
 }
 export function act(ctx, p, name, i, value) {
   const { s } = ctx, st = s.stage, star = p.id === st.who;
-  if (!['prop', 'stack', 'lean', 'drop'].includes(name)) return false;
-  if (name === 'prop' && !star) take(s, p, i, st.tower);
+  if (!['stack', 'lean', 'drop'].includes(name)) return false;
   if (name === 'lean' && star && Number.isFinite(value)) st.lean = Math.max(-1, Math.min(1, value));
   if (name === 'stack' && !star && isProp(p.item) && distance(p, s.players.find((q) => q.id === st.who)) < 3.2) {
     if (p.item !== st.order[st.tower.length]) back(ctx, p, 'bringt das falsche Stockwerk.');

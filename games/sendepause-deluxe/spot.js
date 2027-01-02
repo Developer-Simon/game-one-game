@@ -15,11 +15,12 @@ export function inShot(s, p) {
   return !!c && !c.broken && !c.dirty && roomOf(p.x, p.z) === 'studio' && p.x < 13 && sees(s.live, c, p.x, p.z);
 }
 // Wer gerade etwas Verlangtes trägt oder am Paket arbeitet, darf durchs Bild
-function working(s, p) {
+export function working(s, p) {
   const find = (type) => s.mishaps.find((m) => m.type === type), st = s.stage;
   const wanted = find('prop') || st?.kind === 'shopping' || (st?.kind === 'guest' && ['tower', 'juggle'].includes(st.act));
   const parcel = find('parcel');
-  return !!opOf(s, p.id) || [st?.who].flat().includes(p.id) || s.sets?.some((k) => k.holders.some((h) => h.id === p.id)) || s.seat === p.id || ['extinguisher', 'can', 'bucket'].includes(p.item) || (wanted && PROPS.some((x) => x.id === p.item)) || (parcel && distance(p, PARCEL_SPOTS[parcel.spot]) < 2.5);
+  const tool = (p.item === 'extinguisher' && find('fire')) || (['can', 'bucket'].includes(p.item) && st?.kind === 'weather');
+  return !!opOf(s, p.id) || [st?.who].flat().includes(p.id) || s.sets?.some((k) => k.holders.some((h) => h.id === p.id)) || s.seat === p.id || !!tool || (wanted && PROPS.some((x) => x.id === p.item)) || (parcel && distance(p, PARCEL_SPOTS[parcel.spot]) < 2.5);
 }
 
 export function tick(ctx, dt, ends) {

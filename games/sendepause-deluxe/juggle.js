@@ -1,7 +1,7 @@
 // Jonglieren: Die Regie sieht den Wunsch des Publikums, das Studio wirft zu, der Gast hält den Takt (rig.js). Reine Regeln.
 import { distance, GUEST } from './layout.js';
 import { PROPS, steps } from './mishaps.js';
-import { back, isProp, nameOf, take } from './carry.js';
+import { back, claim, isProp, nameOf } from './carry.js';
 
 const HOLD = 6000, SHOW = 45_000; // so lang dauert der Auftritt
 const NUMBER = { 3: 'Drei', 4: 'Vier' }; // Stückzahl je Stufe, siehe steps
@@ -10,6 +10,7 @@ const wish = ({ s, pick }) => { const left = PROPS.filter((x) => !s.stage.air.in
 export function start(ctx) {
   const { s, pick, random } = ctx, st = s.stage, time = Math.round(SHOW * ctx.tune.task);
   Object.assign(st, { goal: steps(ctx, [3, 4, 4]), air: [pick(PROPS).id], hold: 0, dropAt: 0, flight: null, left: time, total: time, speaker: 'host' });
+  claim(s, st.air[0]);
   wish(ctx);
   ctx.speak('hostJuggle', Math.floor(random() * 3));
 }
@@ -37,8 +38,7 @@ export function rescue(ctx) {
 }
 export function act(ctx, p, name, i) {
   const { s } = ctx, st = s.stage, star = p.id === st.who;
-  if (!['prop', 'toss', 'drop'].includes(name)) return false;
-  if (name === 'prop' && !star) take(s, p, i, st.air);
+  if (!['toss', 'drop'].includes(name)) return false;
   if (name === 'toss' && !star && isProp(p.item) && distance(p, s.players.find((q) => q.id === st.who)) < 5.5) {
     fly(s, p.item === st.wish ? 'catch' : 'wrong', p.item, p);
     if (p.item !== st.wish) back(ctx, p, 'wirft das Falsche. Das Publikum buht die Requisite aus.');

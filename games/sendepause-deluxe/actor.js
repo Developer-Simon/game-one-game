@@ -44,7 +44,7 @@ export function act({ s }, p, name, begin) {
   if (name !== 'mark') return false;
   const st = s.stage;
   if (st.phase !== 'call' || p.id !== st.who || distance(p, st.spot) > 2.6) return true;
-  Object.assign(p, st.spot, { y: 0, low: false });
+  Object.assign(p, st.spot, { y: 0, low: false, item: null });
   Object.assign(st, { marked: true, speaker: 'star' });
   begin();
   return true;

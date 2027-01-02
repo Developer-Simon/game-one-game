@@ -1,7 +1,7 @@
 // Zaubertrick: Der Gast lenkt ab, ein Kollege schmuggelt die Requisite geduckt unter den Tisch. Reine Regeln.
 import { distance, GUEST, UNDER } from './layout.js';
 import { PROPS, steps } from './mishaps.js';
-import { back, isProp, nameOf, take } from './carry.js';
+import { back, isProp, nameOf } from './carry.js';
 import { inShot } from './spot.js';
 
 const PAUSE = 1500, DISTRACTED = 4000, SEEN = 700;
@@ -39,9 +39,8 @@ export function tick(ctx, dt) {
 export const task = ({ stage: st }) => (st.step === 'ask' ? { left: st.left, total: st.total, name: 'der Zaubertrick', helper: 'Frau Krawuttke' } : null);
 export function act(ctx, p, name, i) {
   const { s } = ctx, st = s.stage, star = p.id === st.who;
-  if (!['prop', 'hide', 'pull'].includes(name)) return false;
+  if (!['hide', 'pull'].includes(name)) return false;
   if (st.step !== 'ask') return true;
-  if (name === 'prop' && !star) take(s, p, i, st.hidden ? [st.want] : []);
   if (name === 'hide' && !star && isProp(p.item) && p.low && !st.hidden && s.t < st.distract && distance(p, UNDER) < 1.8) {
     if (p.item !== st.want) back(ctx, p, 'schmuggelt das Falsche unter den Tisch.');
     else { p.item = null; st.hidden = true; ctx.credit(p.id); }

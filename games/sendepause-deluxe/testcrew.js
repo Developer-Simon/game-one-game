@@ -4,6 +4,7 @@ import { createGame } from './rules.js';
 import { COLORS, PROPS } from './mishaps.js';
 import * as L from './layout.js';
 import { onChair } from './guest.js';
+import { stays } from './carry.js';
 import { running, TOOLS } from './weather.js';
 import { onScreen, poseFor, shooting } from './cameras.js';
 import { onMark } from './actor.js';
@@ -109,6 +110,7 @@ export const simulate = (n, level, skill, runs = 40, plan = null) => {
     const g = crew(n, seed * 97 + n, level, true, null, undefined, true, plan), z = rng(seed * 31 + n), jobs = new Map(), ids = new Set();
     let since = null, thumbed = false; // Werbepause: seit wann sie läuft und ob alle schon Daumen hoch zeigen
     const finish = (job, ok) => {
+      g.s.players.forEach((q) => { if (stays(q.item)) q.item = null; }); // Reste eines misslungenen Zugs, sonst blockiert das Regal den Rest der Show
       const m = job.m, p = g.s.players.find((q) => ![g.s.stage?.who].flat().includes(q.id) && q.id !== presenter(g.s)) ?? g.s.players[0];
       if (!m) {
         if (job.cue) { const st = g.s.standin; if (st?.phase === 'play' && st.n === job.cue && !(st.gap > 0)) g.act(st.who, 'emote', ok ? st.emote : (st.emote + 1) % 6); return; }

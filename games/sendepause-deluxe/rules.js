@@ -21,6 +21,7 @@ import * as curtain from './curtain.js';
 import * as doors from './doors.js';
 import * as fan from './fan.js';
 import * as cameras from './cameras.js';
+import * as carry from './carry.js';
 import * as host from './host.js';
 import * as cooking from './cooking.js';
 import * as standin from './standin.js';
@@ -194,7 +195,6 @@ export function createGame(random = Math.random, { events = true, rundown = null
     score(good ? GOOD : BAD * tune.bad);
     say(good ? def.good : def.bad, good, m.type, m.type === 'boss' && !good ? player?.name : null, m.want);
     if (m.type === 'fire') s.players.forEach((p) => { if (p.item === 'extinguisher') p.item = null; });
-    if (m.type === 'prop') s.players.forEach((p) => { if (p.item !== 'extinguisher') p.item = null; });
     if (m.type === 'sneeze' && !good && s.cams[s.live]) s.cams[s.live].dirty = true;
     if (m.type === 'goat' && !good && s.rating > 0) spawn('camera');
     if (m.type === 'fire' && !good) standin.hurt(s, 'fire');
@@ -234,7 +234,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       if (s.stage) STAGES[onStage].end(ctx);
       Object.assign(s, before, { stage: null, seat: null, lady: null, line: null, change: null, news: [], master: null, mishaps: [], moanAt: 0, lostFor: 0, live: 1, level: 0, mood: 0.8, cams: cameras.freshCams(), field: cameras.freshField(), ops: [], curtain: curtain.freshCurtain(), host: host.freshHost(), rundown: s.pre.rundown });
       s.sets = change.place(s.rundown);
-      s.players.forEach((p) => { p.item = null; });
+      carry.letGo(s);
       before = null; probeSeg = null; onStage = null;
     },
   };
@@ -467,6 +467,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
       if (name && !boss && cameras.act(s, p, name, n === '' ? NaN : i, value)) return;
       if (name && !boss && standin.act(ctx, p, name)) return;
       if (name && (change.act(ctx, p, name, value) || curtain.act(ctx, p, name) || doors.act(ctx, p, name))) return;
+      if (name && !boss && !cameras.opOf(s, id) && !change.heldBy(s, id) && carry.act(ctx, p, name, i)) return;
       if (s.stage && name && STAGES[onStage].act(ctx, p, name, i, value)) { if (s.rating <= 0) end(); return; }
       if (name === 'cut' && (s.cams[i] || (i === cameras.FIELD && s.stage?.kind === 'outside'))) {
         s.live = i; cutBy = id;
@@ -488,11 +489,9 @@ export function createGame(random = Math.random, { events = true, rundown = null
         if (m) resolve(m, true, p);
       }
       if (name === 'goat') { const m = active('goat'); if (m && !m.holder && distance(p, m) < 3.5) m.holder = id; }
-      if (name === 'extinguisher' && active('fire') && !outside.GEAR.includes(p.item) && !s.players.some((q) => q.item === 'extinguisher')) p.item = 'extinguisher';
-      if (name === 'prop' && PROPS[i] && active('prop') && !s.players.some((q) => q.item === PROPS[i].id)) p.item = PROPS[i].id;
       if (name === 'host') {
         const m = active('prop');
-        if (m && p.item === m.want) { const item = p.item; resolve(m, true, p); hold(s, item); }
+        if (m && p.item === m.want) { const item = p.item; p.item = null; resolve(m, true, p); hold(s, item); }
         else if (m && PROPS.some((x) => x.id === p.item)) { p.item = null; score(-3); say('bringt das Falsche. Der Moderator tut so, als wäre es ein Witz.', false, 'silly', p.name, 'wrongProp'); }
       }
       if (name === 'fuse' && i < 2) {

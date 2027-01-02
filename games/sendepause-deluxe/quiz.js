@@ -59,7 +59,7 @@ export function act(ctx, p, name, i, value) {
   if (st.step !== 'ask') return ['sign', 'read'].includes(name);
   if (name === 'sign') {
     const item = `sign:${st.signs[i]}`;
-    if (p.id !== st.who && st.signs[i] && p.item !== 'extinguisher' && !s.players.some((q) => q.item === item)) p.item = item;
+    if (p.id !== st.who && st.signs[i] && !p.item && !s.players.some((q) => q.item === item)) p.item = item;
     return true;
   }
   if (name === 'read') {
