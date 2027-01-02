@@ -25,6 +25,7 @@ export function arrive(h, at) {
 
 // Wo er hingehört: zur Kulisse seiner Rubrik, sobald sie steht, sonst an den Tisch
 function goal(s) {
+  if (s.pre?.probe?.step === 'dark') return 'desk';
   if (s.standin) return s.standin.phase === 'back' ? 'desk' : 'door';
   const r = RUBRICS[segmentAt(s.rundown, s.t).id];
   return r.walks && !(s.stage && s.stage.hostStays) && s.change?.phase !== 'on' && s.sets.some((k) => k.id === r.set && k.at === 'stage') ? r.set : 'desk';
@@ -41,6 +42,7 @@ export function tick(ctx, dt) {
     stand(h, path, h.way);
     if (h.way === 0) h.at = 'desk';
   }
+  if (s.pre?.probe?.step === 'dark') return;
   // Zeigt ihn keine Kamera, wartet er höflich und beschwert sich dann
   const lost = !s.standin && !h.moving && s.speaker === 'host' && !s.mishaps.length && !shooting(s, 'host').length;
   s.lostFor = lost && !s.ad ? (s.lostFor ?? 0) + dt : 0; // in der Werbepause beschwert er sich nicht

@@ -5,7 +5,7 @@ import { doorOpen as outdoors } from './outside.js';
 const REACH = 2.4, NEAR = 1.3, SWING = 2500; // ms: so lange bleibt sie für jemanden offen, dessen Weg die Regeln nicht kennen
 export const NAMES = { studio: 'Studiotür', dressing: 'Garderobe' };
 export const freshDoors = () => ({ studio: true, dressing: true, walkers: '' });
-const passing = (s, spot) => distance(s.host, spot) < NEAR || !!(s.lady && !s.lady.table && s.lady.desk === undefined && [guestAt(s.lady, s.t)].some((p) => p && distance(p, spot) < NEAR)) || !!(s.stage?.chef && [guestAt(s.stage.chef, s.t, CHEF_PATH)].some((p) => p && distance(p, spot) < NEAR));
+const passing = (s, spot) => distance(s.host, spot) < NEAR || !!(s.lady && !s.lady.table && s.lady.desk === undefined && [guestAt(s.lady, s.t)].some((p) => p && distance(p, spot) < NEAR)) || !!((s.stage?.chef ?? s.chef) && [guestAt(s.stage?.chef ?? s.chef, s.t, CHEF_PATH)].some((p) => p && distance(p, spot) < NEAR));
 // Bringt die Crew gerade die Ziege oder den Superfan hinaus?
 const escorting = (s) => s.mishaps.some((m) => (m.type === 'goat' && !!m.holder) || (m.type === 'fan' && !!m.holders?.length));
 const figureIn = (s) => passing(s, DOORS.studio) || s.mishaps.some((m) => m.phase === 'on' && ['goat', 'fan'].includes(m.type) && distance(m, DOORS.studio) < NEAR);
@@ -19,7 +19,7 @@ export const openDoors = (s) => Object.keys(DOORS).filter((id) => isOpen(s, id))
 // In der Sendung fällt die Studiotür hinter ihnen wieder zu, außer die Crew bringt selbst jemanden hinaus
 export function tick(s) {
   for (const id of Object.keys(DOORS)) if (held(s, id)) s.doors[id] = true;
-  const d = s.doors, key = [...s.mishaps.filter((m) => m.phase === 'on' && ['goat', 'boss', 'fan'].includes(m.type)).map((m) => m.id), s.lady?.from, s.stage?.chef?.from].filter((x) => x !== undefined).join(',');
+  const d = s.doors, key = [...s.mishaps.filter((m) => m.phase === 'on' && ['goat', 'boss', 'fan'].includes(m.type)).map((m) => m.id), s.lady?.from, (s.stage?.chef ?? s.chef)?.from].filter((x) => x !== undefined).join(',');
   const changed = key !== d.walkers, through = figureIn(s), escort = escorting(s);
   if (changed) d.walkers = key;
   if (changed || through) d.studio = true;

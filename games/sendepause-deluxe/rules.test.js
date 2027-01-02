@@ -1627,7 +1627,7 @@ test('Vorlauf: Sind alle bereit und sitzt der Saal, beginnt der Countdown, sonst
   while (!g.s.pre.go) g.tick(50);
   assert.ok(g.s.pre.at < 30_000 && g.s.t === 0);
   while (g.s.pre) g.tick(50);
-  assert.ok(g.s.t < 100 && g.s.live === 1 && Math.abs(g.s.level) < 0.05 && Math.abs(g.s.rating - 50) < 1);
+  assert.ok(g.s.t < 100 && g.s.live === 0 && Math.abs(g.s.level) < 0.05 && Math.abs(g.s.rating - 50) < 1);
   const h = make(); h.start(); run(h, 36.2); assert.ok(h.s.pre.go, 'niemand meldet sich'); run(h, 5.2); assert.equal(h.s.pre, null);
   const q = make(); q.setPlan({ count: 2, pre: false }); q.start(); assert.equal(q.s.pre, null, 'abgewählt');
 });

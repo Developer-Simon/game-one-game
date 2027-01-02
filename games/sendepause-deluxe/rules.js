@@ -5,7 +5,7 @@ import { ANYTIME, COLORS, CURSES, hold, LEVELS, MISHAPS, PROPS, SYMBOLS, tuning 
 import * as overtime from './overtime.js';
 import { aged, buildRundown, cleanPlan, drawRundown, FAR_OFF, moveEnd, PLAN, RUBRICS, segmentAt, showTime } from './rundown.js';
 import { EMOTES, VOICES } from '../../core/gestures/emotes.js';
-import { CROWD_SEATED, distance, EXIT, GOAT_SPOT, PARCEL_SPOTS, roomOf, SEAT, SEAT_OUT, SPAWNS } from './layout.js';
+import { CHEF_PATH, CROWD_SEATED, deskPath, distance, EXIT, GOAT_SPOT, PARCEL_SPOTS, roomOf, SEAT, SEAT_OUT, sendOff, SPAWNS } from './layout.js';
 import * as shopping from './shopping.js';
 import * as clip from './clip.js';
 import * as guest from './guest.js';
@@ -18,6 +18,7 @@ import * as spot from './spot.js';
 import * as change from './change.js';
 import * as flow from './flow.js';
 import * as curtain from './curtain.js';
+import { freshInterns } from './interns.js';
 import * as doors from './doors.js';
 import * as fan from './fan.js';
 import * as cameras from './cameras.js';
@@ -81,7 +82,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
     cams: cameras.freshCams(), field: cameras.freshField(), ops: [], host: host.freshHost(), lostFor: 0, moanAt: 0, speaker: 'host', trouble: { picture: false, sound: false, crowd: false },
     coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, laughs: 0, danceAt: 0, stage: null, seat: null, lady: null, line: null, spot: null, spots: 0, spotAt: 0, master: null,
     standin: null, standins, leaving: null, outs: 0, pre: null, ad: null, help: null, handed: null, acts: null, novel: [], probes: [],
-    change: null, sets: change.place(s.rundown), curtain: curtain.freshCurtain(), doors: doors.freshDoors(),
+    change: null, chef: null, interns: freshInterns(), sets: change.place(s.rundown), curtain: curtain.freshCurtain(), doors: doors.freshDoors(),
   });
   fresh();
 
@@ -171,6 +172,8 @@ export function createGame(random = Math.random, { events = true, rundown = null
     const rebuilds = s.rundown.some((g) => g.id === 'change') && !knows('change'); // wie die Grundlagen zusätzlich zu den zwei Rubriken
     s.probes = rated && pre ? [...(knows('basics') ? [] : [{ id: 'basics' }]), ...(rebuilds ? [{ id: 'change' }] : []), ...list.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))] : [];
     s.novel = Object.keys(MISHAPS).filter((t) => can(t) && !knows(t));
+    s.probes = rehearsal.order(s.probes);
+    if (s.probes.length) s.sets = change.setUp(rehearsal.opening(s));
   };
   const end = () => {
     wish = null;
@@ -206,8 +209,9 @@ export function createGame(random = Math.random, { events = true, rundown = null
     slip: (area) => record.slip(area), missed: () => record.missed(), rescued: (keys) => record.rescued(keys),
     acting, spawn: (type) => { if (!s.pre) spawn(type); }, get segment() { return segment(); },
     forced: act, speak: (pool, i) => {
-      if (s.pre?.probe?.quiet > s.t && !outside.FIELD_POOLS.includes(pool)) return; // in der Probe redet er aus, die Straße hat ihre eigenen Stimmen
+      if (s.pre?.probe?.quiet > s.t && !outside.FIELD_POOLS.includes(pool)) return false; // in der Probe redet er aus, die Straße hat ihre eigenen Stimmen
       s.line = { id: ++counter, pool, i };
+      return true;
     }, // Satz des Moderators, bei allen derselbe
     rehearse: (dt) => rehearsal.tick(ctx, dt), hostWalks: (dt) => host.tick(ctx, dt),
     // Eine Probe stellt ihre Rubrik allein auf die Bühne. Danach kommt alles wieder so, wie es vorher war
@@ -216,24 +220,22 @@ export function createGame(random = Math.random, { events = true, rundown = null
       s.pre.rundown ??= s.rundown;
       probeSeg = { ...RUBRICS[id], id, n: -1, from: 0, until: FAR_OFF };
       s.rundown = [probeSeg];
-      s.sets = change.place(s.rundown);
       if (act) { s.acts = [act]; s.lastAct = null; }
       onStage = id;
       STAGES[id].start(ctx, probeSeg);
     },
-    // Der Umbau braucht keine Rubrik: die ersten zwei Kulissen der Sendung tauschen den Platz
-    openChange() {
-      s.pre.rundown ??= s.rundown;
-      const [old, next] = [...new Set([...s.pre.rundown.map((g) => RUBRICS[g.id].set), 'kitchen', 'stand'].filter(Boolean))];
-      s.sets = change.place([{ id: Object.keys(RUBRICS).find((id) => RUBRICS[id].set === old) }]);
-      const total = RUBRICS.change.time;
-      s.change = { n: -1, phase: 'on', old, next, total, left: total, quick: 0, seen: false };
+    // Umbau im Vorlauf, für die Probe und für die Praktikanten: next gehört auf die Bühne, alles andere ins Lager
+    openChange(next) {
+      const old = change.onStage(s), total = RUBRICS.change.time;
+      s.change = { n: -1, phase: 'on', old: old === next ? null : old, next, total, left: total, quick: 0, seen: false };
     },
-    changing(dt) { change.tick(ctx, dt, false); curtain.tick(ctx, dt, false); },
+    changing(dt) { if (s.change?.phase === 'on') { s.change.left = s.change.total; change.tick(ctx, dt, false); } curtain.tick(ctx, dt, false); },
+    // Die Probe ist vorbei: Der Auftritt endet, aber Figuren, Kulissen, Kameras, Türen und Vorhang bleiben, wo sie sind
     closeStage() {
+      const { lady } = s, cook = s.stage?.chef;
       if (s.stage) STAGES[onStage].end(ctx);
-      Object.assign(s, before, { stage: null, seat: null, lady: null, line: null, change: null, news: [], master: null, mishaps: [], moanAt: 0, lostFor: 0, live: 1, level: 0, mood: 0.8, cams: cameras.freshCams(), field: cameras.freshField(), ops: [], curtain: curtain.freshCurtain(), host: host.freshHost(), rundown: s.pre.rundown });
-      s.sets = change.place(s.rundown);
+      Object.assign(s, before, { stage: null, line: null, change: null, news: [], master: null, mishaps: [], moanAt: 0, lostFor: 0, rundown: s.pre.rundown ?? s.rundown,
+        lady: lady && sendOff(lady, s.t, lady.desk === undefined ? undefined : deskPath(lady.desk)), chef: cook ? sendOff(cook, s.t, CHEF_PATH) : null });
       carry.letGo(s);
       before = null; probeSeg = null; onStage = null;
     },
@@ -370,7 +372,7 @@ export function createGame(random = Math.random, { events = true, rundown = null
         cameras.tick(s, dt);
         if (!preshow.tick(ctx, dt)) return;
         const rundown = s.pre.rundown ?? s.rundown; // die echte Sendung, auch wenn zuletzt eine Probe lief
-        Object.assign(s, { pre: null, t: 0, news: [], rundown, host: host.freshHost(), level: 0, mood: 0.8, live: 1, cams: cameras.freshCams(), curtain: curtain.freshCurtain(), coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, danceAt: 0 });
+        Object.assign(s, { pre: null, t: 0, news: [], rundown, host: host.freshHost(), lady: null, chef: null, stage: null, change: null, handed: null, level: 0, mood: 0.8, curtain: { ...curtain.freshCurtain(), open: s.curtain.open }, coffeeAt: 0, laughAt: 0, laughed: -LAUGH_FULL, wittyAt: 0, danceAt: 0 });
         s.players.forEach((p) => Object.assign(p, { item: null, boost: 0, five: null, fiveAt: 0, pushAt: 0 }));
         record = createRecord(); // die Probe hat nichts in die Statistik geschrieben
       }

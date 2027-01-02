@@ -75,3 +75,8 @@ test('Türen: Wer für das Studio zuständig ist, bekommt in der Sendung einen H
   Object.assign(g.s.host, L.HOST); use(g, 'studio');
   assert.equal(card(g.view(), studio.id), null);
 });
+test('Türen: auch der Koch auf dem Heimweg nach der Probe öffnet sie', () => {
+  const g = calm(); use(g, 'studio'); assert.equal(g.s.doors.studio, false);
+  g.s.chef = { from: g.s.t, until: g.s.t + 60_000 }; g.tick(50);
+  assert.equal(g.s.doors.studio, true);
+});

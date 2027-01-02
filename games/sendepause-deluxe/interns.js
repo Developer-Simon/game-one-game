@@ -1,0 +1,65 @@
+// Die Praktikanten: Im Vorlauf bauen sie zwischen den Proben um. Sonst stehen sie im Lager. Reine Regeln, läuft nur beim Host.
+import { CURTAIN, DEPOT, distance, GATE, SET_SPOT, setBox } from './layout.js';
+
+export const WALK = 2.6, ROLL = 3.6, HASTE = 1.6; // m/s, und wie viel schneller sie in Eile sind
+const PATIENCE = 3000; // so lange lassen sie jemandem aus der Crew die Kulisse, bevor sie selbst anpacken
+const HOME = { x: 14.2, z: -1.5 }, ROPE = { x: 13.7, z: CURTAIN.z }, GRIP = 1.35, LANE = -3.2;
+const INSIDE = { x: 13.9, z: -4 }, OUTSIDE = { x: 11.5, z: -4 }, CORNER = { x: 9.6, z: LANE }, TURN = 14.9;
+export const freshInterns = () => ({ ...HOME, push: null, work: false, waited: 0, seen: null, to: null, way: [] });
+export const atHome = (s) => !s.interns.work && distance(s.interns, HOME) < 0.01;
+
+const stored = (p) => p.x > GATE.x;
+const handle = (k) => ({ x: k.x - GRIP, z: k.z });
+const around = (p) => (p.x < CORNER.x ? [CORNER, { x: p.x, z: LANE }] : []); // vorn an der Kulisse vorbei
+function route(from, to) {
+  if (stored(from) === stored(to)) return [to];
+  return stored(from) ? [INSIDE, OUTSIDE, ...around(to), to] : [...around(from).reverse(), OUTSIDE, INSIDE, to];
+}
+function track(k, goal) {
+  const home = stored(goal);
+  if (stored(k) === home) return home ? [{ x: TURN, z: k.z }, { x: TURN, z: goal.z }, goal] : [goal];
+  return home ? [OUTSIDE, { x: TURN, z: OUTSIDE.z }, { x: TURN, z: goal.z }, goal] : [{ x: TURN, z: k.z }, { x: TURN, z: OUTSIDE.z }, OUTSIDE, goal];
+}
+// Geht den Weg ein Stück weiter. true: angekommen
+function along(p, way, step) {
+  while (way.length) {
+    const d = distance(p, way[0]);
+    if (d > step) { p.x += (way[0].x - p.x) / d * step; p.z += (way[0].z - p.z) / d * step; return false; }
+    Object.assign(p, { x: way[0].x, z: way[0].z }); step -= d; way.shift();
+  }
+  return true;
+}
+function walk(i, to, step) {
+  if (!i.to || distance(i.to, to) > 0.01) Object.assign(i, { to, way: route(i, to) });
+  return along(i, i.way, step);
+}
+const inGate = (k) => { const [x1, z1, x2, z2] = setBox(k); return x1 < GATE.x + 0.1 && x2 > GATE.x - 0.1 && z1 < GATE.to && z2 > GATE.from; };
+
+// want: Kulisse, die auf die Bühne gehört, oder null. Liefert true, sobald alle Kulissen stehen
+export function tick(s, dt, want, hurry = false) {
+  const i = s.interns, pace = (hurry ? HASTE : 1) * dt / 1000, goal = (k) => (k.id === want ? SET_SPOT : DEPOT[k.id]);
+  const wrong = s.sets.filter((k) => k.at !== (k.id === want ? 'stage' : 'depot')).sort((a, b) => (a.id === want) - (b.id === want)); // erst die alte hinaus
+  if (!wrong.length) {
+    if (i.push) i.push = null;
+    if (i.work) { if (walk(i, ROPE, WALK * pace) && !s.sets.some(inGate)) { s.curtain.open = false; i.work = false; } } else walk(i, HOME, WALK * pace);
+    return true;
+  }
+  i.work = true;
+  if (!i.push && !s.curtain.open) { if (walk(i, ROPE, WALK * pace)) s.curtain.open = true; return false; }
+  const k = s.sets.find((q) => q.id === i.push) ?? wrong[0];
+  if (!i.push) { // hält sie jemand aus der Crew, warten sie daneben, bis sich lange nichts bewegt
+    const busy = k.holders.length > 0, moved = !i.seen || distance(k, i.seen) > 0.001;
+    i.waited = busy && !moved ? i.waited + dt : 0;
+    i.seen = { x: k.x, z: k.z };
+    if (!walk(i, handle(k), WALK * pace) || (busy && i.waited < PATIENCE)) return false;
+    Object.assign(k, { at: 'way', holders: [] });
+    Object.assign(i, { push: k.id, waited: 0, seen: null, to: null, way: track(k, goal(k)) });
+    return false;
+  }
+  if (k.holders.length || k.at !== 'way') { Object.assign(i, { push: null, waited: 0, seen: null, to: null, way: [] }); return false; } // jemand aus der Crew packt mit an: Sie lassen ihm die Kulisse
+  if (!s.curtain.open && stored(k) !== stored(goal(k))) s.curtain.open = true; // jemand hat ihn zugezogen, sie schieben ihn wieder auf
+  const there = along(k, i.way, ROLL * pace);
+  Object.assign(i, handle(k));
+  if (there) { k.at = k.id === want ? 'stage' : 'depot'; Object.assign(i, { push: null, to: null, way: [] }); }
+  return false;
+}

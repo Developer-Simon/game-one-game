@@ -434,6 +434,15 @@
     "Der Turm ist noch sehr flach. Regie, was kommt als Nächstes?",
     "Er jongliert mit Luft. Werft ihm was zu.",
     "Der Vorhang ist noch zu. Am Seil neben dem Tor ziehen, bitte.",
-    "Die Kulisse steht noch. Anpacken und schieben, von allein rollt hier nichts."
+    "Die Kulisse steht noch. Anpacken und schieben, von allein rollt hier nichts.",
+    "Die zwei am Pult raten nur. Fragt die Regie nach dem Zeichen!",
+    "Zeigt es dem Kandidaten! Den Buchstaben liest er am Pult ab.",
+    "Die Kulissen stehen. Jetzt noch der Vorhang. Am Seil ziehen, bitte."
+  ],
+  "hostProbeMove": [
+    "Moment, hier wird noch geschoben.",
+    "Die Praktikanten räumen um. Füße weg.",
+    "Kleine Pause. Die Möbel sind noch nicht so weit.",
+    "Gleich. Erst müssen hier noch ein paar Wände laufen."
   ]
 }
