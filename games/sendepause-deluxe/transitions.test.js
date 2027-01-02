@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from './rules.js';
-import { freshInterns, HASTE, ROLL, tick as build, WALK } from './interns.js';
+import { freshInterns, GRIP, HASTE, ROLL, tick as build, WALK } from './interns.js';
 import { cards, opening, order } from './rehearsal.js';
 import { firstSet, place, setUp } from './change.js';
 import { rng } from './testcrew.js';
@@ -103,6 +103,16 @@ test('Praktikanten: nicht da, bis es Arbeit gibt, herein durch die Tür und nach
   door = false; run(null, true, 10_000, () => { door ||= L.distance(i, L.DOORS.studio) < 0.2; });
   assert.ok(door && !i.here && !s.curtain.open);
   run(null, true, 2000); assert.equal(i.here, false, 'ohne Arbeit kommen sie nicht wieder');
+});
+test('Praktikanten: einer an jeder Seite, geschoben wird erst, wenn der zweite herum ist, und im Lager passt er neben die Kulisse', () => {
+  for (const p of Object.values(L.DEPOT)) assert.ok(p.x + GRIP + 0.25 <= 18.21, 'nicht in der Wand');
+  const s = { sets: setUp('kitchen'), interns: freshInterns(), curtain: { open: true } }, i = s.interns, k = s.sets.find((q) => q.id === 'kitchen');
+  for (let t = 0; t < 10_000 && !i.grip; t += DT) build(s, DT, null);
+  assert.ok(i.grip === 'kitchen' && !i.push && Math.abs(i.x + GRIP - k.x) < 0.01);
+  let t = 0; for (; !i.push; t += DT) build(s, DT, null);
+  assert.ok(t >= 800 && i.grip === 'kitchen', `${t} ms`);
+  for (let n = 0; n < 400 && i.push; n++) build(s, DT, null);
+  assert.equal(i.grip, null);
 });
 test('Umbauprobe übersprungen: die Praktikanten bauen trotzdem auf', () => {
   const g = start(['cooking', 'shopping'], { seen: ['basics', 'shopping'] });

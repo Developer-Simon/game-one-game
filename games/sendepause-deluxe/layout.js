@@ -15,7 +15,7 @@ export const BOSS_SPOT = { x: 11.5, z: 0.75 };
 export const STOVE = { x: 8.3, z: -4.5 };
 // Kulissen auf Rollen: alle gleich groß, ein Platz auf der Bühne, im Lager hat jede ihren eigenen
 export const SET_SPOT = { ...STOVE };
-export const DEPOT = { kitchen: { x: 16.9, z: -6.3 }, stand: { x: 16.9, z: -4.9 }, weather: { x: 16.9, z: -3.5 }, desk: { x: 16.9, z: -2.1 } };
+export const DEPOT = { kitchen: { x: 16.6, z: -6.3 }, stand: { x: 16.6, z: -4.9 }, weather: { x: 16.6, z: -3.5 }, desk: { x: 16.6, z: -2.1 } };
 export const GATE = { x: 13.1, from: -5.4, to: -2.6 };
 export const CURTAIN = { x: GATE.x, z: GATE.to + 0.3 }; // Seil des Vorhangs, hängt auf beiden Seiten der Wand
 export const setBox = ({ x, z }) => [x - 0.93, z - 0.5, x + 0.93, z + 0.5];
